@@ -1,4 +1,4 @@
-# Performance on the Raspberry Pi
+# Performance
 
 Timings and bare-disk results from 2026-11-29. Figures are single observations, and full-run times for one case alone are estimates.
 
@@ -97,3 +97,46 @@ Another machine should reproduce these power figures closely with the same OpenF
 ```
 
 This runs each mesh alone for 300 iterations, then concurrent copies of the base mesh. It writes `docs/benchmarks/<machine-name>.json` and prints a table. No full report from this machine is saved. Expect it to take roughly 15 minutes here.
+
+## x86_64 workstation (measured)
+
+Raw results: `docs/benchmarks/ryzen-5700g.json`, from `./bench.py --label ryzen-5700g --concurrency 1 4 8` on 2026-11-29.
+
+| Item | Value |
+|------|-------|
+| CPU | AMD Ryzen 7 5700G, 8 cores / 16 threads, one socket |
+| RAM | 58.7 GiB |
+| OS | Linux Mint 22.2 (Ubuntu 24.04 base), kernel 6.8.0-151-generic, x86_64 |
+| Software | OpenFOAM 1912.200626-2build3, Gmsh 4.12.1, Python 3.12.3, NumPy 1.26.4, Matplotlib 3.6.3 |
+| Other load | Desktop session active; NVIDIA RTX 4070 present but unused by the pipeline |
+| Thermal | Not recorded (no `vcgencmd` on this machine) |
+
+### Single case, 300 iterations
+
+| Mesh | Cells | Solve s | s/iteration | Post s | Peak MiB | Pi s/iteration |
+|------|-------|---------|-------------|--------|----------|----------------|
+| Coarse | 10,070 | 10.3 | 0.034 | 5.8 | 66 | 0.11 |
+| Base | 22,594 | 24.4 | 0.081 | 12.7 | 95 | 0.26 |
+| Fine | 50,813 | 50.7 | 0.169 | 27.0 | 163 | not measured |
+
+Per-iteration time is about 3.2 times faster than the Pi at both measured meshes. Meshing took 0.4–1.6 s and was not the bottleneck.
+
+### Concurrency, base mesh, 300 iterations each
+
+| Copies | Mean solve s per copy | s/iteration per copy | Batch wall s | Cases/hour | Solver CPU ÷ solve time |
+|--------|-----------------------|----------------------|--------------|------------|-------------------------|
+| 1 | 24.4 | 0.081 | 38.5 | 94 | 1.00 |
+| 4 | 44.3 | 0.148 | 59.0 | 244 | 1.00 |
+| 8 | 103.3 | 0.344 | 119.8 | 240 | 1.00 |
+
+- Four copies cut throughput per copy by about 1.8 times and raised total throughput 2.6 times.
+- Eight copies gave no more throughput than four, so the useful concurrency here is about four. Per-copy time rose sharply, roughly 4.2 times the single-case time.
+- Solver CPU time equalled solve wall time in every run. The copies were CPU-bound with no unexplained waiting, unlike the Pi's four-copy test, which showed about 44 s of CPU in 57–59 s of wall time.
+- Peak memory per process was almost unchanged across copy counts.
+- Solver power at the end of 300 iterations matched across copies (38.19 W for base), so concurrency did not change results.
+
+### Comparison with the Pi
+
+- The Pi's concurrency test was a separate 40-iteration script, so its four-copy figures are not directly comparable with the table above.
+- Single-case speed and memory are comparable: the same pipeline, the same mesh sizes and similar peak memory.
+- The Pi's 4000-iteration power figures match this machine's 300-iteration figures closely (coarse 39.42 W on the Pi vs 39.44 W at 300 iterations here; base 38.22 W vs 38.19 W). Convergence has not been checked on this machine.

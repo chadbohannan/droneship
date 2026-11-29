@@ -1,6 +1,6 @@
 # Moving to an x86_64 machine
 
-Nothing here has been run on x86_64. Treat version and speed expectations as untested.
+The pipeline has been run on x86_64 (AMD Ryzen 7 5700G, Ubuntu 24.04 base, OpenFOAM 1912): the smoke test and full benchmark both completed. Results are in [performance.md](performance.md#x86_64-workstation-measured). Other machines and OpenFOAM versions remain untested.
 
 ## Steps
 

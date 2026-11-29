@@ -1,0 +1,220 @@
+{
+  "date": "2026-11-29",
+  "iterations": 300,
+  "machine": {
+    "architecture": "x86_64",
+    "cpu": "AMD Ryzen 7 5700G with Radeon Graphics",
+    "logical_cpus": 16,
+    "ram_GiB": 58.7,
+    "kernel": "6.8.0-151-generic",
+    "python": "3.12.3",
+    "gmsh": "4.12.1"
+  },
+  "batches": [
+    {
+      "concurrency": 1,
+      "wall_s": 17.198716775979847,
+      "thermal_before": "",
+      "thermal_after": "",
+      "runs": [
+        {
+          "mesh": "coarse",
+          "cells": 10070,
+          "mesh_s": 0.3793507080117706,
+          "solve_s": 10.310508211987326,
+          "post_s": 5.754750043997774,
+          "solver_cpu_s": 10.28,
+          "peak_child_RSS_MiB": 66.41796875,
+          "case_MiB": 10.7208251953125,
+          "power_W_at_end": 39.43897046030162
+        }
+      ]
+    },
+    {
+      "concurrency": 1,
+      "wall_s": 38.52261202101363,
+      "thermal_before": "",
+      "thermal_after": "",
+      "runs": [
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.720437823998509,
+          "solve_s": 24.3655196360196,
+          "post_s": 12.672771658981219,
+          "solver_cpu_s": 24.31,
+          "peak_child_RSS_MiB": 95.36328125,
+          "case_MiB": 23.227380752563477,
+          "power_W_at_end": 38.190675421108004
+        }
+      ]
+    },
+    {
+      "concurrency": 1,
+      "wall_s": 80.30160425402573,
+      "thermal_before": "",
+      "thermal_after": "",
+      "runs": [
+        {
+          "mesh": "fine",
+          "cells": 50813,
+          "mesh_s": 1.5876138169842307,
+          "solve_s": 50.744183249014895,
+          "post_s": 26.96762392600067,
+          "solver_cpu_s": 50.7,
+          "peak_child_RSS_MiB": 163.0390625,
+          "case_MiB": 51.22824668884277,
+          "power_W_at_end": 38.07254495375051
+        }
+      ]
+    },
+    {
+      "concurrency": 4,
+      "wall_s": 58.997700014006114,
+      "thermal_before": "",
+      "thermal_after": "",
+      "runs": [
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.8419206920079887,
+          "solve_s": 44.449760757008335,
+          "post_s": 12.594405712996377,
+          "solver_cpu_s": 44.41,
+          "peak_child_RSS_MiB": 93.63671875,
+          "case_MiB": 23.227479934692383,
+          "power_W_at_end": 38.190675421108004
+        },
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.8494529599847738,
+          "solve_s": 44.09206903501763,
+          "post_s": 12.732273770991014,
+          "solver_cpu_s": 44.05,
+          "peak_child_RSS_MiB": 93.71484375,
+          "case_MiB": 23.22683620452881,
+          "power_W_at_end": 38.190675421108004
+        },
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.84879571700003,
+          "solve_s": 44.294231487001525,
+          "post_s": 13.001389694982208,
+          "solver_cpu_s": 44.25,
+          "peak_child_RSS_MiB": 93.6171875,
+          "case_MiB": 23.227378845214844,
+          "power_W_at_end": 38.190675421108004
+        },
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.8764699049934279,
+          "solve_s": 44.29351077400497,
+          "post_s": 12.906910904013785,
+          "solver_cpu_s": 44.25,
+          "peak_child_RSS_MiB": 95.3359375,
+          "case_MiB": 23.22747230529785,
+          "power_W_at_end": 38.190675421108004
+        }
+      ]
+    },
+    {
+      "concurrency": 8,
+      "wall_s": 119.83892492100131,
+      "thermal_before": "",
+      "thermal_after": "",
+      "runs": [
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.9697326089954004,
+          "solve_s": 103.12841104899417,
+          "post_s": 14.158439020015066,
+          "solver_cpu_s": 103.05,
+          "peak_child_RSS_MiB": 94.7265625,
+          "case_MiB": 23.227553367614746,
+          "power_W_at_end": 38.190675421108004
+        },
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.9685728420154192,
+          "solve_s": 103.48835887099267,
+          "post_s": 14.017933358001756,
+          "solver_cpu_s": 103.34,
+          "peak_child_RSS_MiB": 94.5078125,
+          "case_MiB": 23.22694492340088,
+          "power_W_at_end": 38.190675421108004
+        },
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.9694950620178133,
+          "solve_s": 103.25864017897402,
+          "post_s": 13.635911902005319,
+          "solver_cpu_s": 103.2,
+          "peak_child_RSS_MiB": 94.66015625,
+          "case_MiB": 23.22745132446289,
+          "power_W_at_end": 38.190675421108004
+        },
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.9681096730055287,
+          "solve_s": 103.33583736201399,
+          "post_s": 12.863861220976105,
+          "solver_cpu_s": 103.16,
+          "peak_child_RSS_MiB": 94.46875,
+          "case_MiB": 23.22756004333496,
+          "power_W_at_end": 38.190675421108004
+        },
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.9740001920145005,
+          "solve_s": 103.20248493898544,
+          "post_s": 14.519040543003939,
+          "solver_cpu_s": 103.13,
+          "peak_child_RSS_MiB": 95.0234375,
+          "case_MiB": 23.227261543273926,
+          "power_W_at_end": 38.190675421108004
+        },
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.9705323739908636,
+          "solve_s": 103.27892556300503,
+          "post_s": 14.676194602012401,
+          "solver_cpu_s": 103.19,
+          "peak_child_RSS_MiB": 94.55859375,
+          "case_MiB": 23.22728157043457,
+          "power_W_at_end": 38.190675421108004
+        },
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.9725765689800028,
+          "solve_s": 102.69705479202094,
+          "post_s": 13.120266309997533,
+          "solver_cpu_s": 102.56,
+          "peak_child_RSS_MiB": 94.46875,
+          "case_MiB": 23.227680206298828,
+          "power_W_at_end": 38.190675421108004
+        },
+        {
+          "mesh": "base",
+          "cells": 22594,
+          "mesh_s": 0.9707089329895098,
+          "solve_s": 103.52220722299535,
+          "post_s": 13.880984122020891,
+          "solver_cpu_s": 103.45,
+          "peak_child_RSS_MiB": 94.58984375,
+          "case_MiB": 23.227174758911133,
+          "power_W_at_end": 38.190675421108004
+        }
+      ]
+    }
+  ]
+}
