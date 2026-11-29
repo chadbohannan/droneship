@@ -14,7 +14,13 @@ Checked every parameter name in the ArduPilot articles against the Copter-4.7.3 
 
 Verified as correct, no change: `FOLL_*`, `PRX_*`, `FHLD_BRAKE_RATE`, `BATT_SUM_MASK`, `SRTL_ACCURACY`, `ARMING_MIS_ITEMS`, `COMPASS_USE2`, `ADSB_*`, `AVOID_*`, `OA_*`, and the `H_*` heli names used in the new articles.
 
-This pass checked names and units only. The prose, enrichment, and cross-link passes on the remaining articles are still open.
+Second pass, defaults and enum values, checked against Copter-4.7.3:
+
+- `ekf-navigation.md`: `EK3_PRIMARY` 0 means the first IMU in `EK3_IMU_MASK` (was "auto"). `EK3_IMU_MASK` 3 is the generic default; boards override it. Source-selection enums now include Beacon (4), WheelEncoder (7), and None (0) for `POSZ`. `EK3_SRC1_VELZ` default is GPS (3), not None.
+- `sensors.md`: `INS_USE3` default 1 (was 0). `COMPASS_EXTERNAL` default 0 with enum values. `GND_TEMP` → `BARO_GND_TEMP` (non-persistent). `RNGFND1_TYPE` enum values corrected (2 = Maxbotix I2C, 8 = LightWare serial).
+- `surface-tracking.md`: the 1000 ms timeout reset behaviour is described.
+
+The prose, enrichment, and cross-link passes on the remaining articles are still open.
 
 ## 2026-11-28 — ArduPilot upstream ingest (70fe7125 → 5b556d3f)
 

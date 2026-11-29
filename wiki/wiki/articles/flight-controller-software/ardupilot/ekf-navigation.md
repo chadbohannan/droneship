@@ -15,8 +15,8 @@ Multiple EKF cores (lanes) run in parallel, one per enabled IMU. The system cont
 | `EK3_ENABLE` | 1 | Enable EKF3 (reboot required) |
 | `AHRS_EKF_TYPE` | 3 | Select EKF3 as flight control estimator (2=EKF2, 3=EKF3) |
 | `EK2_ENABLE` | 0 | Disable EKF2 when using EKF3 to save RAM |
-| `EK3_IMU_MASK` | 3 | Bitmask of IMUs to run as lanes (default: both IMUs) |
-| `EK3_PRIMARY` | 0 | Which lane to prefer as primary (0=auto) |
+| `EK3_IMU_MASK` | 3 | Bitmask of IMUs to run as lanes. 3 is the generic default; some boards ship 1 or 7 (reboot required) |
+| `EK3_PRIMARY` | 0 | Lane forced as primary while disarmed. 0 = first IMU in `EK3_IMU_MASK` |
 
 ## Source Selection
 
@@ -24,15 +24,15 @@ EKF3 supports multiple sensor source sets — primary (SRC1) and secondary (SRC2
 
 | Parameter | Value | Source |
 |-----------|-------|--------|
-| `EK3_SRC1_POSXY` | 0=None, 3=GPS, 6=ExternalNav | Horizontal position |
-| `EK3_SRC1_VELXY` | 0=None, 3=GPS, 5=OpticalFlow, 6=ExternalNav | Horizontal velocity |
-| `EK3_SRC1_POSZ` | 1=Baro, 2=RangeFinder, 3=GPS, 6=ExternalNav | Vertical position |
-| `EK3_SRC1_VELZ` | 0=None, 3=GPS, 6=ExternalNav | Vertical velocity |
-| `EK3_SRC1_YAW` | 1=Compass, 2=GPS, 3=GPS+Compass fallback, 6=ExternalNav, 8=GSF | Yaw/heading |
+| `EK3_SRC1_POSXY` | 0=None, 3=GPS, 4=Beacon, 6=ExternalNav | Horizontal position |
+| `EK3_SRC1_VELXY` | 0=None, 3=GPS, 4=Beacon, 5=OpticalFlow, 6=ExternalNav, 7=WheelEncoder | Horizontal velocity |
+| `EK3_SRC1_POSZ` | 0=None, 1=Baro, 2=RangeFinder, 3=GPS, 4=Beacon, 6=ExternalNav | Vertical position |
+| `EK3_SRC1_VELZ` | 0=None, 3=GPS, 4=Beacon, 6=ExternalNav | Vertical velocity |
+| `EK3_SRC1_YAW` | 0=None, 1=Compass, 2=GPS, 3=GPS+Compass fallback, 6=ExternalNav, 8=GSF | Yaw/heading |
 
-Default (GPS + compass): `POSXY=3, VELXY=3, POSZ=1, VELZ=0, YAW=1`
+Default (GPS + compass): `POSXY=3, VELXY=3, POSZ=1, VELZ=3, YAW=1`
 
-Secondary source set (`EK3_SRC2_*`) can be configured for optical flow or visual odometry, then activated via an RC switch (`RCx_OPTION = 90`).
+Secondary source set (`EK3_SRC2_*`) can be configured for optical flow or visual odometry, then activated via an RC switch (`RCx_OPTION = 90`, EKF Source Set).
 
 ## Sensor Noise Parameters
 

@@ -12,7 +12,7 @@ ArduPilot uses 1–3 IMU instances depending on the flight controller hardware. 
 |-----------|---------|------|-------------|
 | `INS_USE` | 1 | — | Enable IMU 1 |
 | `INS_USE2` | 1 | — | Enable IMU 2 |
-| `INS_USE3` | 0 | — | Enable IMU 3 (if present) |
+| `INS_USE3` | 1 | — | Enable IMU 3 (if present) |
 | `INS_ACCEL_FILTER` | 20 | Hz | Low-pass filter on accelerometer data |
 | `INS_GYRO_FILTER` | 20 | Hz | Low-pass filter on gyro data |
 | `INS_LOG_BAT_MASK` | 0 | bitmask | Enable IMU batch sampler for FFT (set to 1 for vibration analysis) |
@@ -48,7 +48,7 @@ ArduPilot applies offsets first, then the elliptical (soft-iron) correction, the
 |-----------|---------|------|-------------|
 | `COMPASS_USE` | 1 | — | Enable compass 1 |
 | `COMPASS_USE2` | 1 | — | Enable compass 2 |
-| `COMPASS_EXTERNAL` | varies | — | Set 1 for external compass (auto-detected on most hardware) |
+| `COMPASS_EXTERNAL` | 0 | enum | 0 = internal, 1 = external, 2 = forced external (disables bus auto-detection). Auto-detected on most boards |
 | `COMPASS_ORIENT` | 0 | enum | Orientation relative to vehicle (0=normal; see ROTATION_* enums for rotated mounts) |
 | `COMPASS_AUTODEC` | 1 | — | 1 = automatically compute magnetic declination from GPS position |
 | `COMPASS_DEC` | 0 | rad | Manual declination when `COMPASS_AUTODEC = 0`; find value at ngdc.noaa.gov |
@@ -82,7 +82,7 @@ The barometer measures atmospheric pressure to estimate altitude. ArduPilot supp
 | Parameter | Default | Unit | Description |
 |-----------|---------|------|-------------|
 | `BARO1_GND_PRESS` | auto | Pa | Ground-level reference pressure, set at boot from the barometer. Internal; not user-editable |
-| `GND_TEMP` | 0 | °C | Ground temperature reference (0 = use sensor value) |
+| `BARO_GND_TEMP` | 0 | °C | Ground temperature reference (0 = use sensor value). Not persistent; resets to 0 on reboot |
 | `BARO_PROBE_EXT` | 0 | bitmask | Bitmask for external I2C barometer types to probe |
 | `BARO_EXT_BUS` | -1 | — | I2C bus for external barometer (−1 = probe all buses) |
 
@@ -94,7 +94,7 @@ Rangefinders provide height above ground for landing, terrain following, and (wi
 
 | Parameter | Default | Unit | Description |
 |-----------|---------|------|-------------|
-| `RNGFND1_TYPE` | 0 | enum | Sensor type (0=disabled, 1=analog, 2=MaxSonar I2C, 7=LightWare serial, etc.) |
+| `RNGFND1_TYPE` | 0 | enum | Sensor type (0=none, 1=analog, 2=Maxbotix I2C, 8=LightWare serial, etc.; full list in the parameter tree) |
 | `RNGFND1_MAX` | 7.00 | m | Maximum valid range — **must be set accurately**; ArduPilot falls back to baro above this |
 | `RNGFND1_MIN` | 0.20 | m | Minimum valid range; readings below this are ignored |
 | `RNGFND1_ORIENT` | 25 | enum | Mounting orientation (25 = downward-facing) |
