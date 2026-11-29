@@ -19,7 +19,7 @@ Rangefinder glitches are readings that jump far from the previous sample. Copter
 | `SURFTRAK_GLDST` | 2.00 | m | Glitch threshold: a change larger than this is a glitch. 0 disables the check. Master only, post-4.7.3 |
 | `SURFTRAK_GLSAM` | 3 | samples | Consecutive glitched readings before the new reading is accepted. 0 never accepts glitched readings. Master only, post-4.7.3 |
 
-Surface tracking needs a working rangefinder. Set `RNGFND_MAX_CM` and `RNGFND_MIN_CM` to the sensor's real limits so out-of-range readings are rejected (see [Sensors](sensors.md)).
+Surface tracking needs a working rangefinder. Set `RNGFND1_MAX` and `RNGFND1_MIN` (metres) to the sensor's real limits so out-of-range readings are rejected (see [Sensors](sensors.md)).
 
 ## Related Concepts
 

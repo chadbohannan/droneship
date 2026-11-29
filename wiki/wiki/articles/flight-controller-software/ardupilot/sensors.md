@@ -21,7 +21,7 @@ ArduPilot uses 1–3 IMU instances depending on the flight controller hardware. 
 
 ### Temperature Calibration
 
-Some high-quality flight controllers support IMU temperature calibration, which corrects for bias drift as the board warms up from cold. Enabled via `INS_TCAL_ENABLE`. The board must be cooled to below ambient, then warmed to operating temperature during calibration. Run only once; the calibration table is stored in flash.
+Some high-quality flight controllers support IMU temperature calibration, which corrects for bias drift as the board warms up from cold. The board must be cooled to below ambient, then warmed to operating temperature during calibration. `INS_TCAL_OPTIONS` is a bitmask: bit 0 (`PersistTemps`) and bit 1 (`PersistAccels`) save the learned temperature data across reboots.
 
 ### Accelerometer Calibration
 
@@ -48,7 +48,7 @@ ArduPilot applies offsets first, then the elliptical (soft-iron) correction, the
 |-----------|---------|------|-------------|
 | `COMPASS_USE` | 1 | — | Enable compass 1 |
 | `COMPASS_USE2` | 1 | — | Enable compass 2 |
-| `COMPASS_EXTERN` | varies | — | Set 1 for external compass (auto-detected on most hardware) |
+| `COMPASS_EXTERNAL` | varies | — | Set 1 for external compass (auto-detected on most hardware) |
 | `COMPASS_ORIENT` | 0 | enum | Orientation relative to vehicle (0=normal; see ROTATION_* enums for rotated mounts) |
 | `COMPASS_AUTODEC` | 1 | — | 1 = automatically compute magnetic declination from GPS position |
 | `COMPASS_DEC` | 0 | rad | Manual declination when `COMPASS_AUTODEC = 0`; find value at ngdc.noaa.gov |
@@ -81,7 +81,7 @@ The barometer measures atmospheric pressure to estimate altitude. ArduPilot supp
 
 | Parameter | Default | Unit | Description |
 |-----------|---------|------|-------------|
-| `GND_ABS_PRESS` | auto | Pa | Ground level reference pressure (set at boot from barometer) |
+| `BARO1_GND_PRESS` | auto | Pa | Ground-level reference pressure, set at boot from the barometer. Internal; not user-editable |
 | `GND_TEMP` | 0 | °C | Ground temperature reference (0 = use sensor value) |
 | `BARO_PROBE_EXT` | 0 | bitmask | Bitmask for external I2C barometer types to probe |
 | `BARO_EXT_BUS` | -1 | — | I2C bus for external barometer (−1 = probe all buses) |
@@ -94,15 +94,14 @@ Rangefinders provide height above ground for landing, terrain following, and (wi
 
 | Parameter | Default | Unit | Description |
 |-----------|---------|------|-------------|
-| `RNGFND_TYPE` | 0 | enum | Sensor type (0=disabled, 1=analog, 2=MaxSonar I2C, 7=LightWare serial, etc.) |
-| `RNGFND_MAX_CM` | 700 | cm | Maximum valid range — **must be set accurately**; ArduPilot falls back to baro above this |
-| `RNGFND_MIN_CM` | 20 | cm | Minimum valid range; readings below this are ignored |
-| `RNGFND_ORIENT` | 25 | enum | Mounting orientation (25 = downward-facing) |
-| `RNGFND_LANDING` | 0 | — | 1 = use rangefinder for landing altitude (Copter) |
+| `RNGFND1_TYPE` | 0 | enum | Sensor type (0=disabled, 1=analog, 2=MaxSonar I2C, 7=LightWare serial, etc.) |
+| `RNGFND1_MAX` | 7.00 | m | Maximum valid range — **must be set accurately**; ArduPilot falls back to baro above this |
+| `RNGFND1_MIN` | 0.20 | m | Minimum valid range; readings below this are ignored |
+| `RNGFND1_ORIENT` | 25 | enum | Mounting orientation (25 = downward-facing) |
 | `SURFTRAK_GLDST` | 2.00 | m | Surface tracking glitch threshold: a reading that differs from the previous one by more than this is treated as a glitch. 0 disables the check. Copter, master only (post-4.7.3) |
 | `SURFTRAK_GLSAM` | 3 | samples | Consecutive glitched readings after which the new reading is accepted. 0 means glitched readings are never accepted. Copter, master only (post-4.7.3) |
 
-Set `RNGFND_MAX_CM` to the actual tested maximum range, not the datasheet maximum. ArduPilot switches to barometer when the rangefinder exceeds its max range — setting this too high prevents proper fallback.
+Set `RNGFND1_MAX` to the actual tested maximum range, not the datasheet maximum. ArduPilot switches to barometer when the rangefinder exceeds its max range — setting this too high prevents proper fallback.
 
 Multiple rangefinders (up to 10 instances) are configured with `RNGFND2_*`, `RNGFND3_*`, etc. Different orientations support obstacle detection (forward, sideways) in addition to altitude.
 

@@ -40,9 +40,9 @@ These control how much EKF3 trusts each sensor. Lower values mean more trust; hi
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `EK3_POSNE_NOISE` | 0.5 m | Assumed GPS horizontal position noise |
-| `EK3_VELNE_NOISE` | 0.1 m/s | Assumed GPS horizontal velocity noise |
-| `EK3_ALT_M_NSE` | 1.0 m | Altitude noise (barometer vs accelerometer balance) |
+| `EK3_POSNE_M_NSE` | 0.5 m | Assumed GPS horizontal position noise (Copter default) |
+| `EK3_VELNE_M_NSE` | 0.3 m/s | Assumed GPS horizontal velocity noise (Copter default) |
+| `EK3_ALT_M_NSE` | 2.0 m | Altitude noise (barometer vs accelerometer balance) |
 | `EK3_YAW_M_NSE` | 0.5 rad | Compass yaw noise (lower = trust compass more) |
 
 ## GPS Glitch Handling

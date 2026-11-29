@@ -58,9 +58,9 @@ Defaults above are for roll/pitch. Yaw defaults are higher P/I (typically 0.18/0
 
 | Parameter | Description |
 |-----------|-------------|
-| `ATC_ACCEL_R_MAX` | Max roll acceleration (centi-°/s²); 0 = no limit |
-| `ATC_ACCEL_P_MAX` | Max pitch acceleration |
-| `ATC_ACCEL_Y_MAX` | Max yaw acceleration |
+| `ATC_ACC_R_MAX` | Max roll acceleration (°/s²); 0 = no limit (renamed from `ATC_ACCEL_R_MAX`, which was in centi-°/s²) |
+| `ATC_ACC_P_MAX` | Max pitch acceleration (°/s²) |
+| `ATC_ACC_Y_MAX` | Max yaw acceleration (°/s²) |
 
 Typical values by prop size: 1100 for 10-inch, 500 for 20-inch, 200 for 30-inch props. AutoTune cannot determine these — set them based on the frame before running AutoTune.
 
@@ -117,7 +117,7 @@ QuikTune is a Lua script alternative to AutoTune. It increases each gain until o
 3. QuikTune tunes roll D, then roll P/I, then pitch D, then pitch P/I, then yaw in sequence.
 4. Disarm to save. Switch off before disarming to discard.
 
-QuikTune cannot set `ATC_ACCEL_*_MAX` — configure those manually before running it. See [Lua Scripting](lua-scripting.md) for scripting setup.
+QuikTune cannot set `ATC_ACC_*_MAX` — configure those manually before running it. See [Lua Scripting](lua-scripting.md) for scripting setup.
 
 ## Manual Tuning
 

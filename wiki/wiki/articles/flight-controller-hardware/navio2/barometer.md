@@ -69,7 +69,7 @@ ArduPilot auto-detects the MS5611 on Navio2 with no parameter changes required. 
 | BARO_PRIMARY | Primary barometer index | 0 (first found) |
 | EK3_SRC1_POSZ | EKF altitude source for lane 1 (1=baro, 2=rangefinder, 3=GPS, 6=ExternalNav, 0=none) | 1 (baro) |
 | EK3_BARO_DELAY | Barometer measurement delay (ms) | 0 |
-| RNGFND_TYPE | Rangefinder type (if adding sonar/lidar) | 0 (none) |
+| RNGFND1_TYPE | Rangefinder type (if adding sonar/lidar) | 0 (none) |
 
 > **Conflict:** This article previously named `EK3_ALT_SOURCE` with default `0 (baro)`. The EKF3 altitude source is `EK3_SRC1_POSZ` (`EK3_ALT_SOURCE` was migrated into it in 4.3, and the conversion code was removed on master after 4.7.3). Its default is `1` (BARO). Use `EK3_SRC1_POSZ`.
 

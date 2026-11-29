@@ -31,7 +31,7 @@ ADNS3080 (mouse sensor) is archived and not recommended for new builds.
 
 A rangefinder is **required** for autonomous position-hold modes (Loiter via optical flow). It provides altitude for EKF3 and also limits the vehicle from climbing above the sensor's effective range.
 
-Configure rangefinder with `RNGFND_TYPE` (sensor type), `RNGFND_MAX_CM` (max range), `RNGFND_MIN_CM` (minimum range), and `RNGFND_ORIENT = 25` (downward-facing).
+Configure rangefinder with `RNGFND1_TYPE` (sensor type), `RNGFND1_MAX` (max range, m), `RNGFND1_MIN` (minimum range, m), and `RNGFND1_ORIENT = 25` (downward-facing).
 
 FlowHold mode does not require a rangefinder, though altitude accuracy will be barometer-only.
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-11-28 — ArduPilot parameter-name correction pass
+
+Checked every parameter name in the ArduPilot articles against the Copter-4.7.3 source. Corrected names, units, and defaults that did not match:
+
+- Rangefinder: `RNGFND_MAX_CM` / `RNGFND_MIN_CM` (cm) → `RNGFND1_MAX` / `RNGFND1_MIN` (m, defaults 7.00 / 0.20). `RNGFND_TYPE` / `RNGFND_ORIENT` → `RNGFND1_*`. Removed `RNGFND_LANDING`, which does not exist in 4.7.3. Updated `sensors.md`, `optical-flow.md`, `surface-tracking.md`, `navio2/barometer.md`.
+- EKF3: `EK3_POSNE_NOISE` / `EK3_VELNE_NOISE` → `EK3_POSNE_M_NSE` / `EK3_VELNE_M_NSE`. Copter velocity default corrected to 0.3 m/s; `EK3_ALT_M_NSE` default corrected to 2.0 m (`ekf-navigation.md`).
+- Attitude acceleration limits: `ATC_ACCEL_*_MAX` (centi-°/s²) → `ATC_ACC_*_MAX` (°/s²) in `pid-tuning.md`.
+- Compass: `COMPASS_EXTERN` → `COMPASS_EXTERNAL` (`sensors.md`).
+- Barometer: `GND_ABS_PRESS` (not a parameter) → `BARO1_GND_PRESS`, internal only.
+- IMU temperature calibration: `INS_TCAL_ENABLE` (does not exist) replaced by `INS_TCAL_OPTIONS` persistence bits.
+- `first-flight.md`: `EKF_CHECK` is a code module, not a parameter; reworded.
+
+Verified as correct, no change: `FOLL_*`, `PRX_*`, `FHLD_BRAKE_RATE`, `BATT_SUM_MASK`, `SRTL_ACCURACY`, `ARMING_MIS_ITEMS`, `COMPASS_USE2`, `ADSB_*`, `AVOID_*`, `OA_*`, and the `H_*` heli names used in the new articles.
+
+This pass checked names and units only. The prose, enrichment, and cross-link passes on the remaining articles are still open.
+
 ## 2026-11-28 — ArduPilot upstream ingest (70fe7125 → 5b556d3f)
 
 Scoped ingest of the ArduPilot master range (3,244 commits, mostly Rover/Blimp/Sub, Tools, CI, and refactors). Only changes that touch wiki-covered parameters or behavior were ingested. Verified by content against the Copter-4.7.3 tag.
