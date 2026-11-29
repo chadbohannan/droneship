@@ -101,6 +101,10 @@ wp save backup.txt    # download to file
 
 **MAVLink**: `MISSION_ITEM_INT` messages followed by `MISSION_ACK`. The GCS protocol negotiates upload via `MISSION_COUNT` → `MISSION_REQUEST_INT` → `MISSION_ITEM_INT` for each waypoint.
 
+## Editing a Mission in Flight
+
+Master (post-4.7.3) changes what happens when a mission edit removes the command the vehicle is flying. The vehicle leaves any landing sequence or return path, so Auto RTL does not keep flying a leg that no longer exists in the mission. On 4.7.3 this behavior does not apply.
+
 ## Related Concepts
 
 - [Flight Modes](flight-modes.md)
@@ -109,11 +113,14 @@ wp save backup.txt    # download to file
 - [Geofencing](geofence.md)
 - [EKF and Navigation](ekf-navigation.md)
 - [Companion Computers](companion-computers.md)
+- [Object Avoidance](object-avoidance.md)
+- [Camera Control](camera.md)
 
 ## Sources
 
 - [Planning a Mission — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-planning-a-mission-with-waypoints-and-events.html) — 2026-05-22
 - [Mission Commands — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-mavlink-mission-command-messages-mav_cmd.html) — 2026-05-22
 - [Terrain Following — ArduPilot Copter docs](https://ardupilot.org/copter/docs/terrain-following.html) — 2026-05-22
+- [AP_Mission: leave Auto RTL when a mission edit removes the command being flown — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/commit/ea190f6b0e) — 2026-11-28
 
-<!-- linted: 2026-05-23 -->
+<!-- linted: 2026-11-28 -->

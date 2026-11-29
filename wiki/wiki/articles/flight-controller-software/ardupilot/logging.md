@@ -43,9 +43,15 @@ For post-flight PID tuning review, enable bits 0, 4, 7, 9, 10 at minimum. For vi
 | `LOG_DISARMED` | 0 | 0=log when armed only, 1=always, 2=not on USB power, 3=erase logs where vehicle never armed |
 | `LOG_BACKEND_TYPE` | 1 | 1=SD card, 2=dataflash chip, 4=MAVLink stream |
 | `LOG_FILE_RATEMAX` | 0 | Cap logging rate (Hz) to limit file size; 0=unlimited |
+| `LOG_MAV_RATEMAX` | 10 | Rate cap (Hz) for logging through the MAVLink backend. Default changed to 10 in 4.7.0 |
 | `INS_LOG_BAT_MASK` | 0 | Enable IMU batch sampler for FFT vibration analysis; set to 1 |
+| `ESC_TLM_LOG_RATE` | 100 | Rate (Hz) at which ESC telemetry is written to the log as `ESC`, `ESCX`, and `EDT2` messages. 0 disables ESC telemetry logging. Master only; not in 4.7.3 |
 
 Set `LOG_DISARMED = 1` temporarily when diagnosing pre-arm failures — it captures sensor data and EKF initialisation before arming, which is otherwise unavailable.
+
+### ESC Telemetry Logging
+
+ESC telemetry (per-motor output, power, and status returned by bidirectional DShot or other ESC telemetry sources) is logged to the same `.bin` file. An ESC is written only when it reports new data. Lower `ESC_TLM_LOG_RATE` values reduce log size on long flights. The rate parameter is a master-only addition; in 4.7.3 the `ESCX` message is logged, but the rate is not configurable. Check the message in the log before relying on it for a specific ESC.
 
 ## Downloading Logs
 
@@ -93,6 +99,7 @@ log download latest   # download most recent
 | `VIBE` | `VibeX`, `VibeY`, `VibeZ`, `Clip0`, `Clip1`, `Clip2` | Vibration levels per axis and IMU clipping |
 | `IMU` | `AccX/Y/Z`, `GyrX/Y/Z` | Raw inertial sensor data |
 | `PM` | `NLon`, `MaxT`, `LogDrop` | Scheduler overruns, loop timing, dropped log messages |
+| `ESCX` | `Instance`, `inpct`, `outpct`, `flags`, `Pwr` | Per-ESC telemetry: input and output percentage, status flags, and power (see [ESC Telemetry Logging](#esc-telemetry-logging)) |
 
 ### Events
 
@@ -178,5 +185,7 @@ Plot `RCOU.C1`–`C4` (or higher for more motors). At hover, all motor outputs s
 - [Measuring Vibration — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-measuring-vibration.html) — 2026-05-22
 - [UAV Log Viewer — ArduPilot dev docs](https://ardupilot.org/dev/docs/common-uavlogviewer.html) — 2026-05-22
 - [MAVExplorer — ArduPilot dev docs](https://ardupilot.org/dev/docs/using-mavexplorer-for-log-analysis.html) — 2026-05-22
+- [AP_Logger.cpp at Copter-4.7.3 (LOG_MAV_RATEMAX) — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/blob/Copter-4.7.3/libraries/AP_Logger/AP_Logger.cpp) — 2026-11-28
+- [AP_ESC_Telem: add ESC_TLM_LOG_RATE — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/commit/6c13551c1a) — 2026-11-28
 
-<!-- linted: 2026-05-23 -->
+<!-- linted: 2026-11-28 -->

@@ -70,6 +70,7 @@ All fence types except altitude require a valid GPS fix. Pre-arm check `GPS x: B
 - [Failsafes](failsafes.md)
 - [Flight Modes](flight-modes.md)
 - [Mission Planning](mission-planning.md)
+- [Object Avoidance](object-avoidance.md)
 - [EKF and Navigation](ekf-navigation.md)
 
 ## Sources

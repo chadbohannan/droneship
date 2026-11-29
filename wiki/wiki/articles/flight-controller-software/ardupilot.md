@@ -6,7 +6,7 @@ ArduPilot is an open-source autopilot software suite supporting multirotors, fix
 
 Where Betaflight and iNav are optimized for manual and semi-autonomous FPV flight, ArduPilot is a full autopilot stack: it can fly complete autonomous missions, hold position, follow terrain, execute 3D waypoint navigation, return to launch, and enforce geofences without pilot input. It runs on a wide range of flight controller hardware and communicates externally via [MAVLink](ardupilot/mavlink.md).
 
-ArduPilot is published under GNU GPL v3, governed by the ArduPilot Foundation. Stable release as of late 2025: **Copter/Plane/Rover 4.6.3**.
+ArduPilot is published under GNU GPL v3, governed by the ArduPilot Foundation. Latest tagged release as of 2026-11-14: **Copter/Plane/Rover 4.7.3**. Master is post-4.7.3 development.
 
 ## Firmware Variants
 
@@ -57,6 +57,7 @@ See [Supported Hardware](ardupilot/hardware.md) for selection guidance, minimum 
 | 2013 | 3DRobotics ships Pixhawk as purpose-built ArduPilot hardware |
 | 2016 | ArduPilot Foundation formed as independent governance body |
 | 2025 | Copter/Plane/Rover 4.6.3 stable release |
+| 2026 | Copter/Plane/Rover 4.7.3 release (2026-11-14) |
 
 ## Article Map
 
@@ -80,6 +81,12 @@ The ArduPilot section of this wiki is organised into the following articles. Sta
 | [Failsafes](ardupilot/failsafes.md) | Radio, battery, GPS, GCS, EKF failsafe actions |
 | [Geofencing](ardupilot/geofence.md) | Circular, altitude, polygon zones, breach actions |
 | [Mission Planning](ardupilot/mission-planning.md) | Waypoints, DO_ commands, surveys, terrain following |
+| [Follow Mode](ardupilot/follow.md) | Following a lead vehicle over MAVLink, FOLL_ parameters, target selection |
+| [Surface Tracking](ardupilot/surface-tracking.md) | Rangefinder-driven altitude over ground or below a ceiling, SURFTRAK_ parameters |
+| [QuadPlane (VTOL)](ardupilot/quadplane.md) | VTOL lift motors on a plane, transitions, VTOL RTL, Q_ parameters |
+| [Helicopter (TradHeli)](ardupilot/helicopter.md) | Collective and swashplate, rotor-speed governor, tail types, autorotation, H_ and AROT_ parameters |
+| [Object Avoidance](ardupilot/object-avoidance.md) | AVOID_ limits, BendyRuler and Dijkstra path planning, proximity sensors, OA_ and PRX parameters |
+| [Camera Control](ardupilot/camera.md) | Shutter triggering by distance or interval, trigger types, feedback pin, CAMx_ zoom and focus rates |
 
 ### Tuning and Diagnostics
 | Article | Covers |
@@ -97,6 +104,7 @@ The ArduPilot section of this wiki is organised into the following articles. Sta
 | [CAN Bus and DroneCAN](ardupilot/can-dronecan.md) | Wiring, node IDs, CAN GPS/ESC devices |
 | [RC Systems and RCMAP](ardupilot/rc-systems.md) | Protocols, channel mapping, auxiliary functions |
 | [Telemetry Radios](ardupilot/telemetry-radios.md) | SiK, WiFi, LTE, ELRS MAVLink passthrough |
+| [ADS-B](ardupilot/adsb.md) | ADS-B In and Out, ADSB_TYPE hardware, traffic list filters |
 
 ### Connectivity and Programming
 | Article | Covers |
@@ -121,6 +129,7 @@ The ArduPilot section of this wiki is organised into the following articles. Sta
 
 - [ArduPilot — Wikipedia](https://en.wikipedia.org/wiki/ArduPilot) — 2026-05-21
 - [ArduPilot Official Site](https://ardupilot.org/) — 2026-05-21
+- [ArduPilot GitHub, 70fe7125…5b556d3f (master, incl. Copter/Plane 4.7.3)](https://github.com/ArduPilot/ardupilot/compare/70fe7125fe1ad4ce6d97e5e6277557942ee0fdbe...5b556d3ffd9dae2985f849d8adc253449f01ecb8) — 2026-11-28
 - [ArduPilot GitHub](https://github.com/ArduPilot/ardupilot) — 2026-05-21
 
-<!-- linted: 2026-05-23 -->
+<!-- linted: 2026-11-28 -->

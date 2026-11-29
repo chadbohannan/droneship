@@ -59,6 +59,8 @@ EK3_SRC1_YAW = 3      (GPS with compass fallback)
 
 Antenna separation of at least 30 cm improves heading accuracy. The antennas must be rigidly mounted and their relative position set in `GPS1_POS_X/Y/Z` and `GPS2_POS_X/Y/Z`.
 
+Master (post-4.7.3) adds dual-antenna heading for u-blox ZED-X20D receivers from the `NAV-DAHEADING` message. When that heading source is active, the driver disables `RELPOSNED` for the receiver and does not hold position updates while it waits for the heading. Use this path only on ZED-X20D receivers. 4.7.3 does not include it.
+
 ## GPS Glitch Protection
 
 ArduPilot monitors GPS innovations in EKF3 and discards GPS measurements that deviate excessively from the predicted position/velocity. During a glitch, the vehicle coasts on IMU integration. Sustained glitches trigger the EKF failsafe. Common causes: multipath from buildings, RF interference, GPS jamming.
@@ -97,5 +99,6 @@ Many modern GPS modules communicate over CAN bus (DroneCAN). Set `GPS_TYPE = 9` 
 - [GPS for Yaw (Moving Baseline) — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-gps-for-yaw.html) — 2026-05-22
 - [GPS Blending (Dual GPS) — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-gps-blending.html) — 2026-05-22
 - [GPS Failsafe and Glitch Protection — ArduPilot Copter docs](https://ardupilot.org/copter/docs/gps-failsafe-glitch-protection.html) — 2026-05-22
+- [AP_GPS: support ZED-X20D dual-antenna heading via NAV-DAHEADING — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/commit/c3de4843c3) — 2026-11-28
 
-<!-- linted: 2026-05-23 -->
+<!-- linted: 2026-11-28 -->

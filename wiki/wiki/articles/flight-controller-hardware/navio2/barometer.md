@@ -67,11 +67,13 @@ ArduPilot auto-detects the MS5611 on Navio2 with no parameter changes required. 
 | Parameter | Function | Default |
 |-----------|----------|---------|
 | BARO_PRIMARY | Primary barometer index | 0 (first found) |
-| EK3_ALT_SOURCE | EKF altitude source | 0 (baro) |
+| EK3_SRC1_POSZ | EKF altitude source for lane 1 (1=baro, 2=rangefinder, 3=GPS, 6=ExternalNav, 0=none) | 1 (baro) |
 | EK3_BARO_DELAY | Barometer measurement delay (ms) | 0 |
 | RNGFND_TYPE | Rangefinder type (if adding sonar/lidar) | 0 (none) |
 
-For indoor flight without GPS, set EK3_ALT_SOURCE to 0 (barometer only) and ensure the sensor is shielded from air conditioning drafts, which cause pressure transients that appear as altitude changes.
+> **Conflict:** This article previously named `EK3_ALT_SOURCE` with default `0 (baro)`. The EKF3 altitude source is `EK3_SRC1_POSZ` (`EK3_ALT_SOURCE` was migrated into it in 4.3, and the conversion code was removed on master after 4.7.3). Its default is `1` (BARO). Use `EK3_SRC1_POSZ`.
+
+For indoor flight without GPS, set `EK3_SRC1_POSZ` to 1 (barometer only) and ensure the sensor is shielded from air conditioning drafts, which cause pressure transients that appear as altitude changes.
 
 ## Raspberry Pi Heat Conduction
 
@@ -92,5 +94,6 @@ At low altitude (below approximately 1 m), rotor downwash creates a local pressu
 
 - [Barometer — Emlid Navio2 docs](https://docs.emlid.com/navio2/dev/barometer/) — 2026-05-22
 - [NAVIO2 Overview — ArduPilot](https://ardupilot.org/copter/docs/common-navio2-overview.html) — 2026-05-22
+- [AP_NavEKF3: remove convert_parameters() — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/commit/3a9d152708) — 2026-11-28
 
-<!-- linted: 2026-05-23 -->
+<!-- linted: 2026-11-28 -->

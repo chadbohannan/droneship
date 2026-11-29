@@ -113,6 +113,7 @@ Ultra-wideband (UWB) beacons placed at known positions in a room provide absolut
 - [Companion Computers](companion-computers.md)
 - [GPS and GNSS](gps-gnss.md)
 - [Flight Modes](flight-modes.md)
+- [Surface Tracking](surface-tracking.md)
 
 ## Sources
 
@@ -121,4 +122,4 @@ Ultra-wideband (UWB) beacons placed at known positions in a room provide absolut
 - [Non-GPS Navigation — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-non-gps-navigation-landing-page.html) — 2026-05-22
 - [EKF Source Selection — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-ekf-sources.html) — 2026-05-22
 
-<!-- linted: 2026-05-23 -->
+<!-- linted: 2026-11-28 -->

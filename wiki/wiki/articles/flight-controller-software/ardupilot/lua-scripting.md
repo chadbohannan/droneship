@@ -6,6 +6,8 @@ ArduPilot's onboard Lua scripting engine enables custom vehicle behaviour withou
 
 Lua scripts are stored on the SD card and loaded automatically at boot. They run cooperatively in ArduPilot's scheduler — each script function reschedules itself at a specified interval and must not block. The API is generated from binding declarations and is type-safe; calling a non-existent method or passing the wrong type raises a Lua error rather than crashing the firmware.
 
+Since 4.7.0, scripts can call `vehicle:is_crashed()` to read the crash-detector state. The `crash-actions` applet in `AP_Scripting/applets` is a bundled example that uses this binding.
+
 ## Setup
 
 1. Set `SCR_ENABLE = 1` and reboot. Additional `SCR_*` parameters appear after reboot.
@@ -149,11 +151,13 @@ Auxiliary RC switch option `RCx_OPTION = 300–307` assigns RC channels as scrip
 - [Mission Planning](mission-planning.md)
 - [Companion Computers](companion-computers.md)
 - [Architecture](architecture.md)
+- [Object Avoidance](object-avoidance.md)
 
 ## Sources
 
 - [Lua Scripts — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-lua-scripts.html) — 2026-05-22
 - [Script Setup and Use Examples — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-scripting-step-by-step.html) — 2026-05-22
 - [Lua Scripting System — ArduPilot DeepWiki](https://deepwiki.com/ArduPilot/ardupilot/7.1-lua-scripting-system) — 2026-05-22
+- [crash-actions.lua at Copter-4.7.3 — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/blob/Copter-4.7.3/libraries/AP_Scripting/applets/crash-actions.lua) — 2026-11-28
 
-<!-- linted: 2026-05-23 -->
+<!-- linted: 2026-11-28 -->

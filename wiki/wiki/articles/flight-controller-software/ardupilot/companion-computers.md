@@ -96,11 +96,14 @@ The flight controller forwards all MAVLink messages (including GPS, attitude, RC
 - [MAVLink Protocol](mavlink.md)
 - [EKF and Navigation](ekf-navigation.md)
 - [Optical Flow and Non-GPS Navigation](optical-flow.md)
+- [Object Avoidance](object-avoidance.md)
 - [Failsafes](failsafes.md)
 - [DroneKit](../../programming/dronekit.md)
 - [MAVSDK](../../programming/mavsdk.md)
 - [ROS and ROS2 Integration](../../programming/ros-integration.md)
 - [Ground Control Stations](gcs.md)
+- [Follow Mode](follow.md)
+- [ADS-B](adsb.md)
 
 ## Sources
 
@@ -109,4 +112,4 @@ The flight controller forwards all MAVLink messages (including GPS, attitude, RC
 - [Copter Commands in Guided Mode — ArduPilot dev docs](https://ardupilot.org/dev/docs/copter-commands-in-guided-mode.html) — 2026-05-22
 - [MAVLink Routing in ArduPilot — ArduPilot dev docs](https://ardupilot.org/dev/docs/mavlink-routing-in-ardupilot.html) — 2026-05-22
 
-<!-- linted: 2026-05-23 -->
+<!-- linted: 2026-11-28 -->

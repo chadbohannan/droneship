@@ -188,6 +188,8 @@ Triggers during terrain-following missions when the terrain database cannot be a
 
 Action: switch to RTL. Configure with `FS_TERRAIN_CHECK = 1`.
 
+Since 4.7.0, the terrain failsafe also triggers when the terrain altitude for a mission item cannot be retrieved from the terrain database.
+
 ---
 
 ## FS_OPTIONS Bitmask Summary
@@ -223,6 +225,7 @@ A lower-priority failsafe that triggers during a higher-priority failsafe action
 
 ## Related Concepts
 
+- [QuadPlane (VTOL)](quadplane.md)
 - [Arming and Pre-Flight Checks](arming-preflight.md)
 - [Flight Modes](flight-modes.md)
 - [EKF and Navigation](ekf-navigation.md)
@@ -239,5 +242,6 @@ A lower-priority failsafe that triggers during a higher-priority failsafe action
 - [Battery Failsafe — ArduPilot Copter docs](https://ardupilot.org/copter/docs/failsafe-battery.html) — 2026-05-22
 - [GCS Failsafe — ArduPilot Copter docs](https://ardupilot.org/copter/docs/gcs-failsafe.html) — 2026-05-22
 - [EKF Failsafe — ArduPilot Copter docs](https://ardupilot.org/copter/docs/ekf-inav-failsafe.html) — 2026-05-22
+- [ArduCopter Release Notes 4.7.0 (terrain failsafe) — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/blob/Copter-4.7.3/ArduCopter/ReleaseNotes.txt) — 2026-11-28
 
-<!-- linted: 2026-05-23 -->
+<!-- linted: 2026-11-28 -->

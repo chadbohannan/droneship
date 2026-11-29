@@ -1,5 +1,49 @@
 # Changelog
 
+## 2026-11-28 — ArduPilot upstream ingest (70fe7125 → 5b556d3f)
+
+Scoped ingest of the ArduPilot master range (3,244 commits, mostly Rover/Blimp/Sub, Tools, CI, and refactors). Only changes that touch wiki-covered parameters or behavior were ingested. Verified by content against the Copter-4.7.3 tag.
+
+- `flight-modes.md` (Loiter): corrected stale parameter names and units (`LOIT_SPEED` → `LOIT_SPEED_MS` m/s, `LOIT_ACC_MAX` → `LOIT_ACC_MAX_M` m/s²). Added coordinated-turn default change (`LOIT_OPTIONS` bit 0 off in 4.7.3; was on).
+- `navio2/barometer.md`: `EK3_ALT_SOURCE` replaced by `EK3_SRC1_POSZ` (default 1 = baro). Conflict blockquote added.
+- `sensors.md` (Rangefinder): added `SURFTRAK_GLDST` and `SURFTRAK_GLSAM` glitch-rejection parameters (master only, post-4.7.3).
+- `ardupilot.md`: latest tagged release updated to Copter/Plane/Rover 4.7.3 (2026-11-14); timeline row and article map updated.
+
+Part 2, the full 4.7.x release-notes pass (4.7.0 through 4.7.3, which the local tree predates):
+
+- New articles: `ardupilot/adsb.md` (ADS-B In/Out, `ADSB_TYPE`), `ardupilot/follow.md` (Follow mode, `FOLL_*`; `FOLL_SYSID` auto-selection removed in 4.7.2), `ardupilot/quadplane.md` (VTOL stack, `Q_*`), `ardupilot/surface-tracking.md` (`SURFTRAK_*`).
+- `sensors.md`: compass driver history (LIS2MDL duplicate removed in 4.7.0; IIS2MDC default in 4.7.2; QMC5883P on 1M boards in 4.7.2). Cross-links to ADS-B and Surface Tracking.
+- `failsafes.md`: terrain failsafe triggers on unavailable mission terrain altitude (4.7.0).
+- `logging.md`: `LOG_MAV_RATEMAX` default 10 (4.7.0).
+- `lua-scripting.md`: `vehicle:is_crashed()` binding (4.7.0).
+- `gps-gnss.md`: ZED-X20D dual-antenna heading (master only).
+- `mission-planning.md`: in-flight mission edits that remove the flown command leave the return path (master only).
+- Cross-links added to `companion-computers.md`, `flight-modes.md`, `optical-flow.md`, `airframes/rotor-configurations.md`.
+
+Part 3, new articles for the two remaining gap topics:
+
+- New: `ardupilot/helicopter.md` (TradHeli). Frame classes, `H_` motor and swashplate parameters, the `H_RSC_` governor, tail types, dual-rotor mode, `AROT_` autorotation, and the TradHeli arming change from 4.7.0-beta7. Master-only tail ramp parameter noted.
+- New: `ardupilot/object-avoidance.md`. `AVOID_` limits, `OA_` path planners (BendyRuler, Dijkstra), `OA_DB_` database, `OA_BR_` BendyRuler parameters, `PRX` proximity backends. Scripted avoidance (`AP_OAScripting`), the Plane detect-and-avoid applet, and Dijkstra fence fixes marked master-only.
+- Cross-links to both articles added in `airframes/rotor-configurations.md`, `motor-mixing.md`, `flight-modes.md`, `sensors.md`, `geofence.md`, `mission-planning.md`, `companion-computers.md`, `lua-scripting.md`, `adsb.md`.
+
+Part 4, remaining gap topics:
+
+- New: `ardupilot/camera.md` (Camera Control). `CAMx_` trigger types, distance and interval triggering, feedback pin, and zoom and focus rates (`CAMx_ZOM_RAT_MAX`, `CAMx_FOC_RAT_MAX`, in 4.7.3).
+- `logging.md`: ESC telemetry logging section, `ESCX` message, and `ESC_TLM_LOG_RATE` (master only). Cross-link added in `propulsion/esc.md`.
+- `power-monitoring.md`: `BATT_MONITOR` 32 (TIBQ76952-I2C, periph only).
+- Cross-links to `camera.md` added in `mission-planning.md`; article map updated in `ardupilot.md`.
+
+Upstream changes not ingested:
+- Board and IMU support additions (4.7.x release notes). Omitted as hardware lists, not behavior.
+
+Parameter renames and removals noted in the articles above:
+- `PSC_JERK_NE` / `PSC_JERK_D` → `PSC_NE_JERK` / `PSC_D_JERK` (in 4.7.3).
+- `Q_P_JERK_NE` / `Q_P_JERK_D` → `Q_P_NE_JERK` / `Q_P_D_JERK` (4.7.1).
+- `LOIT_SPEED` / `LOIT_ACC_MAX` → `LOIT_SPEED_MS` / `LOIT_ACC_MAX_M` (4.7.3).
+- Removed on master only: `ACC_TRIM` (SITL), `GND_EFFECT_COMP` (folded into `GNDEFF_ALT`), `EK3_ALT_SOURCE` conversion (migrated to `EK3_SRC1_POSZ` in 4.3).
+
+Lint, this pass: structure, Sources, cross-links, and stale-reference checks on touched and new articles. Fixed broken relative links in `quadplane.md`. Not done: full prose and enrichment passes on all 69 articles. The ten dead external links (404, 401, 403 and rate-limited DeepWiki pages) are unchanged.
+
 ## 2026-05-24 — Compass sensor content lint & refine
 
 Refined compass/magnetometer coverage using source detail from the ardupilot `AP_Compass` library (verified via code-rag).

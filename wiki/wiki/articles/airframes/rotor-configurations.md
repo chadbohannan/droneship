@@ -119,6 +119,8 @@ Betaflight and ArduPilot number motors differently; consult the firmware motor o
 - [ESC](../propulsion/esc.md)
 - [Flight Controllers](../flight-controller-software/ardupilot.md)
 - [Vibration, Filtering, and Tuning](../flight-controller-software/vibration-filtering-and-tuning.md)
+- [QuadPlane (VTOL)](../flight-controller-software/ardupilot/quadplane.md)
+- [Helicopter (TradHeli)](../flight-controller-software/ardupilot/helicopter.md)
 
 ## Sources
 
@@ -126,4 +128,4 @@ Betaflight and ArduPilot number motors differently; consult the firmware motor o
 - [What to Consider in FPV Drone Frames — Oscar Liang](https://oscarliang.com/fpv-drone-frames/) — 2026-05-21
 - [Drone Frame Size Chart — Ligpower](https://www.ligpower.com/blog/drone-frame-size-chart.html) — 2026-05-21
 
-<!-- linted: 2026-05-23 -->
+<!-- linted: 2026-11-28 -->

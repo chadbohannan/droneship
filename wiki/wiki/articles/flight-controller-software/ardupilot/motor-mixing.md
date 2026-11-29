@@ -153,6 +153,7 @@ On frames with 6 or more motors, ArduPilot includes motor-loss detection. If a m
 ## Related Concepts
 
 - [Rotor Configurations](../../airframes/rotor-configurations.md)
+- [Helicopter (TradHeli)](helicopter.md)
 - [First Flight Setup](first-flight.md)
 - [Arming and Pre-Flight Checks](arming-preflight.md)
 - [PID Tuning](pid-tuning.md)

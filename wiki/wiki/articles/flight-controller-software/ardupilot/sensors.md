@@ -61,6 +61,8 @@ Run compass calibration (Setup → Mandatory Hardware → Compass) before first 
 
 Each calibration reports a **fitness** score — the RMS residual of samples against the fitted sphere. Lower is better; accept "good" (green) results and re-run if fitness lands in the marginal range. A persistently poor fit usually means interference rather than insufficient rotation.
 
+Driver history matters for boards with the older ST magnetometers. A duplicate LIS2MDL driver was removed in 4.7.0. On master, the remaining LIS2MDL driver is removed and boards use the IIS2MDC driver, which has the same register map and address. IIS2MDC was enabled by default in 4.7.2, and QMC5883P is enabled by default on 1M boards from 4.7.2.
+
 A healthy calibrated compass reads a total field magnitude in the ~200–800 mGauss band (the exact Earth field depends on location). ArduPilot uses this band as a pre-arm sanity check, so a reading outside it signals a bad sensor or strong local interference.
 
 ### Motor Compensation (CompassMot)
@@ -97,6 +99,8 @@ Rangefinders provide height above ground for landing, terrain following, and (wi
 | `RNGFND_MIN_CM` | 20 | cm | Minimum valid range; readings below this are ignored |
 | `RNGFND_ORIENT` | 25 | enum | Mounting orientation (25 = downward-facing) |
 | `RNGFND_LANDING` | 0 | — | 1 = use rangefinder for landing altitude (Copter) |
+| `SURFTRAK_GLDST` | 2.00 | m | Surface tracking glitch threshold: a reading that differs from the previous one by more than this is treated as a glitch. 0 disables the check. Copter, master only (post-4.7.3) |
+| `SURFTRAK_GLSAM` | 3 | samples | Consecutive glitched readings after which the new reading is accepted. 0 means glitched readings are never accepted. Copter, master only (post-4.7.3) |
 
 Set `RNGFND_MAX_CM` to the actual tested maximum range, not the datasheet maximum. ArduPilot switches to barometer when the rangefinder exceeds its max range — setting this too high prevents proper fallback.
 
@@ -120,6 +124,9 @@ The `SENSORS` health flags in `SYS_STATUS` (visible in Mission Planner's Flight 
 - [CAN Bus and DroneCAN](can-dronecan.md)
 - [Hardware](hardware.md)
 - [Optical Flow and Non-GPS Navigation](optical-flow.md)
+- [Surface Tracking](surface-tracking.md)
+- [ADS-B](adsb.md)
+- [Object Avoidance](object-avoidance.md)
 
 ## Sources
 
@@ -127,5 +134,6 @@ The `SENSORS` health flags in `SYS_STATUS` (visible in Mission Planner's Flight 
 - [Rangefinder Setup — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-rangefinder-setup.html) — 2026-05-22
 - [IMU Temperature Calibration — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-imutempcal.html) — 2026-05-22
 - [IMU Batch Sampler — ArduPilot Copter docs](https://ardupilot.org/copter/docs/common-imu-batchsampling.html) — 2026-05-22
+- [Copter: Expose surface distance glitch-related parameters — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/commit/ae31e79957) — 2026-11-28
 
-<!-- linted: 2026-05-24 -->
+<!-- linted: 2026-11-28 -->

@@ -95,6 +95,7 @@ ESC temperature is the limiting factor. In practice, brief bursts to the rated l
 - [Motor Mixing and Output](../flight-controller-software/ardupilot/motor-mixing.md)
 - [CAN Bus and DroneCAN](../flight-controller-software/ardupilot/can-dronecan.md)
 - [Battery](../power-systems/battery.md)
+- [Logging and Analysis](../flight-controller-software/ardupilot/logging.md)
 
 ## Sources
 

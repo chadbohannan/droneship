@@ -19,6 +19,7 @@ Power monitoring hardware (a power module or standalone sensor) converts the bat
 | 9 | BLHeli ESC telemetry | Current from ESC telemetry stream |
 | 10 | Sum of following monitors | Aggregate multiple BATT instances |
 | 13/14 | SMBUS-SUI3/SUI6 | Smart batteries |
+| 32 | TIBQ76952-I2C | Texas Instruments battery-management IC. Periph only: runs on a peripheral node, not a flight-controller-direct monitor |
 
 Set `BATT_MONITOR = 4` for a standard analog power module. Reboot after changing.
 

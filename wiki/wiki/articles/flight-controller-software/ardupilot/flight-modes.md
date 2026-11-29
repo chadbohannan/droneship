@@ -94,7 +94,9 @@ In the `Flying` state the mode:
 
 GPS position and altitude held automatically. Sticks command horizontal velocity rather than angle — gentle inputs produce smooth, proportional movement. Releasing sticks decelerates to a stop.
 
-`LOIT_SPEED` (cm/s, default 1250) caps maximum horizontal speed. `LOIT_ACC_MAX` controls acceleration feel. Loiter requires a reliable GPS fix (HDOP < 2.0, ≥ 6 satellites recommended).
+`LOIT_SPEED_MS` (m/s, default 12.5) caps maximum horizontal speed. `LOIT_ACC_MAX_M` (m/s², default 5.0) controls acceleration feel. Loiter requires a reliable GPS fix (HDOP < 2.0, ≥ 6 satellites recommended).
+
+Coordinated turns are controlled by bit 0 of `LOIT_OPTIONS`. Copter 4.7.3 ships with them disabled (`LOIT_OPTIONS = 0`); earlier releases enabled them by default. When enabled, coordinated turns are reduced when the pilot commands the full lean angle.
 
 ### PosHold
 
@@ -190,12 +192,19 @@ MAVLink `SET_MODE` or `COMMAND_LONG` with `MAV_CMD_DO_SET_MODE` can command any 
 - [EKF and Navigation](ekf-navigation.md)
 - [Optical Flow and Non-GPS Navigation](optical-flow.md)
 - [RC Systems and RCMAP](rc-systems.md)
+- [Helicopter (TradHeli)](helicopter.md)
+- [Object Avoidance](object-avoidance.md)
 - [Companion Computers](companion-computers.md)
+- [Follow Mode](follow.md)
+- [Surface Tracking](surface-tracking.md)
+- [QuadPlane (VTOL)](quadplane.md)
 
 ## Sources
 
 - [Flight Modes — ArduPilot Copter docs](https://ardupilot.org/copter/docs/flight-modes.html) — 2026-05-22
 - [Copter Flight Modes — DeepWiki](https://deepwiki.com/skybrush-io/ardupilot/2.1-copter-flight-modes) — 2026-05-22
 - [mode_althold.cpp — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/blob/master/ArduCopter/mode_althold.cpp) — 2026-05-23
+- [AC_Loiter.cpp at Copter-4.7.3 — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/blob/Copter-4.7.3/libraries/AC_WPNav/AC_Loiter.cpp) — 2026-11-28
+- [ArduCopter Release Notes 4.7.x — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/blob/Copter-4.7.3/ArduCopter/ReleaseNotes.txt) — 2026-11-28
 
-<!-- linted: 2026-05-23 -->
+<!-- linted: 2026-11-28 -->
