@@ -1,0 +1,13 @@
+{
+  "name": "bare_disk",
+  "disk_radius_m": 0.0505,
+  "disk_thickness_m": 0.004,
+  "thrust_N": 3.0,
+  "air_density_kg_m3": 1.225,
+  "air_kinematic_viscosity_m2_s": 1.5e-5,
+  "wedge_angle_deg": 5.0,
+  "domain_radii": {"side": 30, "up": 30, "down": 40},
+  "cells_per_radius": 30,
+  "iterations": 4000,
+  "write_interval": 500
+}
