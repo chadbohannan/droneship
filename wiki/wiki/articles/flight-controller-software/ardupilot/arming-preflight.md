@@ -4,16 +4,16 @@ ArduPilot will not arm unless a configurable set of safety checks pass. Understa
 
 ## Overview
 
-Arming enables motor output. Before it does, ArduPilot evaluates every enabled check in the `ARMING_CHECK` bitmask. Failures appear in red on the GCS HUD and are re-broadcast as MAVLink STATUS_TEXT messages approximately every 30 seconds while disarmed. When multiple checks fail, resolve them one at a time — each arm attempt reveals the next blocking failure.
+Arming enables motor output. Before it does, ArduPilot runs every pre-arm check that the `ARMING_SKIPCHK` bitmask does not skip. Failures appear in red on the GCS HUD and are re-broadcast as MAVLink STATUS_TEXT messages approximately every 30 seconds while disarmed. When multiple checks fail, resolve them one at a time — each arm attempt reveals the next blocking failure.
 
-The default `ARMING_CHECK = 1` enables all checks. Disabling checks to work around failures is appropriate only on the bench with props off; never fly with safety checks disabled.
+The default `ARMING_SKIPCHK = 0` skips nothing, so all checks run. Skipping checks to work around failures is appropriate only on the bench with props off; never fly with safety checks skipped. (Copter 4.7.x replaced the older `ARMING_CHECK` parameter with `ARMING_SKIPCHK`; the bit meanings are inverted, so a value copied from an older guide does not behave the same.)
 
 ## Arming Methods
 
 | Method | How | Parameter / Option |
 |--------|-----|--------------------|
 | Stick (rudder) | Throttle down + yaw right for 5 s | `ARMING_RUDDER`: 0=disabled, 1=arm only, 2=arm/disarm |
-| RC switch | Assign arm function to an aux channel | `RCx_OPTION = 153` (arm), `154` (arm/disarm), `160` (arm/disarm with interlock) |
+| RC switch | Assign arm function to an aux channel | `RCx_OPTION = 153` (arm or disarm), `154` (arm or disarm, enabling airmode) |
 | GCS | MAVLink `DO_ARM` command | Mission Planner, QGC, MAVProxy |
 | Lua script | `vehicle:arm()` API call | Requires `SCR_ENABLE = 1` |
 
@@ -34,18 +34,18 @@ Boards with a physical safety switch (most Pixhawk-family hardware) require it t
 | Method | Trigger |
 |--------|---------|
 | Stick | Throttle minimum + yaw left for 2 s |
-| Auto-disarm | Throttle at minimum for 15 s (configurable: `DISARM_DELAY`) |
-| RC switch | `RCx_OPTION = 81` (disarm) or `154` (arm/disarm toggle) |
+| Auto-disarm | Throttle at minimum for 10 s (configurable: `DISARM_DELAY`) |
+| RC switch | `RCx_OPTION = 81` (disarm) or `153` (arm or disarm) |
 | GCS | MAVLink `DO_ARM` with arm=0 |
 | Emergency stop | `RCx_OPTION = 31` — immediately kills all motors regardless of flight state |
 
-## ARMING_CHECK Bitmask
+## ARMING_SKIPCHK Bitmask
 
-Each bit enables one category of pre-arm checks. Set `ARMING_CHECK` to the sum of desired bits, or `1` for all.
+Each bit skips one category of pre-arm checks. Set `ARMING_SKIPCHK` to the sum of the bits to skip. The default is 0 (skip nothing). A value of `-1` skips all non-mandatory checks.
 
 | Bit | Value | Category |
 |-----|-------|----------|
-| 0 | 1 | All checks (default) |
+| 0 | 1 | Unused (formerly the all-checks bit) |
 | 1 | 2 | Barometer |
 | 2 | 4 | Compass |
 | 3 | 8 | GPS lock |
@@ -54,7 +54,7 @@ Each bit enables one category of pre-arm checks. Set `ARMING_CHECK` to the sum o
 | 6 | 64 | RC channels |
 | 7 | 128 | Board voltage |
 | 8 | 256 | Battery level |
-| 9 | 512 | (reserved) |
+| 9 | 512 | Airspeed (Plane only) |
 | 10 | 1024 | Logging available |
 | 11 | 2048 | Hardware safety switch |
 | 12 | 4096 | GPS configuration |
@@ -66,7 +66,7 @@ Each bit enables one category of pre-arm checks. Set `ARMING_CHECK` to the sum o
 | 18 | 262144 | Visual odometry |
 | 19 | 524288 | FFT |
 
-To skip a specific category on the bench (e.g., GPS, bit 3 = value 8), subtract its value from `ARMING_CHECK`. Do not set `ARMING_CHECK = 0` — mandatory checks remain enforced via `ARMING_SKIPCHK`.
+To skip a specific category on the bench (e.g., GPS, bit 3 = value 8), add its value to `ARMING_SKIPCHK`. Mandatory checks, such as the frame class and type checks, cannot be skipped, even with `ARMING_SKIPCHK = -1`.
 
 ## Pre-Arm Check Reference
 
@@ -202,7 +202,7 @@ When a pre-arm message isn't self-explanatory:
 
 1. **Check MAVLink messages** — Mission Planner HUD shows the first failure; MAVProxy `status` shows all active alerts.
 2. **Check dataflash** — ARM/DISARM events and the reason code are logged even when disarmed.
-3. **Try `ARMING_CHECK = 0` on bench with no props** — if the vehicle arms, a specific check is blocking. Add bits back one at a time to isolate it.
+3. **Try `ARMING_SKIPCHK = -1` on bench with no props** — if the vehicle arms, a non-mandatory check is blocking. Reset to 0, then skip one category at a time to find which one clears the failure.
 4. **Check EKF status** — **Setup → Flight Data → Status** tab in Mission Planner shows per-filter innovation values and health flags in real time.
 
 ## Related Concepts

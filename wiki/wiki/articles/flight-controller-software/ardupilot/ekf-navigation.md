@@ -47,7 +47,7 @@ These control how much EKF3 trusts each sensor. Lower values mean more trust; hi
 
 ## GPS Glitch Handling
 
-When GPS position or velocity innovations spike, EKF3 rejects the GPS measurement and coasts on IMU integration alone. This provides short-term protection (5–10 s typically) before position drift becomes significant. ArduPilot's glitch detection flags a GPS glitch event in the log (`ERR` message, subsystem 6) when this occurs.
+When GPS position or velocity innovations spike, EKF3 rejects the GPS measurement and coasts on IMU integration alone. This provides short-term protection (5–10 s typically) before position drift becomes significant. The EKF sets its `gps_glitching` status flag when the GPS position disagrees with the inertial prediction. This is an EKF status flag, not an `ERR` log event: `ERR` subsystem 6 is battery failsafe.
 
 In GPS-requiring modes (Loiter, PosHold, RTL), a sustained GPS glitch can trigger the EKF failsafe. See [Failsafes](failsafes.md).
 

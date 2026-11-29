@@ -104,7 +104,7 @@ Parameter names are more stable than indices — use names in automation scripts
 |-----------|-----|
 | `FORMAT_VERSION` | Set to 0 and reboot to reset all parameters to firmware defaults |
 | `SYSID_THISMAV` | Vehicle MAVLink system ID (default 1; change for multi-drone setups) |
-| `SYSID_MYGCS` | GCS system ID (default 252 for Mission Planner) |
+| `SYSID_MYGCS` | GCS system ID the vehicle accepts commands from (default 255) |
 | `BRD_SERIAL_NUM` | Board serial number (informational) |
 
 ## Resetting Parameters

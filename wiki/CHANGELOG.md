@@ -19,6 +19,11 @@ Second pass, defaults and enum values, checked against Copter-4.7.3:
 - `ekf-navigation.md`: `EK3_PRIMARY` 0 means the first IMU in `EK3_IMU_MASK` (was "auto"). `EK3_IMU_MASK` 3 is the generic default; boards override it. Source-selection enums now include Beacon (4), WheelEncoder (7), and None (0) for `POSZ`. `EK3_SRC1_VELZ` default is GPS (3), not None.
 - `sensors.md`: `INS_USE3` default 1 (was 0). `COMPASS_EXTERNAL` default 0 with enum values. `GND_TEMP` → `BARO_GND_TEMP` (non-persistent). `RNGFND1_TYPE` enum values corrected (2 = Maxbotix I2C, 8 = LightWare serial).
 - `surface-tracking.md`: the 1000 ms timeout reset behaviour is described.
+- `arming-preflight.md`, `first-flight.md`, `optical-flow.md`, `ardupilot.md`: `ARMING_CHECK` was replaced by `ARMING_SKIPCHK` (4.7.0-beta1). It is a skip mask with default 0, so bits are inverted from the old text, and `-1` skips all non-mandatory checks. Bit 0 is unused and bit 9 is Airspeed (Plane). RC options: 153 is arm or disarm, 154 is arm or disarm with airmode (160 was wrong). `DISARM_DELAY` default is 10 s, not 15 s.
+- `first-flight.md`: `FRAME_TYPE` V is 2 (was 5). `MOT_PWM_TYPE` values: Oneshot 1, Oneshot125 2, DShot150/300/600 4/5/6. Oneshot42 and Multishot rows removed (not in the enum). Y6 described as a six-motor coaxial frame, not a tricopter.
+- `ekf-navigation.md`: a GPS glitch is reported through the `gps_glitching` EKF status flag, not an `ERR` event. `ERR` subsystem 6 is battery failsafe.
+- `parameters.md`: `SYSID_MYGCS` default 255 (was 252).
+- Checked, no change: `MOT_SPIN_*`, `MOT_THST_EXPO`, `MOT_THST_HOVER`, `FORMAT_VERSION`, `SYSID_THISMAV`, `BARO_PROBE_EXT`, `BARO_EXT_BUS`, `INS_LOG_BAT_MASK`, `FRAME_CLASS` values, and the `ARMING_RUDDER` enum.
 
 The prose, enrichment, and cross-link passes on the remaining articles are still open.
 

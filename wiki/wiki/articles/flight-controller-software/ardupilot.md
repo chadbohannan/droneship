@@ -67,7 +67,7 @@ The ArduPilot section of this wiki is organised into the following articles. Sta
 | Article | Covers |
 |---------|--------|
 | [First Flight Setup](ardupilot/first-flight.md) | Calibration sequence, motor test, hover procedure, tuning progression |
-| [Arming and Pre-Flight Checks](ardupilot/arming-preflight.md) | ARMING_CHECK bitmask, all pre-arm messages and fixes, arming methods |
+| [Arming and Pre-Flight Checks](ardupilot/arming-preflight.md) | ARMING_SKIPCHK bitmask, all pre-arm messages and fixes, arming methods |
 | [Parameters](ardupilot/parameters.md) | Naming hierarchy, GCS access, param files, storage |
 | [Ground Control Stations](ardupilot/gcs.md) | Mission Planner, QGC, MAVProxy comparison |
 

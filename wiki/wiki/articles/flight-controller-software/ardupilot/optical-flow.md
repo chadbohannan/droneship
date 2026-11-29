@@ -58,7 +58,7 @@ EK3_SRC1_VELZ  = 0    (no vertical velocity)
 EK3_SRC1_YAW   = 1    (compass)
 ```
 
-Disable GPS arming check if flying without GPS: reduce `ARMING_CHECK` bitmask to exclude bit 3 (GPS lock).
+Skip the GPS arming check if flying without GPS: add 8 (bit 3, GPS lock) to `ARMING_SKIPCHK`.
 
 ## FlowHold Mode
 

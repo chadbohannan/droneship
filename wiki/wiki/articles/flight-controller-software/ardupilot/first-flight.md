@@ -26,14 +26,14 @@ In Mission Planner: **Setup → Install Firmware**. Select the ArduCopter target
 | Hexa | 2 | 6-motor |
 | Octa | 3 | 8-motor |
 | OctaQuad | 4 | 8-motor coaxial pairs |
-| Y6 | 5 | Coaxial tricopter |
+| Y6 | 5 | 6-motor coaxial (three arms, two motors each) |
 | Tri | 7 | Tricopter |
 
 | FRAME_TYPE | Value | Layout |
 |------------|-------|--------|
 | X | 1 | True X (default) |
 | H | 3 | H-frame |
-| V | 5 | V-tail |
+| V | 2 | V layout |
 | Plus | 0 | + layout |
 
 See [Rotor Configurations](../../airframes/rotor-configurations.md) and [Motor Mixing](motor-mixing.md) for geometry details.
@@ -121,9 +121,8 @@ Set `MOT_PWM_TYPE` to match your ESCs:
 | Protocol | MOT_PWM_TYPE | Notes |
 |----------|--------------|-------|
 | PWM (standard) | 0 | Default; works with all ESCs |
-| Oneshot125 | 1 | Faster; requires ESC support |
-| Oneshot42 | 2 | |
-| Multishot | 3 | |
+| Oneshot | 1 | Faster; requires ESC support |
+| Oneshot125 | 2 | Faster; requires ESC support |
 | DShot150 | 4 | Digital; no calibration needed |
 | DShot300 | 5 | Recommended digital protocol |
 | DShot600 | 6 | High-speed; verify ESC support |
@@ -168,7 +167,7 @@ To reverse a motor, either swap any two of the three motor phase wires at the ES
 
 **Setup → Mandatory Hardware → Pre-Arm Safety Checks** (or review on the HUD)
 
-`ARMING_CHECK` defaults to 1 (all checks enabled). Common pre-arm failures and fixes:
+`ARMING_SKIPCHK` defaults to 0 (no checks skipped). Common pre-arm failures and fixes:
 
 | Message | Cause | Fix |
 |---------|-------|-----|
@@ -182,7 +181,7 @@ To reverse a motor, either swap any two of the three motor phase wires at the ES
 | Battery failsafe | Voltage below threshold | Charge battery; adjust BATT_FS_VOLT |
 | RC not calibrated | Radio cal not saved | Redo radio calibration |
 
-See [Arming and Pre-Flight Checks](arming-preflight.md) for the full ARMING_CHECK bitmask and how to selectively disable checks for bench testing.
+See [Arming and Pre-Flight Checks](arming-preflight.md) for the full ARMING_SKIPCHK bitmask and how to selectively skip checks for bench testing.
 
 ## Phase 6 — Initial PID Defaults
 
