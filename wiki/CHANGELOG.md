@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29 — Fan shroud simulation investigation
+
+- Created builds/shroud-simulation.md: shroud CAD analysis, `sim/` pipeline, bare-disk validation, Raspberry Pi performance, steps to resume on x86_64, and open tasks.
+- Added back-links from the test-bench build, Propellers, and Propulsion System Design.
+
+## 2026-11-29 — Droneship test-bench build
+
+- Created builds/droneship-test-bench.md from the owner's build notes; added a Builds category to INDEX.md.
+- Recorded Navio2, Quad X layout, Gemfan D4-5 props (retailer specs, with a mount-type conflict), printed fan shroud clearances from CAD, and open tasks including all-up weight.
+- Added back-links from Propulsion System Design, Propellers, Rotor Configurations, and Navio2.
+
 ## 2026-11-28 — ArduPilot parameter-name correction pass
 
 Checked every parameter name in the ArduPilot articles against the Copter-4.7.3 source. Corrected names, units, and defaults that did not match:

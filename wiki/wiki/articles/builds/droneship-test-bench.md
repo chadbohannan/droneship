@@ -1,0 +1,82 @@
+# Droneship Test-Bench Build
+
+The droneship propulsion setup as assembled and flown on the test bench: a Navio2 Quad X with XILO Stealth 2207 2450 KV motors, Gemfan D4-5 props in printed fan shrouds, and a 4S 1550 mAh LiPo.
+
+## Overview
+
+This article records the as-built hardware of the droneship project. The assembly flew on the test bench on a Navio2 flight controller, with printed fan shrouds and a large amount of heavy wiring hanging from it.
+
+The as-built propulsion differs from the plan in `CAD/README.md`, which lists 2000 KV motors, 6″ two-blade props, and a 4S pack. The Navio2 matches the plan.
+
+## Hardware
+
+| Component | As built | Planned |
+|-----------|----------|---------|
+| [Flight controller](../flight-controller-hardware/navio2/navio2.md) | Navio2 | Navio2 |
+| [Layout](../airframes/rotor-configurations.md) | 4 motors, Quad X | Not specified |
+| [Motor](../propulsion/motors.md) | XILO Stealth 2207, 2450 KV | 2000 KV brushless |
+| [Propeller](../propulsion/propellers.md) | Gemfan D4-5 Ducted CineWhoop, 4″, 5 blades | 6″, 2 blades |
+| [Battery](../power-systems/battery.md) | LiPo 4S1P, 1550 mAh, 14.8 V, 22.9 Wh | 4S |
+| Propeller distance from center of gravity (CG) | 5¼″ (133 mm) | Not specified |
+| Fan shroud | 3D printed; CAD revision not recorded | Not specified |
+
+## Propeller Specifications
+
+These are retailer-listed values, not measurements of the installed props.
+
+| Property | Value |
+|----------|-------|
+| Diameter | 4″ (listed as 101 mm) |
+| Pitch | 3.8″ |
+| Blades | 5 |
+| Material | Polycarbonate (PC) |
+| Mass | 5.5 g each |
+| Center thickness | 6 mm |
+
+> **Conflict:** NewBeeDrone lists an M5 mount. Lumenier describes a 5 mm shaft but also lists "T Mount 1.5mm" as the center hole.
+
+## Fan Shroud
+
+Two motor mount arm files in `CAD/` include a shroud. Radial clearance is the shroud's inner radius minus the 50.5 mm listed prop radius. These are nominal CAD values; printed parts can differ.
+
+| CAD file | Inner diameter | Height | Nominal radial clearance |
+|----------|----------------|--------|--------------------------|
+| `motor_mount_arm_v2.scad` | 104 mm | 35 mm | 1.5 mm |
+| `motor_mount_arm_v3.scad` | 102–106 mm (tapered) | 43.5 mm | About 1.4 mm at the modeled blade height (20 mm) |
+
+## Derived Values
+
+No-load RPM is KV × voltage. Tip speed is π × propeller diameter × RPM / 60. Loaded RPM and tip speed are lower than these figures.
+
+| Pack state | Voltage | No-load RPM | Tip speed |
+|------------|---------|-------------|-----------|
+| Nominal | 14.8 V | 36,300 | 192 m/s |
+| Fully charged | 16.8 V | 41,200 | 218 m/s |
+
+Assuming a square (True X) layout with all four props 133 mm from the CG, adjacent motors are 189 mm apart and diagonal motors are 267 mm apart.
+
+## Open Tasks
+
+- [ ] Weigh the assembly to get all-up weight, with and without the hanging wiring.
+- [ ] Record which fan shroud CAD revision was printed.
+- [ ] Record the battery C-rating.
+- [ ] Record the electronic speed controller (ESC) model and current rating.
+- [ ] Measure current, thrust, and motor temperature, and record the test date.
+
+Thrust-to-weight ratio cannot be calculated without all-up weight and thrust data for this motor, propeller, shroud, and voltage. See [Propulsion System Design](../propulsion/propulsion-system-design.md).
+
+## Related Concepts
+
+- [Fan Shroud Simulation Investigation](shroud-simulation.md)
+- [Propulsion System Design](../propulsion/propulsion-system-design.md)
+- [Brushless Motors](../propulsion/motors.md)
+- [Propellers](../propulsion/propellers.md)
+- [Battery](../power-systems/battery.md)
+- [Navio2](../flight-controller-hardware/navio2/navio2.md)
+- [Rotor Configurations](../airframes/rotor-configurations.md)
+
+## Sources
+
+- Owner's build notes — 2026-11-29
+- [NewBeeDrone – Gemfan D4-5 Ducted](https://newbeedrone.com/a/p/products/gemfan-d4-5-ducted-101mm-4inch-m5-2ccw-2cw) — 2026-11-29
+- [Lumenier – Gemfan D4-5 Ducted 5-Blade 4″](https://www.lumenier.com/products/gemfan-d4-5-ducted-5-blade-4-cinewhoop-propeller-set-of-4) — 2026-11-29

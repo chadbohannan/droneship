@@ -130,6 +130,8 @@ Always cross-reference with the motor manufacturer's thrust table for the specif
 
 ## Related Concepts
 
+- [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md)
+- [Droneship Test-Bench Build](../builds/droneship-test-bench.md)
 - [Brushless Motors](./motors.md)
 - [Propulsion System Design](./propulsion-system-design.md)
 - [ESC](./esc.md)

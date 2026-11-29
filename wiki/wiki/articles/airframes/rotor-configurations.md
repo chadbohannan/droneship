@@ -115,6 +115,7 @@ Betaflight and ArduPilot number motors differently; consult the firmware motor o
 
 ## Related Concepts
 
+- [Droneship Test-Bench Build](../builds/droneship-test-bench.md)
 - [Airframes](airframes.md)
 - [ESC](../propulsion/esc.md)
 - [Flight Controllers](../flight-controller-software/ardupilot.md)

@@ -84,6 +84,7 @@ Raspberry Pi running Emlid Raspbian
 
 ## Related Concepts
 
+- [Droneship Test-Bench Build](../../builds/droneship-test-bench.md)
 - [ArduPilot](../../flight-controller-software/ardupilot.md)
 - [Companion Computers](../../flight-controller-software/ardupilot/companion-computers.md)
 - [ROS and ROS2 Integration](../../programming/ros-integration.md)

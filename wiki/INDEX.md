@@ -1,5 +1,9 @@
 # Drone Wiki Index
 
+## Builds
+- [Droneship Test-Bench Build](wiki/articles/builds/droneship-test-bench.md) — As-built Navio2 Quad X hardware, prop and shroud data, derived values, and open tasks
+- [Fan Shroud Simulation Investigation](wiki/articles/builds/shroud-simulation.md) — Shroud analysis, simulation pipeline, Raspberry Pi findings, and steps to resume on x86_64
+
 ## Airframes
 - [Airframes](wiki/articles/airframes/airframes.md) — Frame classes, materials, construction types, and size conventions
 - [Rotor Configurations](wiki/articles/airframes/rotor-configurations.md) — Motor count, quadcopter geometry layouts, spin direction, and tradeoffs

@@ -166,6 +166,8 @@ Before first flight, verify:
 
 ## Related Concepts
 
+- [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md)
+- [Droneship Test-Bench Build](../builds/droneship-test-bench.md)
 - [Brushless Motors](./motors.md)
 - [Propellers](./propellers.md)
 - [ESC](./esc.md)
