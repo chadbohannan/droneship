@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Design-loop tools. Each command writes JSON with its inputs, their hashes and a timestamp, so a
+report can show where every number and image came from. Paths may be absolute or relative to the
+current directory. Run `tool <command> -h` for details.
+
+  render SCAD --out PNG                     OpenSCAD view of a part or assembly
+  fem run CASE --out DIR                    mesh and solve a load case (cached by input hash)
+  fem metrics                               list metric names and their arguments
+  fem metric DIR NAME [--as L] [--args J]   compute a metric from a solved case into DIR/metrics.json
+  fem figure DIR KIND --out PNG             image of a solved case: bc, stress or displacement
+  cfd run CONFIG --out DIR [--set k=v]      axisymmetric actuator-disk CFD via sim/run.py
+  criteria lock ITER                        freeze criteria.json before running analyses
+  criteria eval ITER                        evaluate criteria against current results
+  report check ITER                         list problems that would block a build
+  report build ITER                         render report.json to ITER/<id>-report.pdf
+"""
+import argparse
+import inspect
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import REPO, cached, now, read_json, rel, sh, sha, write_json  # noqa: E402
+
+
+def versions():
+    v = {"OpenSCAD": sh("openscad", "--version").stderr.strip().replace("OpenSCAD version ", "")}
+    m = re.search(r"Version (\S+)", sh("ccx", "-v").stdout)
+    v["CalculiX"] = m.group(1) if m else "unknown"
+    return v
+
+
+def scad_path(s):
+    p = Path(s)
+    return p if p.is_absolute() or p.exists() else REPO / s
+
+
+def export_stl(scad, stl):
+    r = sh("openscad", "-q", "-o", stl, scad)
+    if r.returncode or not Path(stl).exists():
+        sys.exit(f"OpenSCAD failed:\n{r.stderr}")
+
+
+def autocrop(png, pad=20):
+    import matplotlib.image as mpimg
+    import numpy as np
+    img = mpimg.imread(png)
+    ys, xs = np.nonzero(np.abs(img[..., :3] - img[0, 0, :3]).sum(2) > 0.02)
+    mpimg.imsave(png, img[max(ys.min() - pad, 0):ys.max() + pad, max(xs.min() - pad, 0):xs.max() + pad])
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_render(a):
+    scad, out = scad_path(a.scad), Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    w, h = a.size.split(",")
+    r = sh("openscad", "-q", f"--imgsize={w},{h}", "--viewall", "--autocenter", "--colorscheme=Tomorrow",
+           f"--camera={a.camera}", "-o", out, scad)
+    if r.returncode or not out.exists():
+        sys.exit(f"OpenSCAD failed:\n{r.stderr}")
+    autocrop(out)
+    # the STL hash identifies the geometry, including everything the file includes
+    stl = out.with_suffix(".stl")
+    export_stl(scad, stl)
+    import fem
+    write_json(str(out) + ".json", {"tool": "render", "created": now(), "camera": a.camera,
+                                    "inputs": {rel(scad): sha(scad), "geometry": fem.geometry_hash(stl)},
+                                    "versions": versions()})
+    stl.unlink()
+    print(out)
+
+
+def cmd_fem_run(a):
+    import fem
+    case = read_json(a.case)
+    if a.pitch:
+        case["pitch_mm"] = a.pitch
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    stl = out / "part.stl"
+    if "part" in case:
+        export_stl(scad_path(case["part"]), stl)
+    else:
+        shutil.copy(case["stl"], stl)
+    geo = fem.geometry_hash(stl)
+    key = geo + sha(json.dumps(case, sort_keys=True).encode())
+    if cached(out, key) and (out / "result.npz").exists() and not a.force:
+        print(json.dumps(read_json(out / "result.json")["summary"], indent=1))
+        print(f"cached: {out}", file=sys.stderr)
+        return
+    (out / "metrics.json").unlink(missing_ok=True)  # metrics of an old solve no longer apply
+    summary = fem.solve(stl, case, out)
+    inputs = {"case": sha(json.dumps(case, sort_keys=True).encode()), "geometry": geo}
+    if "part" in case:
+        inputs = {rel(scad_path(case["part"])): sha(scad_path(case["part"])), **inputs}
+    write_json(out / "result.json", {"tool": "fem run", "created": now(), "cache_key": key, "case": case,
+                                     "inputs": inputs, "versions": versions(), "summary": summary})
+    print(json.dumps(summary, indent=1))
+
+
+def cmd_fem_metrics(a):
+    import fem
+    for name, fn in fem.METRICS.items():
+        sig = str(inspect.signature(fn)).replace("(r, ", "(").replace("(r)", "()")
+        print(f"{name}{sig}\n    {inspect.getdoc(fn)}\n")
+
+
+def cmd_fem_metric(a):
+    import fem
+    out = Path(a.dir)
+    args = json.loads(a.args) if a.args else {}
+    values = fem.METRICS[a.name](fem.load(out), **args)
+    mf = out / "metrics.json"
+    data = read_json(mf) if mf.exists() else {}
+    data[a.as_ or a.name] = {"metric": a.name, "args": args, "created": now(), "values": values}
+    write_json(mf, data)
+    print(json.dumps(values, indent=1))
+
+
+def cmd_fem_figure(a):
+    import fem
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    view = json.loads(a.view) if a.view.startswith("[") else a.view
+    scale = fem.figure(fem.load(a.dir), a.kind, out, a.title, view, json.loads(a.crop) if a.crop else None,
+                       a.cap, a.scale)
+    res = read_json(Path(a.dir) / "result.json")
+    write_json(str(out) + ".json", {"tool": "fem figure", "created": now(), "kind": a.kind, "view": view,
+                                    "deform_scale": scale, "source": rel(a.dir), "inputs": res["inputs"]})
+    print(json.dumps({"path": str(out), "deform_scale": scale}))
+
+
+def cmd_cfd_run(a):
+    cfg_path = scad_path(a.config)
+    sets = dict(s.split("=", 1) for s in a.set)
+    cfg = read_json(cfg_path)
+    for k, v in sets.items():
+        cfg[k] = json.loads(v)
+    key = sha(json.dumps(cfg, sort_keys=True).encode())
+    tag = a.tag or f"{cfg['name']}_{key[:8]}"
+    res_dir = REPO / "sim" / "results" / tag
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    if not (cached(out, key) and not a.force):
+        prior = res_dir / "summary.json"
+        if a.force or not prior.exists() or sha(json.dumps(read_json(prior)["config"], sort_keys=True).encode()) != key:
+            cmd = [sys.executable, REPO / "sim" / "run.py", cfg_path, "--tag", tag]
+            for k, v in sets.items():
+                cmd += ["--set", f"{k}={v}"]
+            r = sh(*cmd)
+            if r.returncode:
+                sys.exit(f"CFD failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
+        s = read_json(prior)
+        for name in ("pressure", "velocity"):
+            shutil.copy(res_dir / f"{name}.png", out / f"{name}.png")
+        write_json(out / "result.json", {"tool": "cfd run", "created": now(), "cache_key": key, "config": cfg,
+                                         "inputs": {rel(cfg_path): sha(cfg_path), "config with overrides": key},
+                                         "source": rel(res_dir), "summary": s})
+    s = read_json(out / "result.json")["summary"]
+    print(json.dumps({k: s[k] for k in ("cells", "iterations", "sim_power_W", "ideal_power_W",
+                                        "power_ratio_sim_over_ideal", "power_drift_last_3_saves", "converged")}, indent=1))
+
+
+def cmd_criteria_lock(a):
+    import compose
+    compose.lock(a.iter)
+    print(read_json(Path(a.iter) / "criteria.lock.json"))
+
+
+def cmd_criteria_eval(a):
+    import compose
+    rows = compose.evaluate(a.iter)
+    for r in rows:
+        print(f"{r['id']:4} {r['result']:8} {r['measured']!s:24} limit {r['limit_text']}")
+    print("verdict:", compose.verdict(rows))
+
+
+def cmd_report_check(a):
+    import compose
+    errs = compose.check(a.iter)
+    print("\n".join(errs) if errs else "ok: the report can be built")
+    sys.exit(1 if errs else 0)
+
+
+def cmd_report_build(a):
+    import compose
+    pdf, rows, v = compose.build(a.iter)
+    for r in rows:
+        print(f"{r['id']:4} {r['result']:8} {r['measured']!s:24} limit {r['limit_text']}")
+    print("verdict:", v)
+    print(pdf)
+
+
+# ---------------------------------------------------------------- parser
+
+def main():
+    ap = argparse.ArgumentParser(prog="tool", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    top = ap.add_subparsers(dest="cmd", required=True)
+
+    p = top.add_parser("render", help="OpenSCAD image of a part or assembly")
+    p.add_argument("scad", help="SCAD file, absolute or relative to the repository")
+    p.add_argument("--out", required=True)
+    p.add_argument("--camera", default="0,0,0,55,0,25,0", help="OpenSCAD camera: tx,ty,tz,rx,ry,rz,dist")
+    p.add_argument("--size", default="1400,1000")
+    p.set_defaults(fn=cmd_render)
+
+    fem = top.add_parser("fem", help="structural analysis").add_subparsers(dest="sub", required=True)
+    p = fem.add_parser("run", help="mesh and solve a load case",
+                       description="CASE JSON keys: part (SCAD) or stl; pitch_mm; material {E_MPa, poisson, "
+                                   "density_g_mm3}; fixed [selector...]; load {nodes [selector...], force_N [x,y,z], "
+                                   "torque_Nmm, torque_axis_xy}. Selector: {cylinder [x, y, r], z [z0, z1]}.")
+    p.add_argument("case")
+    p.add_argument("--out", required=True)
+    p.add_argument("--pitch", type=float, help="override pitch_mm (for mesh checks)")
+    p.add_argument("--force", action="store_true", help="ignore the cache")
+    p.set_defaults(fn=cmd_fem_run)
+    p = fem.add_parser("metrics", help="list metrics")
+    p.set_defaults(fn=cmd_fem_metrics)
+    p = fem.add_parser("metric", help="compute a metric into DIR/metrics.json")
+    p.add_argument("dir")
+    p.add_argument("name")
+    p.add_argument("--as", dest="as_", help="label in metrics.json (default: the metric name)")
+    p.add_argument("--args", help="JSON object of keyword arguments")
+    p.set_defaults(fn=cmd_fem_metric)
+    p = fem.add_parser("figure", help="image of a solved case")
+    p.add_argument("dir")
+    p.add_argument("kind", choices=["bc", "stress", "displacement"])
+    p.add_argument("--out", required=True)
+    p.add_argument("--view", default="top", help="top, bottom, below, side, plan, or [elev, azim]")
+    p.add_argument("--crop", help="JSON [[x0,x1],[y0,y1],[z0,z1]]")
+    p.add_argument("--cap", type=float, help="stress colour scale maximum, MPa (e.g. the allowable)")
+    p.add_argument("--scale", type=float, help="deformation scale (default: largest displacement = 5%% of size)")
+    p.add_argument("--title", default="")
+    p.set_defaults(fn=cmd_fem_figure)
+
+    cfd = top.add_parser("cfd", help="fluid analysis").add_subparsers(dest="sub", required=True)
+    p = cfd.add_parser("run", help="actuator-disk CFD")
+    p.add_argument("config", help="sim config JSON, e.g. sim/configs/bare_disk.json")
+    p.add_argument("--out", required=True)
+    p.add_argument("--set", action="append", default=[], metavar="KEY=JSON")
+    p.add_argument("--tag", help="sim/results folder name")
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(fn=cmd_cfd_run)
+
+    cr = top.add_parser("criteria", help="acceptance criteria").add_subparsers(dest="sub", required=True)
+    p = cr.add_parser("lock")
+    p.add_argument("iter")
+    p.set_defaults(fn=cmd_criteria_lock)
+    p = cr.add_parser("eval")
+    p.add_argument("iter")
+    p.set_defaults(fn=cmd_criteria_eval)
+
+    rp = top.add_parser("report", help="compose the PDF").add_subparsers(dest="sub", required=True)
+    p = rp.add_parser("check")
+    p.add_argument("iter")
+    p.set_defaults(fn=cmd_report_check)
+    p = rp.add_parser("build")
+    p.add_argument("iter")
+    p.set_defaults(fn=cmd_report_build)
+
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

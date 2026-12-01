@@ -1,0 +1,6 @@
+# regenerable solver output: re-run the iteration's run.sh to restore
+iterations/*/results/*/work/
+iterations/*/results/*/result.npz
+iterations/*/results/*/part.stl
+iterations/*/report.html
+__pycache__/
