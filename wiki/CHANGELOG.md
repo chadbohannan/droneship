@@ -1,5 +1,52 @@
 # Changelog
 
+## 2026-12-01 — Design iteration reports
+
+- Created cad-tooling/design-iteration-reports.md: what the `report/tool` commands do, step-by-step instructions for an iteration (criteria, lock, load cases, FEM and CFD runs, metrics, figures, `report.json`, build, review), enforced rules, the voxel FEM method and its limits, caching and provenance, and the quad-0001 sample result.
+- Agent Design Loop: the visual-report stage is now verified; updated Open Gaps.
+- Visualization and Reporting: pointed to the working Matplotlib and headless-Chrome route.
+- Linked from FEM Solvers and the Droneship Test-Bench Build.
+
+## 2026-11-30 — Square body CAD merged
+
+- Droneship Test Bench: the printed shroud is `CAD/parts/ducted_motor_mount_4in_prop.scad` (2207 seat, 16 mm M3 pattern), merged from the `square_body` branch. Same shroud geometry as v3. Closed the shroud-revision task. Noted that the CAD README's "Actual" section describes an earlier configuration.
+- Fan Shroud Simulation: recorded the printed revision; v2 and v3 sources now point to git history.
+
+## 2026-11-29 — Flight Simulation section
+
+- Added a Flight Simulation category for testing the assembled craft in ArduPilot SITL, separate from part-level CAD Tooling.
+- Created flight-simulation/flight-simulation.md, vehicle-modeling.md, actuator-power-models.md, aero-coefficients.md, simulators.md and validation.md.
+- Verified against source: SITL frame JSON keys (the inertia key is `moment_inertia`), JSON interface keys and the compact-JSON parsing requirement, `ArduPilotPlugin` channel mapping, OpenCASCADE inertia about the centre of mass, build123d `matrix_of_inertia`, SystemID `SIDD`/`SIDS`, `RATE` and `CTUN.ThO` log fields, and `SIM_WIND_*` parameters.
+- Linked from SITL, Gazebo SITL and Agent Design Loop. Added Builds, CAD Tooling and Flight Simulation to the category list in AGENTS.md.
+- Research by subagents; unverified claims are marked.
+- QuadPlane: added a Tiltrotors section (tilt types, tilt servo output functions, `Q_TILT_*` parameters with defaults from the Copter-4.7.3 tag, and the built-in SITL tiltrotor frames with their default parameters). The section was added after the article's last lint.
+
+## 2026-11-29 — Agent design loop gap review
+
+- Created cad-tooling/agent-design-loop.md: the full loop by stage, feedback design, metric-gaming safeguards, iteration logging, optimization frameworks (Optuna, pymoo, OpenMDAO, Dakota), and published agent-design work.
+- Created cad-tooling/meshing.md, cfd-tooling.md, aero-design-tools.md, visualization-reporting.md and fabrication-tooling.md.
+- Agentic CAD Tooling: added the five AI-native CAD applications (SolidCraft, vcad, OpenCAD Studio, CADCraft, MLightCAD) and the build123d-mcp and cadquery-mcp servers.
+- FEM Solvers: CalculiX license (GPL-2) and upstream version; cantilever verification showing C3D8 shear locking and C3D8I at −0.68%; materials for carbon plate and FDM parts; preCICE coupling; Code_Aster, scikit-fem and SfePy.
+- FreeCAD: corrected the spkane MCP row (repository exists, Apache-2.0 and MIT, 280 stars, no FEM). Reworded the stress-view claim to "documented, not run here".
+- ParaView: noted that the apt build's dependencies suggest `pvbatch` needs `xvfb-run`.
+- Split the workflow into an iterative development phase and a discrete manufacturing phase after a design-freeze review (agent-design-loop.md, fabrication-tooling.md). Development uses CAD mass properties, not slicer estimates. Clarified that CAD tools and solvers are complementary stages.
+- Research by subagents; key licenses, versions, PyPI entries, arXiv titles and GitHub figures spot-checked. Unverified claims are marked.
+
+## 2026-11-29 — ParaView and FreeCAD articles
+
+- Created cad-tooling/paraview.md: license, install routes (apt 5.11.2 verified; conda-forge 6.1.1 reported), CalculiX conversion with ccx2paraview, headless rendering options, and the LLNL MCP server.
+- Created cad-tooling/freecad.md: install routes (AppImage recommended; no usable Ubuntu 24.04 archive package), CalculiX FEM workbench with stress colour maps, scripting, STEP/STL, three MCP servers, and known problems.
+- Linked both from the FEM Solvers and Agentic CAD Tooling articles and INDEX.md. Unverified claims are marked in each article.
+
+## 2026-11-29 — Agentic CAD tooling survey
+
+- Created cad-tooling/agentic-cad-landscape.md: awesome-cad-agent survey, categories, and candidates checked for license, Linux install, and STEP/STL export (text-to-cad, SimpleCADAPI, build123d, OpenSCAD MCP, mesh2cad).
+- Created cad-tooling/fem-solvers.md: license, Linux packaging, community, and agent integrations for Elmer, FEniCSx, deal.II, MFEM, Code_Aster, OpenSees, Z88, and CalculiX. Open FEM Agent recorded as not found on GitHub.
+- Corrected the FEniCSx install in fem-solvers.md: `fenics-dolfinx` is not in the Ubuntu 24.04 archive on the test machine; the install route is the FEniCS PPA (`fenicsx`), not yet verified here.
+- Created cad-tooling/opencascade.md: kernel overview and the tools that use it.
+- Added a CAD Tooling category to INDEX.md, and back-links from the shroud simulation investigation to the CAD tooling and FEM pages.
+- Not yet linted: the three new articles lack the `<!-- linted -->` comment, since the full lint passes have not been run.
+
 ## 2026-11-29 — Fan shroud simulation investigation
 
 - Created builds/shroud-simulation.md: shroud CAD analysis, `sim/` pipeline, bare-disk validation, Raspberry Pi performance, steps to resume on x86_64, and open tasks.

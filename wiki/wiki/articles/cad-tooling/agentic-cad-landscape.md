@@ -1,0 +1,103 @@
+# Agentic CAD Tooling
+
+Software that lets an AI agent or LLM generate, edit or export CAD geometry, as of 2026-11-29.
+
+## Overview
+
+The most complete public survey is the [awesome-cad-agent](https://github.com/mlightcad/awesome-cad-agent) list. It has 41 listings covering 34 unique projects, grouped into applications, MCP servers, agents, skills, harness plugins, SDKs, benchmarks and research. The list shows no licenses, star counts or dates for most entries, so each candidate below was checked against its own repository.
+
+The list states its selection criteria: a preference for more than 100 GitHub stars, and projects that are "actively maintained or technically significant." Star counts are "indicative" and not a hard requirement. Nothing in the list says how submissions are reviewed.
+
+The most-starred entries are general-purpose tools and libraries. Scripted geometry libraries such as [build123d](https://github.com/gumyr/build123d) (3.9k stars) provide the underlying modeling, and most agent tools sit on top of them or on OpenSCAD. The agent-specific repositories checked here are small, with 6 to 203 stars, and most show no commit dates on their pages.
+
+## Categories
+
+| Category | Entries | What it contains |
+|----------|---------|------------------|
+| AI-native CAD applications | 5 | Full CAD programs with agent access: SolidCraft, vcad, CADCraft, OpenCAD Studio, MLightCAD |
+| CAD MCP servers | 10 | Bridges between an MCP client and a CAD program or library |
+| CAD agents | 4 | Text- or image-to-CAD systems: CADAM, FreeCAD AI, Forgent3D, Multi-Agent CAD (MAC) |
+| CAD agent skills | 6 | Instruction packs for coding agents, including Blender and AutoCAD |
+| Illustration | 2 | Anatomy and Inkworks produce visuals, not CAD geometry |
+| Harness plugins | 3 | Claude Code and Codex plugin wrappers |
+| Infrastructure and SDKs | 4 | Libraries and toolkits for agent-driven modeling |
+| Benchmarks | 2 | CADGenBench and BenchCAD, for scoring generated CAD code |
+| Research | 1 | NURBGen, a text-to-NURBS model |
+
+## Candidates for This Project
+
+The project needs geometry that can be exported as STEP or STL and meshed by Gmsh on Linux. The table lists only entries checked directly against their repositories. Snapshot date: 2026-11-29.
+
+| Tool | Kernel or backend | License | Stars | Linux install | Exports | Notes |
+|------|-------------------|---------|-------|---------------|---------|-------|
+| [text-to-cad](https://github.com/earthtojake/text-to-cad) | build123d on OpenCASCADE; also uses Blender, CalculiX and KiCad | MIT | 27.8k | `curl ... install.sh \| sh` | STEP, STL, 3MF, GLB, DXF (2D) | Broadest scope. The installer pipes a script to `sh` and enables auto-updates. |
+| [SimpleCADAPI](https://github.com/PhySpace/SimpleCADAPI) | Native C++ OpenCASCADE, bundled in the wheel | Apache-2.0 | 203 | `pip install "simplecadapi[editor]"`; Python 3.10–3.13 | STEP, STL, OBJ | Python SDK plus a skill. Benchmark claims in the README are vendor-reported and unverified. |
+| [build123d](https://github.com/gumyr/build123d) | OpenCASCADE | Apache-2.0 | 3.9k | `pip install build123d` | STEP, STL | A scripting library, not an agent. Other tools use it. |
+| [OpenSCAD MCP](https://github.com/RobertCoop/openscad-mcp) | OpenSCAD (CSG) | MIT | 178 | `uvx openscad-mcp`; needs OpenSCAD installed; headless PNG needs `xvfb-run` | STL, 3MF, DXF, SVG and others. No STEP. | Matches the planned shroud design, which revolves a profile with OpenSCAD `rotate_extrude`. |
+| [mesh2cad](https://github.com/emirmrkaljevic/mesh2cad) | Not named in the README; likely OpenCASCADE, which the cadquery extra uses | MIT | 162 | `pip install mesh2cad` | Writes STEP and CadQuery, OpenSCAD or FreeCAD scripts. Takes STL in. | Converts a mesh to editable CAD. Useful for importing a prop someone else modeled. |
+
+Two scripted-CAD MCP servers were checked on PyPI:
+
+- **[build123d-mcp](https://github.com/pzfreo/build123d-mcp)** 0.3.91 (Apache license, PyPI checked). A research agent read its PyPI page: it keeps a persistent modelling session, renders previews, measures volume and bounding box, checks printability and fit, and exports STEP, STL, DXF and SVG. The source was not read. It is the most agent-ready geometry option found.
+- **[cadquery-mcp](https://github.com/CadQuery/cadquery-contrib/tree/master/mcp-server)** 0.1.0 (Apache-2.0, PyPI checked). An official server in CadQuery's `cadquery-contrib` repository; maintenance not checked. CadQuery itself is Apache-2.0 with about 6.2k stars and installs with pip or conda.
+
+FreeCAD MCP servers are covered in [FreeCAD](freecad.md). Other entries were listed but not checked: CADAM, FreeCAD AI, Multi-Agent CAD (MAC) and CAD-Agent-Hub.
+
+## AI-Native CAD Applications
+
+The five applications in the list were checked against their own repositories on 2026-11-29. Star counts and licenses for SolidCraft and CADCraft were confirmed through the GitHub API. All five have an MCP server, and none has FEM or CFD features.
+
+| Application | License | Stars | Linux | 3D and STEP/STL | Agent interface | Fit |
+|-------------|---------|-------|-------|-----------------|-----------------|-----|
+| [SolidCraft](https://github.com/tangency-labs/solidcraft) | MIT or Apache-2.0; brand assets restricted | 19,122 | x86_64 AppImage, .deb, Flatpak, Snap and a CLI tarball (v0.52.0, 2026-11-29) | Parametric 3D, own kernel. STEP, IGES, STL, 3MF, OBJ, glTF, URDF | `solidcraft-cli mcp`; headless sessions or `--connect` to the desktop app; JSON scripts via `solidcraft-cli run` | Best candidate. Untested. |
+| [vcad](https://github.com/muni-works/vcad) | Apache-2.0 (LICENSE); npm `@vcad/mcp` says MIT | 455 | Desktop app is macOS 15+ only; `cargo install vcad` on Linux untested | Own B-rep kernel. STEP AP214, STL, GLB | MCP with inspect, render, clearance, design-for-manufacturing and parameter-gradient tools | Not usable until a Linux build is confirmed |
+| [OpenCAD Studio](https://github.com/HakanSeven12/OpenCADStudio) | GPL-3.0 (LICENSE) | About 4.3k | AppImage, Flatpak, Snap | DWG/DXF first; 3D primitives and booleans. STEP and STL export per README, not exposed through MCP | `--mcp`, `--serve`, `--http`; 20 MCP tools, mostly 2D | Poor fit today |
+| [CADCraft](https://github.com/storytold/cadcraft) | MIT or Apache-2.0 | 8,608 | AppImage, Flatpak, .deb, .rpm | 2D drafting only. No STEP or STL | `cadcraft-cli mcp` | Not a fit |
+| [MLightCAD](https://github.com/mlightcad/cad-viewer) | MIT (LICENSE); DWG converter GPL-3.0 | About 1.3k | Browser; npm packages | 2D DWG/DXF only. No STEP or STL | Built-in assistant (user API key) and `@mlightcad/cad-mcp-server` | Not a fit |
+
+Cautions:
+
+- SolidCraft and CADCraft repositories were both created on 2026-10-07 and gained thousands of stars within two months. SolidCraft is pre-1.0 with near-daily releases, so pin a version. A secondary article says it was "written by AI in 10 days" (unverified).
+- vcad's crates.io entry links to `ecto/vcad`, not `muni-works/vcad`; likely the same project, unconfirmed.
+- MLightCAD is made by the organization that publishes the awesome-cad-agent list.
+- Before relying on SolidCraft, export a STEP file and mesh it with Gmsh (see [Meshing](meshing.md)). Entries that require Windows or a commercial CAD program are not candidates here: AutoCAD-MCP, the SolidWorks entries and RhinoMCP.
+
+Forgent3D's README says its desktop repository is in maintenance mode and points to a skills repository instead.
+
+## Fit With the Shroud Pipeline
+
+The [shroud simulation](../builds/shroud-simulation.md) pipeline runs `config → mesh (Gmsh) → solve (OpenFOAM) → score`. Any agent tool used with it must end in a STEP or STL file that Gmsh can read. Among the candidates, build123d with `build123d-mcp`, SolidCraft, OpenSCAD MCP and text-to-cad have the most direct route to that output. No output from any of these tools has been tested with Gmsh or OpenFOAM in this project. The full loop, including FEM, reporting and fabrication, is described in [Agent Design Loop](agent-design-loop.md).
+
+## Cautions
+
+- Star counts are a snapshot, and many agent-specific repositories are small. FEP Agent Hub has 7 stars and 3 commits, and the dolfinx-MCP repository has 6 stars.
+- Several entries are listed as active on their pages but show no last-commit date in the fetched text. Check commit history before depending on one.
+- Vendor and author benchmark claims (SimpleCADAPI, dolfinx-mcp) have not been verified.
+
+## Related Concepts
+
+- [OpenCASCADE](opencascade.md) — the geometry kernel under most of the STEP-producing tools above
+- [FEM Solvers](fem-solvers.md) — solvers and their agent integrations, the other half of the agentic pipeline
+- [FreeCAD](freecad.md) — parametric CAD with a CalculiX FEM workbench; its MCP servers are covered there
+- [ParaView](paraview.md) — visualization of the solver output
+- [Agent Design Loop](agent-design-loop.md) — the full iteration loop these tools feed
+- [Meshing](meshing.md) — checking and meshing the exported geometry
+- [Aero Design Tools](aero-design-tools.md) — sizing and propeller or duct codes used before CAD
+- [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md) — the project that would consume this geometry
+
+## Sources
+- [mlightcad/awesome-cad-agent](https://github.com/mlightcad/awesome-cad-agent) — 2026-11-29
+- [earthtojake/text-to-cad](https://github.com/earthtojake/text-to-cad) — 2026-11-29
+- [PhySpace/SimpleCADAPI](https://github.com/PhySpace/SimpleCADAPI) — 2026-11-29
+- [gumyr/build123d](https://github.com/gumyr/build123d) — 2026-11-29
+- [RobertCoop/openscad-mcp](https://github.com/RobertCoop/openscad-mcp) — 2026-11-29
+- [emirmrkaljevic/mesh2cad](https://github.com/emirmrkaljevic/mesh2cad) — 2026-11-29
+- [Forgent3D desktop repository](https://github.com/forgent3d/forgent3d-desktop) — 2026-11-29
+- [build123d-mcp on PyPI](https://pypi.org/project/build123d-mcp/) — 2026-11-29
+- [cadquery-mcp on PyPI](https://pypi.org/project/cadquery-mcp/) — 2026-11-29
+- [CadQuery/cadquery](https://github.com/CadQuery/cadquery) — 2026-11-29
+- [tangency-labs/solidcraft](https://github.com/tangency-labs/solidcraft) — 2026-11-29
+- [muni-works/vcad](https://github.com/muni-works/vcad) — 2026-11-29
+- [HakanSeven12/OpenCADStudio](https://github.com/HakanSeven12/OpenCADStudio) — 2026-11-29
+- [storytold/cadcraft](https://github.com/storytold/cadcraft) — 2026-11-29
+- [mlightcad/cad-viewer](https://github.com/mlightcad/cad-viewer) — 2026-11-29

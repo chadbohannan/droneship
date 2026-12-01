@@ -4,6 +4,28 @@
 - [Droneship Test-Bench Build](wiki/articles/builds/droneship-test-bench.md) — As-built Navio2 Quad X hardware, prop and shroud data, derived values, and open tasks
 - [Fan Shroud Simulation Investigation](wiki/articles/builds/shroud-simulation.md) — Shroud analysis, simulation pipeline, Raspberry Pi findings, and steps to resume on x86_64
 
+## CAD Tooling
+- [Agent Design Loop](wiki/articles/cad-tooling/agent-design-loop.md) — Start here: the iterative development phase (geometry → mesh → CFD/FEM → report), design freeze, then manufacturing; feedback design, optimizers, and published work
+- [Agentic CAD Tooling](wiki/articles/cad-tooling/agentic-cad-landscape.md) — Survey of AI-agent CAD projects and AI-native CAD apps (SolidCraft, vcad, and others), checked for license, Linux install, and STEP/STL export
+- [Aero Design Tools](wiki/articles/cad-tooling/aero-design-tools.md) — AeroSandbox, OpenVSP, DFDC, XROTOR, QPROP, and DuctAPE.jl for fast sizing and prop/duct design
+- [Meshing](wiki/articles/cad-tooling/meshing.md) — Gmsh, OpenFOAM meshers, meshio, and geometry checks (trimesh, ADMesh) with a check sequence for agent loops
+- [CFD Tooling](wiki/articles/cad-tooling/cfd-tooling.md) — OpenFOAM editions and actuator disks, Foam-Agent and other agent systems, MCP servers, foamlib, SU2, DUST
+- [FEM Solvers](wiki/articles/cad-tooling/fem-solvers.md) — Elmer, FEniCSx, deal.II, MFEM, and others: license, Linux packaging, community, and agent integrations
+- [OpenCASCADE](wiki/articles/cad-tooling/opencascade.md) — The open-source B-rep geometry kernel under many CAD tools
+- [FreeCAD](wiki/articles/cad-tooling/freecad.md) — Parametric CAD with a CalculiX FEM workbench that shows stress on the 3D model; install routes and MCP servers
+- [ParaView](wiki/articles/cad-tooling/paraview.md) — Open-source 3D visualization of FEM results; CalculiX conversion, headless rendering, and its MCP server
+- [Design Iteration Reports](wiki/articles/cad-tooling/design-iteration-reports.md) — The project's report tools: locked criteria, FEM and CFD runs, figures, and a PDF for human review; how to run an iteration
+- [Visualization and Reporting](wiki/articles/cad-tooling/visualization-reporting.md) — Headless stress and flow renders with ccx2paraview and PyVista, `.frd` readers, and report format
+- [Fabrication Tooling](wiki/articles/cad-tooling/fabrication-tooling.md) — The manufacturing phase after design freeze: slicer CLIs, printer MCP servers and their safety limits, printability checks; plus FDM and carbon-plate material data
+
+## Flight Simulation
+- [Flight Simulation](wiki/articles/flight-simulation/flight-simulation.md) — Start here: flying a model of the assembled craft in ArduPilot SITL; workflow, recommended path and limits
+- [Vehicle Modeling](wiki/articles/flight-simulation/vehicle-modeling.md) — CAD assembly to simulator model: mass properties from build123d, exporters, SDF pitfalls, the Iris template
+- [Actuator and Power Models](wiki/articles/flight-simulation/actuator-power-models.md) — ArduPilotPlugin channel mapping, Gazebo motor constants from prop data, servos, battery routes
+- [Aerodynamic Coefficients](wiki/articles/flight-simulation/aero-coefficients.md) — Body drag, lift-drag systems, shroud thrust factor, wind, and missing rotor effects
+- [Simulators](wiki/articles/flight-simulation/simulators.md) — Gazebo Harmonic, built-in frame JSON, JSBSim, Webots, Isaac Sim and others; the SITL JSON interface
+- [Validation](wiki/articles/flight-simulation/validation.md) — Thrust stands, flight-log comparison, SystemID mode, and bifilar-pendulum inertia
+
 ## Airframes
 - [Airframes](wiki/articles/airframes/airframes.md) — Frame classes, materials, construction types, and size conventions
 - [Rotor Configurations](wiki/articles/airframes/rotor-configurations.md) — Motor count, quadcopter geometry layouts, spin direction, and tradeoffs

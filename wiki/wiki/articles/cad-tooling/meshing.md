@@ -1,0 +1,87 @@
+# Meshing
+
+Tools for checking CAD geometry and turning it into meshes for OpenFOAM and CalculiX in an automated loop, as of 2026-11-29.
+
+## Overview
+
+Every simulation in the [agent design loop](agent-design-loop.md) starts with a mesh, and mesh failures are the most common way an automated loop breaks. Agent-generated geometry fails in predictable ways: open or non-manifold STL, self-intersections, tiny edges from STEP tolerances, and bad faces after boolean operations. A loop needs a check step before meshing and a quality gate after it.
+
+Gmsh is already in use: the [shroud simulation](../builds/shroud-simulation.md) pipeline calls the `gmsh` command-line tool from apt to build an axisymmetric wedge mesh. Gmsh can also write CalculiX input, so one mesher can serve both CFD and FEM.
+
+## Gmsh
+
+| Item | Value |
+|------|-------|
+| License | GPL-2.0-or-later with a linking exception (gmsh.info; LICENSE file not read) |
+| Upstream | 4.15.2, released 2026-03-24 |
+| Ubuntu 24.04 apt | `gmsh` and `python3-gmsh` 4.12.1 (verified in the local index). Only the CLI is installed here. |
+| pip | `pip install gmsh` gives 4.15.2 wheels for Linux x86_64 |
+| STEP import | Through the OpenCASCADE kernel (`Merge` or `ShapeFromFile`); Python `gmsh.model.occ.importShapes` (signature unverified) |
+| CalculiX output | `-format inp` or `Mesh.Format = 39` writes Abaqus/CalculiX `.inp` |
+| OpenFOAM output | `.msh` converted with OpenFOAM's `gmshToFoam` |
+| MCP server | None found |
+
+### Quality Metrics
+
+The Python API returns per-element quality with `gmsh.model.mesh.getElementQualities(elementTags, qualityName)`. Accepted names in the 4.15.2 manual include `minDetJac`, `minSJ`, `minSICN`, `minSIGE`, `gamma`, `minEdge`, `maxEdge` and `volume`. Fail any mesh with `minDetJac <= 0` (inverted elements). Thresholds for SICN and gamma are a project choice.
+
+### Second-Order Elements for CalculiX
+
+Set `Mesh.ElementOrder = 2` and `Mesh.SecondOrderIncomplete = 1` for 10-node tetrahedra (C3D10). A [CalculiX forum thread](https://calculix.discourse.group/t/gmsh-and-only-c3d10-elements/2859) reports that Gmsh writes the last two C3D10 node IDs swapped relative to CalculiX's ordering. Whether 4.15 still does this is unverified, so check a known case before trusting C3D10 stresses. A Physical Volume is required for volume elements to be written to `.inp`.
+
+> **Note:** On the cantilever check, plain linear bricks (C3D8) showed shear locking: −10.2% tip-deflection error at 40×4×4. Incompatible-mode bricks (C3D8I) on the same mesh gave −0.68%. See [FEM Solvers](fem-solvers.md).
+
+## OpenFOAM Meshers
+
+- **snappyHexMesh** needs STL or OBJ surfaces in `constant/triSurface`, a background `blockMesh` and a `snappyHexMeshDict`. `-checkGeometry` checks the surfaces. It is driven entirely by text dictionaries.
+- **cfMesh** is GPL-3.0-or-later (SourceForge listing). Its maintenance signals are weaker than snappyHexMesh's.
+- **checkMesh** prints non-orthogonality, skewness and a final "Mesh OK" or a failure list. Whether its exit code reflects failure is unverified, so parse the text.
+
+## Other Meshers and Converters
+
+| Tool | License | Install | Notes |
+|------|---------|---------|-------|
+| [meshio](https://pypi.org/project/meshio/) | MIT | `pip install meshio` | 5.3.5 (2024-01-31). Reads and writes `.inp`, `.msh`, `.vtu`, STL and more. Does not read CalculiX `.frd`. |
+| [Netgen](https://pypi.org/project/netgen-occt/) | LGPL-2.1 | `pip install netgen-occt` (8.0.1.post1) | OpenCASCADE-based; STEP support not stated on PyPI |
+| [NGSolve](https://pypi.org/project/ngsolve/) | LGPL-2.1-only | `pip install ngsolve` (6.2.2608) | Netgen's FEM companion |
+
+## Geometry Check and Repair
+
+| Tool | License | Install | Use |
+|------|---------|---------|-----|
+| [trimesh](https://github.com/mikedh/trimesh) | MIT | `pip install trimesh` (not in apt here) | `is_watertight`, `is_winding_consistent`; simple repairs |
+| [ADMesh](https://github.com/admesh/admesh) | GPL-2.0 (COPYING) | `apt install admesh` (0.98.5, verified in the local index) | STL check, hole fill, normal repair |
+| [PyMeshFix](https://pypi.org/project/pymeshfix/) | GPL/AGPL (sources disagree) | `pip install pymeshfix` (0.18.1, 2026-04-23) | Repairs self-intersections and degenerate faces |
+| PyMeshLab | GPL-3.0 (unverified) | pip | MeshLab filters from Python |
+
+Run copyleft tools as separate programs rather than importing them into permissively licensed code.
+
+## Recommended Check Sequence
+
+1. Export STEP and STL from the CAD tool.
+2. Check the STL with trimesh: `is_watertight` and `is_winding_consistent` must both be true.
+3. On failure, repair with ADMesh or PyMeshFix and check again. Report repeated failure to the agent as a constraint violation.
+4. Mesh with Gmsh from the STEP file. Fail on `minDetJac <= 0`.
+5. For OpenFOAM, run `checkMesh` and require "Mesh OK".
+6. Log the versions of every tool used.
+
+## Related Concepts
+
+- [Agent Design Loop](agent-design-loop.md) — where meshing sits in the iteration loop
+- [CFD Tooling](cfd-tooling.md) — the OpenFOAM solvers these meshes feed
+- [FEM Solvers](fem-solvers.md) — CalculiX element choice
+- [OpenCASCADE](opencascade.md) — the kernel behind Gmsh's STEP import
+- [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md) — the existing Gmsh wedge mesh
+
+## Sources
+- [Gmsh](https://gmsh.info/) — 2026-11-29
+- [Gmsh reference manual](https://gmsh.info/doc/texinfo/gmsh.html) — 2026-11-29
+- [gmsh on PyPI](https://pypi.org/project/gmsh/) — 2026-11-29
+- [Ubuntu noble gmsh package](https://packages.ubuntu.com/noble/gmsh) — 2026-11-29
+- [CalculiX forum: Gmsh and C3D10 elements](https://calculix.discourse.group/t/gmsh-and-only-c3d10-elements/2859) — 2026-11-29
+- [meshio on PyPI](https://pypi.org/project/meshio/) — 2026-11-29
+- [netgen-occt on PyPI](https://pypi.org/project/netgen-occt/) — 2026-11-29
+- [ngsolve on PyPI](https://pypi.org/project/ngsolve/) — 2026-11-29
+- [mikedh/trimesh](https://github.com/mikedh/trimesh) — 2026-11-29
+- [admesh/admesh](https://github.com/admesh/admesh) — 2026-11-29
+- [pymeshfix on PyPI](https://pypi.org/project/pymeshfix/) — 2026-11-29

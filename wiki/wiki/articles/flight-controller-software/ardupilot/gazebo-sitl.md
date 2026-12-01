@@ -192,6 +192,7 @@ sim_vehicle.py -v ArduCopter -f gazebo-iris --speedup=1
 - [ROS and ROS2 Integration](../../programming/ros-integration.md)
 - [Navio2 SITL](../../flight-controller-hardware/navio2/navio2-sitl.md)
 - [MAVProxy](mavproxy.md)
+- [Vehicle Modeling](../../flight-simulation/vehicle-modeling.md) — building a custom vehicle model from CAD
 
 ## Sources
 

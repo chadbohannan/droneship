@@ -250,6 +250,7 @@ SoH is distinct from traditional Hardware-in-the-Loop, where a separate PC runs 
 - [EKF and Navigation](ekf-navigation.md)
 - [Logging and Analysis](logging.md)
 - [Gazebo SITL](gazebo-sitl.md)
+- [Flight Simulation](../../flight-simulation/flight-simulation.md) — modelling a custom craft for SITL
 - [Navio2 SITL](../../flight-controller-hardware/navio2/navio2-sitl.md)
 - [pymavlink](../../programming/pymavlink.md)
 - [ROS and ROS2 Integration](../../programming/ros-integration.md)

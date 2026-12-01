@@ -10,7 +10,7 @@ The pipeline currently simulates only a bare actuator disk: a thin zone that pus
 
 ## Shroud Analysis
 
-These findings come from CAD dimensions and general ducted-fan principles, assuming the motors sit on top of the arms and push air downward. No thrust was measured, and the printed CAD revision is not recorded.
+These findings come from CAD dimensions and general ducted-fan principles, assuming the motors sit on top of the arms and push air downward. No thrust was measured. The printed shroud is `CAD/parts/ducted_motor_mount_4in_prop.scad`, whose shroud geometry is the same as `v3`.
 
 | Concern | Detail | Candidate change |
 |---------|--------|------------------|
@@ -96,8 +96,13 @@ The pipeline runs on CPU only. GPU offload is unlikely to help meshes of this si
 - [Droneship Test-Bench Build](droneship-test-bench.md)
 - [Propellers](../propulsion/propellers.md)
 - [Propulsion System Design](../propulsion/propulsion-system-design.md)
+- [Agentic CAD Tooling](../cad-tooling/agentic-cad-landscape.md) — candidate tools that could generate the shroud geometry
+- [FEM Solvers](../cad-tooling/fem-solvers.md) — structural solvers, if stress analysis is ever needed
+- [Agent Design Loop](../cad-tooling/agent-design-loop.md) — how this pipeline fits an agent-driven design loop
+- [CFD Tooling](../cad-tooling/cfd-tooling.md) — OpenFOAM editions, agent systems and result extraction
 
 ## Sources
 
-- Project CAD files `CAD/motor_mount_arm_v2.scad` and `CAD/motor_mount_arm_v3.scad` — 2026-11-29
+- Project CAD files `CAD/motor_mount_arm_v2.scad` and `CAD/motor_mount_arm_v3.scad` (in git history before `f0997a8`) — 2026-11-29
+- Project CAD file `CAD/parts/ducted_motor_mount_4in_prop.scad` — 2026-11-30
 - [Raspberry Pi simulation performance and validation](../../../../sim/docs/performance.md) — 2026-11-29

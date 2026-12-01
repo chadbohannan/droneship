@@ -6,7 +6,7 @@ The droneship propulsion setup as assembled and flown on the test bench: a Navio
 
 This article records the as-built hardware of the droneship project. The assembly flew on the test bench on a Navio2 flight controller, with printed fan shrouds and a large amount of heavy wiring hanging from it.
 
-The as-built propulsion differs from the plan in `CAD/README.md`, which lists 2000 KV motors, 6″ two-blade props, and a 4S pack. The Navio2 matches the plan.
+The as-built propulsion differs from the plan in `CAD/README.md`, which lists 2000 KV motors, 6″ two-blade props, and a 4S pack. The Navio2 matches the plan. The README's "Actual" section (3800 KV motor, 4″ two-blade props, two 4S packs) describes an earlier configuration, not this build.
 
 ## Hardware
 
@@ -18,7 +18,7 @@ The as-built propulsion differs from the plan in `CAD/README.md`, which lists 20
 | [Propeller](../propulsion/propellers.md) | Gemfan D4-5 Ducted CineWhoop, 4″, 5 blades | 6″, 2 blades |
 | [Battery](../power-systems/battery.md) | LiPo 4S1P, 1550 mAh, 14.8 V, 22.9 Wh | 4S |
 | Propeller distance from center of gravity (CG) | 5¼″ (133 mm) | Not specified |
-| Fan shroud | 3D printed; CAD revision not recorded | Not specified |
+| Fan shroud | 3D printed; `CAD/parts/ducted_motor_mount_4in_prop.scad` | Not specified |
 
 ## Propeller Specifications
 
@@ -37,12 +37,12 @@ These are retailer-listed values, not measurements of the installed props.
 
 ## Fan Shroud
 
-Two motor mount arm files in `CAD/` include a shroud. Radial clearance is the shroud's inner radius minus the 50.5 mm listed prop radius. These are nominal CAD values; printed parts can differ.
+The printed shroud is `fan_shroud()` in `CAD/parts/ducted_motor_mount_4in_prop.scad`, on an arm that seats the 2207 motor's 16 mm M3 hole pattern. Its shroud geometry is the same as the earlier `motor_mount_arm_v3.scad`, which used a 12 mm pattern; v2 and v3 were removed from `CAD/` and remain in git history. Radial clearance is the shroud's inner radius minus the 50.5 mm listed prop radius. These are nominal CAD values; printed parts can differ.
 
 | CAD file | Inner diameter | Height | Nominal radial clearance |
 |----------|----------------|--------|--------------------------|
-| `motor_mount_arm_v2.scad` | 104 mm | 35 mm | 1.5 mm |
-| `motor_mount_arm_v3.scad` | 102–106 mm (tapered) | 43.5 mm | About 1.4 mm at the modeled blade height (20 mm) |
+| `parts/ducted_motor_mount_4in_prop.scad` (printed) | 102–106 mm (tapered) | 43.5 mm | About 1.4 mm at the modeled blade height (20 mm) |
+| `motor_mount_arm_v2.scad` (git history) | 104 mm | 35 mm | 1.5 mm |
 
 ## Derived Values
 
@@ -58,7 +58,7 @@ Assuming a square (True X) layout with all four props 133 mm from the CG, adjace
 ## Open Tasks
 
 - [ ] Weigh the assembly to get all-up weight, with and without the hanging wiring.
-- [ ] Record which fan shroud CAD revision was printed.
+- [x] Record which fan shroud CAD revision was printed.
 - [ ] Record the battery C-rating.
 - [ ] Record the electronic speed controller (ESC) model and current rating.
 - [ ] Measure current, thrust, and motor temperature, and record the test date.
@@ -74,6 +74,7 @@ Thrust-to-weight ratio cannot be calculated without all-up weight and thrust dat
 - [Battery](../power-systems/battery.md)
 - [Navio2](../flight-controller-hardware/navio2/navio2.md)
 - [Rotor Configurations](../airframes/rotor-configurations.md)
+- [Design Iteration Reports](../cad-tooling/design-iteration-reports.md)
 
 ## Sources
 

@@ -15,7 +15,7 @@ INDEX.md           # Master index: one line per article
 CHANGELOG.md       # Article additions and major revisions
 ```
 
-**Topic categories:** Airframes · Propulsion · Flight Controllers · Radio Systems · FPV Systems · Power Systems · Programming · Maintenance · Regulations · Glossary
+**Topic categories:** Builds · CAD Tooling · Flight Simulation · Airframes · Propulsion · Flight Controllers · Radio Systems · FPV Systems · Power Systems · Programming · Maintenance · Regulations · Glossary
 
 ---
 
