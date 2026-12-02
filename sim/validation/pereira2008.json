@@ -1,0 +1,56 @@
+{
+  "source": "Pereira, J. L., Hover and Wind-Tunnel Testing of Shrouded Rotors for Improved Micro Air Vehicle Design, PhD dissertation, University of Maryland, 2008. https://drum.lib.umd.edu/handle/1903/8752",
+  "notes": [
+    "Values marked 'digitized' were read off plots by eye at the dissertation's printed resolution; take them as +/-0.0007 in a thrust coefficient.",
+    "Shroud thrust was found by integrating surface pressure (no skin friction, no strut download), so it is an upper bound (p. 116). Rotor thrust = total - shroud.",
+    "Thrust coefficients use the throat area pi*Dt^2/4 and the rotor tip speed (Fig. 3.13, 3.15).",
+    "Measured total power includes blade profile power, which an actuator disk lacks; compare thrust shares, exit wake and induced-power factor, not total power."
+  ],
+  "rig": {
+    "throat_diameter_m": 0.159,
+    "rotor_radius_m": 0.08,
+    "blades": 3,
+    "solidity": 0.12,
+    "root_cutout_R": 0.18,
+    "blade": "flat plate, 5% thick, untwisted, chord 1.0 cm",
+    "rpm": [2000, 4000],
+    "tip_reynolds": [11500, 23000],
+    "mounting": "inverted (thrust downward), no ground plane",
+    "supports": "two sets of four 2.34 mm brass struts plus a centre bracket"
+  },
+  "geometry": {
+    "profile": "semicircular inlet lip of radius r_lip joined at the throat to a conical diffuser; outer wall a cylinder at the lip's outer edge, flat exit face (Fig. 2.1, p. 108)",
+    "rotor_plane": "at the throat (where lip meets diffuser)",
+    "lip_radius_pct_Dt": {"LR06": 6.48, "LR09": 8.99, "LR13": 13.1},
+    "diffuser_included_angle_deg": {"D00": 0.0, "D10": 9.70, "D20": 20.22},
+    "diffuser_length_pct_Dt": {"default": 72, "L50": 50, "L31": 31},
+    "tip_clearance_pct_Dt": "the number after the delta in the model name (0.1 to 1.6)"
+  },
+  "momentum_theory_table_2_2": {
+    "columns": ["expansion_ratio", "expansion_ratio_corrected", "rotor_share", "T_SR_over_T_OR_same_A_Pi", "Pi_SR_over_Pi_OR_same_A_T"],
+    "D00":     [1.000, 1.033, 0.48, 1.27, 0.70],
+    "D10-L31": [1.113, 1.150, 0.43, 1.32, 0.66],
+    "D10-L50": [1.184, 1.224, 0.41, 1.35, 0.64],
+    "D10":     [1.269, 1.311, 0.38, 1.38, 0.62],
+    "D20":     [1.575, 1.628, 0.31, 1.48, 0.55]
+  },
+  "thrust_split_collective_20deg_digitized": {
+    "columns": ["CT_rotor (Fig 3.13)", "CT_shroud (Fig 3.15)", "shroud_share"],
+    "LR13-D10-d0.1":     [0.0104, 0.0121, 0.54],
+    "LR13-D10-d0.6":     [0.0104, 0.0098, 0.49],
+    "LR13-D10-d0.1-L50": [0.0099, 0.0125, 0.56],
+    "LR13-D10-d0.1-L31": [0.0098, 0.0140, 0.59],
+    "LR13-D10-d0.8-L31": [0.0098, 0.0097, 0.50],
+    "LR13-D10-d1.6-L31": [0.0077, 0.0067, 0.47],
+    "LR13-D20-d0.6":     [0.0109, 0.0094, 0.46],
+    "LR06-D00-d0.6":     [0.0135, 0.0072, 0.35],
+    "LR09-D00-d0.6":     [0.0130, 0.0070, 0.35]
+  },
+  "exit_wake": {
+    "models": ["LR13-D10-d0.1", "LR13-D10-d0.1-L50", "LR13-D10-d0.1-L31", "LR13-D10-d0.8-L31"],
+    "mass_averaged_exit_velocity_over_theory_1_over_sigma": "about 0.85 to 1.1 across collectives (Fig. 3.34a, digitized): the jet fills the diffuser exit",
+    "induced_power_factor_kappa": "Fig. 3.34b and 3.38b; excludes swirl, so a lower bound; not yet digitized",
+    "profiles": "Fig. 3.33 (p. 211): velocity peaks at r/R 0.6-0.9, deficit near the hub and, at high collective, at the wall"
+  },
+  "pdf_pages": "printed page + 21 = PDF page (e.g. Fig. 2.1 on printed 108 is PDF 129)"
+}

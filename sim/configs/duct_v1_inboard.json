@@ -1,0 +1,51 @@
+{
+ "name": "duct_v1_inboard",
+ "disk_radius_m": 0.0505,
+ "disk_thickness_m": 0.004,
+ "thrust_N": 3.0,
+ "air_density_kg_m3": 1.225,
+ "air_kinematic_viscosity_m2_s": 1.5e-05,
+ "wedge_angle_deg": 5.0,
+ "domain_radii": {
+  "side": 30,
+  "up": 30,
+  "down": 40
+ },
+ "cells_per_radius": 30,
+ "iterations": 4000,
+ "write_interval": 500,
+ "rotor_z_mm": 27.0,
+ "duct_profile_mm": [
+  [
+   51.0,
+   0.0
+  ],
+  [
+   52.9462,
+   42.33
+  ],
+  [
+   53.9462,
+   42.33
+  ],
+  [
+   52.0,
+   0.0
+  ]
+ ],
+ "target_total_thrust_N": null,
+ "adjust_interval": 1000,
+ "max_iterations": 12000,
+ "wall_layers": {
+  "first_m": 2e-05,
+  "ratio": 1.15,
+  "thickness_m": 0.002,
+  "fan_corners": false
+ },
+ "turbulence": {
+  "model": "kOmegaSST",
+  "coeffs": {
+   "b1": 1e-06
+  }
+ }
+}

@@ -1,0 +1,10 @@
+# ArduCopter bicopter on the JSON backend (backend.py)
+# Flown in SITL on ArduCopter 4.7.3 (Copter-4.7.3 tag) with default copter.parm gains.
+FRAME_CLASS      10
+# FRAME_CLASS 10 sets these by default; listed so the mapping is explicit
+SERVO1_FUNCTION  74    # right throttle
+SERVO2_FUNCTION  73    # left throttle
+SERVO3_FUNCTION  76    # right tilt
+SERVO4_FUNCTION  75    # left tilt
+# Do not flip the tilt outputs for balloon cases. Swapping and reversing them
+# was tried in SITL and made position control diverge (see README.md).

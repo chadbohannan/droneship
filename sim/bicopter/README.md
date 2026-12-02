@@ -1,0 +1,98 @@
+# Tilting bicopter simulation
+
+Physics model of a wingless two-rotor craft with a tilt servo on each rotor, an optional helium balloon above and an optional load hung below. It runs as an ArduPilot SITL JSON backend for ArduCopter's bicopter frame (`FRAME_CLASS` 10), and standalone for checks.
+
+The propulsion comes from the [test-bench build](../../wiki/wiki/articles/builds/droneship-test-bench.md). Most masses, the maximum thrust and the servo figures are rough estimates marked `est` in `bicopter.json`; replace them with weighed and thrust-stand values.
+
+## Files
+
+| File | Job |
+|------|-----|
+| `bicopter.json` | Parameters: components, rotors, tilt, drag, load, balloon, wind |
+| `model.py` | Rigid-body physics |
+| `check.py` | Mass budget, control authority, open-loop sign and equilibrium tests |
+| `backend.py` | UDP JSON backend for ArduPilot SITL |
+| `bicopter.parm` | ArduCopter parameters for the bicopter frame |
+| `sitl.sh` | One scripted flight: backend, ArduCopter and `fly.py`, then cleanup |
+| `fly.py` | MAVLink flight script: GUIDED, arm, take off, hover, 5 m north and back, land; writes CSV |
+| `summarize.py` | Per-phase position error, altitude, attitude and throttle from a `fly.py` CSV |
+
+## Check a configuration
+
+Override any parameter with `--set key=json`:
+
+```
+./check.py bicopter.json
+./check.py bicopter.json --set balloon.diameter_m=0.9 --set load.mass_kg=0.1
+```
+
+## Fly it in SITL
+
+### Install (no sudo needed)
+
+ArduPilot's `install-prereqs-ubuntu.sh` needs sudo. A user-space build works with the system compiler and a `uv` virtualenv:
+
+```
+cd ~/workspace
+git clone --depth 1 --branch Copter-4.7.3 --recurse-submodules --shallow-submodules https://github.com/ArduPilot/ardupilot.git
+uv venv ardupilot-venv --python 3.12
+VIRTUAL_ENV=~/workspace/ardupilot-venv uv pip install "empy==3.3.4" pexpect future pymavlink MAVProxy lxml numpy
+cd ardupilot && source ~/workspace/ardupilot-venv/bin/activate
+./waf configure --board sitl && ./waf copter
+```
+
+The build takes about 1.5 minutes on 16 cores and produces `build/sitl/bin/arducopter`.
+
+### Run a scripted flight
+
+```
+INSTANCE=0 ./sitl.sh /path/to/run_dir [key=json overrides...]
+./summarize.py /path/to/run_dir/flight.csv
+```
+
+`sitl.sh` takes `ARDUPILOT`, `PYTHON`, `INSTANCE` (shifts ports to 5760+10N and 9002+10N, for runs in parallel; SITL ignores SIGTERM, so the script force-kills it on exit), `EXTRA_PARM` and `SPEEDUP`. ArduPilot's own log is in `run_dir/logs/`.
+
+The bicopter reports `MAV_TYPE_VTOL_DUOROTOR`, so pymavlink guesses Plane mode numbers; `fly.py` uses Copter's numbers (GUIDED 4, LAND 9) directly.
+
+## Model
+
+- **Rigid body.** Point masses with box inertias from `components`. The balloon adds its gas and skin mass, buoyancy at its centre, sphere drag, and an added air mass (half the displaced air) that has inertia but no weight. The state is integrated about the inertial centre that includes the added mass.
+- **Rotors.** Thrust `T = k ω²` with `k` from `max_thrust_N` and `max_omega_rad_s`, a first-order motor lag, reaction torque `torque_to_thrust_m × T` along the rotor axis, and gyroscopic torque from tilting and body rotation.
+- **Tilt servos.** PWM 1500 is vertical and 1000–2000 maps to ±`max_deg`, rate-limited at `rate_deg_s`. With `sign` 1, PWM above 1500 tilts the rotor aft.
+- **Ground.** The craft rests level on `gear_pos_m`, or on the load if it hangs lower, until net force lifts it.
+- **Outputs.** Gyro and specific force at `imu_pos_m`, IMU position and velocity, Euler attitude.
+
+Not modelled: a swinging load (it is rigid), balloon tether dynamics, blade flapping, rotor wake on the balloon, ground effect, battery sag.
+
+## Findings so far
+
+From `check.py` with the estimated masses:
+
+| Case | Net weight | Hover throttle | Rotation centre below tilt axis | Notes |
+|------|-----------|----------------|--------------------------------|-------|
+| No balloon | 5.55 N | 0.59 | +39 mm | Thrust-to-weight 2.9; aft tilt pitches nose up |
+| 0.9 m balloon, 100 g load at 0.3 m | 2.87 N | 0.42 | −146 mm | Pitch from tilt reversed; holds position to about 3.6 m/s wind |
+| 0.9 m balloon, 300 g load at 0.6 m | 4.83 N | 0.55 | +4 mm | Tilt gives almost pure horizontal force; balloon holds pitch; about 4.6 m/s wind |
+| 1.2 m balloon, no load | Negative | — | −407 mm | Floats; needs ballast |
+
+The balloon moves the rotation centre up. When it rises above the rotors, tilting the rotors aft pitches the nose down, the opposite of the no-balloon craft. Placing the rotation centre at the tilt axis, by choosing the load mass and hang length, decouples tilt from pitch.
+
+## SITL Results
+
+ArduCopter 4.7.3, `FRAME_CLASS` 10, default `copter.parm` gains, no wind. `fly.py` sequence: take off to 5 m, hover 10 s, fly 5 m north, hold 10 s, return, hold 10 s, land. "Settled error" is the largest horizontal error in the last 3 s of a hold.
+
+| Case | Hover settled error | North hold settled error | Return settled error | Max roll / pitch in moves | Landing |
+|------|---------------------|--------------------------|----------------------|---------------------------|---------|
+| No balloon | 0.04 m | 0.03 m | 0.05 m | 19° / 21° | Landed and disarmed |
+| 0.9 m balloon, 100 g load at 0.3 m | 0.14 m | 3.41 m (overshot to 8.4 m) | 2.63 m | 9° / 10° | Not disarmed within 60 s |
+| Same, tilt outputs swapped and reversed | 3.89 m | 3.07 m | 9.06 m | 9° / 5° | Drifted 28 m; climbed to 17 m |
+| 0.9 m balloon, 300 g load at 0.6 m | 0.12 m | 3.33 m (overshot to 8.3 m) | 2.72 m | 10° / 9° | Not disarmed within 60 s |
+
+Findings:
+
+1. **Without a balloon, stock ArduCopter flies the bicopter well** on default gains.
+2. **With a balloon, it hovers but cannot station-keep.** Moves overshoot by about 3 m and keep oscillating. ArduCopter translates by leaning, and the balloon's righting moment and inertia resist leaning, so the tilt mostly acts as a horizontal force that the position loop is not tuned for.
+3. **Flipping the tilt outputs is wrong.** It reversed the direction of the horizontal force from tilt, which dominates the weak pitch moment, so the position loop diverged. In that run, ArduCopter also saturated differential thrust fighting the balloon's roll righting moment; one motor alone then exceeded the net weight, and the craft climbed while collective throttle read zero.
+4. **Moving the rotation centre to the tilt axis did not help ArduCopter**; position control behaved the same as with the light load.
+
+Next: lower ArduCopter's position-controller gains for the balloon cases, or move to a force-commanding controller (ArduPilot's Blimp vehicle with a tilt-twin frame).

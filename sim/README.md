@@ -1,6 +1,6 @@
 # Shroud simulation
 
-Axisymmetric hover simulation for comparing fan shroud profiles. The first stage is a bare actuator disk, used to check the pipeline against momentum theory. Shroud geometry is not implemented yet.
+Axisymmetric hover simulation for comparing fan shroud profiles: an actuator disk, bare or inside a duct wall given as a cross-section. The bare disk is checked against momentum theory. Ducted cases match Pereira (2008) for a straight duct but give 30–50% too little duct thrust with a flared exit, so treat flared-duct results as a lower bound; average them with `average.py` (see [Workflow](docs/workflow.md)).
 
 ## Quick start
 
@@ -24,8 +24,12 @@ Results appear in `results/bare_disk/`.
 
 | File | Job |
 |------|-----|
-| `run.py` | Run one case |
+| `run.py` | Run one case; with a target thrust, adjust the disk thrust while solving |
+| `average.py` | Continue a finished case at fixed thrust and average power and thrust |
 | `bench.py` | Time the pipeline on a machine |
-| `mesh.py` | Gmsh geometry and grading |
-| `foam.py` | OpenFOAM case files, solver calls, mesh and field readers |
+| `mesh.py` | Gmsh geometry and grading: structured for a bare disk, mixed with a duct |
+| `foam.py` | OpenFOAM case files, solver calls, mesh and field readers, duct and far-field forces |
 | `post.py` | Scoring, convergence check, images |
+| `validation/` | Pereira (2008) shroud data and the configs that reproduce it |
+| `studies/` | Scripts that write and analyse a set of runs (`v3_duct.py`: v3 against open props, duct-length sweep) |
+| `bicopter/` | Separate flight-simulation model of a tilting bicopter with optional balloon; see [bicopter/README.md](bicopter/README.md) |
