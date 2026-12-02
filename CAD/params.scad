@@ -4,7 +4,7 @@ function ducted_motor_mount_params() = [
     ["mounting_block_height", 7], // mounting pin block hieght, through-hole length
     ["mounting_block_width", 10], // mounting pin block square width
     ["motor_mount_hole_space_3800kv", 12], // distance between adjacent holes in 3800kV motor
-    ["mounting_arm_pin_to_motor_length", 58], // distance from motor center to mounting pin center
+    ["mounting_arm_pin_to_motor_length", 67], // distance from motor center to mounting pin center; 58 until quad-0004
     ["shroud_height", 43.5], // case_z - 1.5
     ["shroud_radius", 51], // shroud radius, inner diameter, bottom edge
     ["counter_sink_depth", 2],

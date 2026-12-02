@@ -1,0 +1,6 @@
+[
+  {"command": "solid.cone", "params": {"body_name": "shroud", "base": [-58, 0, 0], "axis": "Z", "radius": 52, "top_radius": 54, "height": 43.5}},
+  {"command": "solid.cone", "params": {"body_name": "duct", "base": [-58, 0, -0.05], "axis": "Z", "radius": 51, "top_radius": 53, "height": 43.6}},
+  {"command": "solid.cylinder", "params": {"body_name": "trim", "base": [-109, 100, 398], "axis": [0, -1, 0], "radius": 370, "height": 200}},
+  {"command": "solid.combine", "params": {"target": "shroud", "tools": ["duct", "trim"], "operation": "cut"}}
+]

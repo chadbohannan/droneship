@@ -1,0 +1,35 @@
+[
+  {"command": "solid.cone", "params": {"body_name": "shroud", "base": [-58, 0, 0], "axis": "Z", "radius": 52, "top_radius": 54, "height": 43.5}},
+  {"command": "solid.cone", "params": {"body_name": "duct", "base": [-58, 0, -0.05], "axis": "Z", "radius": 51, "top_radius": 53, "height": 43.6}},
+  {"command": "solid.cylinder", "params": {"body_name": "trim", "base": [-109, 100, 398], "axis": [0, -1, 0], "radius": 370, "height": 200}},
+  {"command": "solid.combine", "params": {"target": "shroud", "tools": ["duct", "trim"], "operation": "cut"}},
+
+  {"command": "solid.cylinder", "params": {"body_name": "arm", "base": [-58, 0, 0], "axis": "Z", "radius": 12, "height": 7}},
+  {"command": "solid.cone", "params": {"body_name": "beam", "base": [-109.8, 0, 0], "axis": "X", "radius": 3.5, "top_radius": 7, "height": 110}},
+  {"command": "solid.scale", "params": {"bodies": ["beam"], "factors": [1, 1, 0.5], "origin": [0, 0, 0]}},
+  {"command": "solid.move", "params": {"bodies": ["beam"], "translate": [0, 0, 3.5]}},
+  {"command": "solid.box", "params": {"body_name": "block", "center": [0, 0, 3.5], "length": 10, "width": 10, "height": 7}},
+  {"command": "solid.move", "params": {"bodies": ["block"], "origin": [0, 0, 0], "axis": [0, 0, 1], "angle": 45}},
+  {"command": "solid.combine", "params": {"target": "arm", "tools": ["beam", "block"], "operation": "join"}},
+
+  {"command": "solid.cylinder", "params": {"body_name": "pin_hole", "base": [0, 0, 0], "axis": "Z", "diameter": 3, "height": 7}},
+  {"command": "solid.cylinder", "params": {"body_name": "wire_hole", "base": [-3, 0, -4], "axis": [-0.9396926, 0, 0.3420201], "diameter": 6, "height": 40}},
+  {"command": "solid.cylinder", "params": {"body_name": "m1", "base": [-52.343, 5.657, 0], "axis": "Z", "diameter": 3, "height": 7}},
+  {"command": "solid.cylinder", "params": {"body_name": "m2", "base": [-63.657, 5.657, 0], "axis": "Z", "diameter": 3, "height": 7}},
+  {"command": "solid.cylinder", "params": {"body_name": "m3", "base": [-63.657, -5.657, 0], "axis": "Z", "diameter": 3, "height": 7}},
+  {"command": "solid.cylinder", "params": {"body_name": "m4", "base": [-52.343, -5.657, 0], "axis": "Z", "diameter": 3, "height": 7}},
+  {"command": "solid.cylinder", "params": {"body_name": "c1", "base": [-52.343, 5.657, 0], "axis": "Z", "diameter": 5, "height": 3}},
+  {"command": "solid.cylinder", "params": {"body_name": "c2", "base": [-63.657, 5.657, 0], "axis": "Z", "diameter": 5, "height": 3}},
+  {"command": "solid.cylinder", "params": {"body_name": "c3", "base": [-63.657, -5.657, 0], "axis": "Z", "diameter": 5, "height": 3}},
+  {"command": "solid.cylinder", "params": {"body_name": "c4", "base": [-52.343, -5.657, 0], "axis": "Z", "diameter": 5, "height": 3}},
+  {"command": "solid.combine", "params": {"target": "arm", "tools": ["pin_hole", "wire_hole", "m1", "m2", "m3", "m4", "c1", "c2", "c3", "c4"], "operation": "cut"}},
+
+  {"command": "solid.cylinder", "params": {"body_name": "post", "base": [-12, 0, 30.5], "axis": [0.5, 0, 0.8660254], "diameter": 14, "height": 20}},
+  {"command": "solid.cylinder", "params": {"body_name": "top_hole", "base": [0, 0, 33], "axis": "Z", "diameter": 3, "height": 10.5}},
+  {"command": "solid.cylinder", "params": {"body_name": "top_bore", "base": [0, 0, 33], "axis": "Z", "diameter": 5, "height": 6.9}},
+  {"command": "solid.cone", "params": {"body_name": "post_duct", "base": [-58, 0, -0.05], "axis": "Z", "radius": 51, "top_radius": 53, "height": 43.6}},
+  {"command": "solid.box", "params": {"body_name": "post_top", "corner": [-13, -10, 43.5], "length": 25, "width": 20, "height": 10}},
+  {"command": "solid.combine", "params": {"target": "post", "tools": ["top_hole", "top_bore", "post_duct", "post_top"], "operation": "cut"}},
+
+  {"command": "solid.combine", "params": {"target": "shroud", "tools": ["arm", "post"], "operation": "join", "body_name": "mount"}}
+]

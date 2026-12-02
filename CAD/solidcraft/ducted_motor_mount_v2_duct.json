@@ -1,0 +1,10 @@
+[
+  {"command": "sketch.create", "params": {"plane": {"origin": [-58.0, 0, 0], "x_dir": [1, 0, 0], "y_dir": [0, 0, 1]}, "name": "duct_profile"}},
+  {"command": "sketch.line", "params": {"points": [[51.5, 0], [51.5, 23.0], [51.5, 31.0]]}},
+  {"command": "sketch.arc.center_point", "params": {"center": [57.5, 31.0], "start": [51.5, 31.0], "sweep": -90}},
+  {"command": "sketch.line", "params": {"points": [[57.5, 37.0], [57.5, 36.0]]}},
+  {"command": "sketch.arc.center_point", "params": {"center": [57.5, 31.0], "start": [57.5, 36.0], "sweep": 90}},
+  {"command": "sketch.line", "params": {"points": [[52.5, 31.0], [52.5, 23.0], [52.5, 0], [51.5, 0]]}},
+  {"command": "sketch.finish", "params": {}},
+  {"command": "solid.revolve", "params": {"sketch": "duct_profile", "axis": "y", "body_name": "shroud"}}
+]

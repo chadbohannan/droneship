@@ -24,15 +24,15 @@ module fan_shroud(shroud_height, shroud_radius, fn) {
 }
 
 
-module mount_arm(h, w, l, fn) {
+module mount_arm(h, w, l, shroud_radius, fn) {
     // x,y center is the motor bearing
     difference() {
         union(){
             cylinder(h, 12, 12, $fn=fn); // motor mounting plate
-            translate([-l+6.2, 0, h/2])
+            translate([-(shroud_radius+0.8), 0, h/2]) // beam starts inside the outboard shroud wall
                 scale([1,1,0.5])
                     rotate([0,90,0])
-                        cylinder(h=2*l-6, d1=h, d2=2*h, $fn=fn); // beam
+                        cylinder(h=l+shroud_radius+1, d1=h, d2=2*h, $fn=fn); // beam
             translate([l, 0, 0])
                 rotate([0,0,45])
                     translate([-w/2, -w/2, 0])
@@ -90,7 +90,7 @@ module motor_mount_arm_part(params) {
             fan_shroud(shroud_height, shroud_radius);
             
             difference(){
-                mount_arm(h, w, l, fn);
+                mount_arm(h, w, l, shroud_radius, fn);
                 translate([0,0,h]) #stealth_2207_2450kV_motor(h, fn);
             }
         }
