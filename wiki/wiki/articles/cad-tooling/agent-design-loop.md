@@ -84,7 +84,7 @@ Also found but not opened: MDO Agent (arXiv 2511.17511), Physics-in-the-Loop (ar
 ## Open Gaps
 
 - Headless stress images now come from Matplotlib in [Design Iteration Reports](design-iteration-reports.md); the PyVista route is untested.
-- Gmsh failed on the OpenSCAD shroud-mount STL, so the report tools use a voxel hex mesh instead.
+- Gmsh failed on the OpenSCAD shroud-mount STL. The same part redrawn in SolidCraft meshes cleanly from STEP, so stress-critical parts should move to SolidCraft; OpenSCAD parts keep the voxel mesh.
 - No STEP output from any agent CAD tool has been meshed by Gmsh in this project.
 - FDM material properties for FEM input have not been read from manufacturer data sheets.
 - The OpenFOAM install is v1912 from 2019; current agent tools target newer releases.

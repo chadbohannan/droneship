@@ -53,7 +53,12 @@ No-load RPM is KV × voltage. Tip speed is π × propeller diameter × RPM / 60.
 | Nominal | 14.8 V | 36,300 | 192 m/s |
 | Fully charged | 16.8 V | 41,200 | 218 m/s |
 
-Assuming a square (True X) layout with all four props 133 mm from the CG, adjacent motors are 189 mm apart and diagonal motors are 267 mm apart.
+In the CAD the frame is a square (True X) layout: each mounting pin sits on a box corner, 77.8 mm from the centre (110 mm hole square), and the motor sits `mounting_arm_pin_to_motor_length` further out along the diagonal. Iteration quad-0004 lengthened that arm from 58 to 67 mm to make room for a 10 mm duct inlet lip (see [Shroud Simulation](shroud-simulation.md)). These distances assume the CG is at the box centre.
+
+| Arm length | Motor to centre | Adjacent motors | Diagonal motors |
+|------------|-----------------|-----------------|-----------------|
+| 58 mm (printed) | 136 mm | 192 mm | 272 mm |
+| 67 mm (from quad-0004) | 145 mm | 205 mm | 290 mm |
 
 ## Open Tasks
 

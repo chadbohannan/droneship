@@ -2,7 +2,7 @@
 
 ## Builds
 - [Droneship Test-Bench Build](wiki/articles/builds/droneship-test-bench.md) — As-built Navio2 Quad X hardware, prop and shroud data, derived values, and open tasks
-- [Fan Shroud Simulation Investigation](wiki/articles/builds/shroud-simulation.md) — Shroud analysis, simulation pipeline, Raspberry Pi findings, and steps to resume on x86_64
+- [Fan Shroud Simulation Investigation](wiki/articles/builds/shroud-simulation.md) — Shroud analysis, why the build uses ducted props, simulation pipeline and its validation against Pereira (2008), duct comparisons and length sweep
 
 ## CAD Tooling
 - [Agent Design Loop](wiki/articles/cad-tooling/agent-design-loop.md) — Start here: the iterative development phase (geometry → mesh → CFD/FEM → report), design freeze, then manufacturing; feedback design, optimizers, and published work
@@ -14,6 +14,7 @@
 - [OpenCASCADE](wiki/articles/cad-tooling/opencascade.md) — The open-source B-rep geometry kernel under many CAD tools
 - [FreeCAD](wiki/articles/cad-tooling/freecad.md) — Parametric CAD with a CalculiX FEM workbench that shows stress on the 3D model; install routes and MCP servers
 - [ParaView](wiki/articles/cad-tooling/paraview.md) — Open-source 3D visualization of FEM results; CalculiX conversion, headless rendering, and its MCP server
+- [OpenSCAD and SolidCraft for Agents](wiki/articles/cad-tooling/openscad-vs-solidcraft.md) — Which geometry source suits an agent's analysis loop, from modelling the shroud mount in both
 - [Design Iteration Reports](wiki/articles/cad-tooling/design-iteration-reports.md) — The project's report tools: locked criteria, FEM and CFD runs, figures, and a PDF for human review; how to run an iteration
 - [Visualization and Reporting](wiki/articles/cad-tooling/visualization-reporting.md) — Headless stress and flow renders with ccx2paraview and PyVista, `.frd` readers, and report format
 - [Fabrication Tooling](wiki/articles/cad-tooling/fabrication-tooling.md) — The manufacturing phase after design freeze: slicer CLIs, printer MCP servers and their safety limits, printability checks; plus FDM and carbon-plate material data

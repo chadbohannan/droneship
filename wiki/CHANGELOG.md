@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-12-02 — Wall-resolved Pereira diffuser
+
+- Fan Shroud Simulation Investigation: reran the 10° Pereira diffuser with a wall-resolved mesh (first cell y+ ≈ 0.3, low-Reynolds wall conditions). The duct share stayed at 0.27 against 0.49 measured, and the straight-duct control was unchanged, so wall functions are ruled out. Turning off the k-omega SST shear-stress limiter raised the diffuser shares to 0.35 and 0.25 (measured 0.49 and 0.50) and kept the straight duct at 0.36 (measured 0.35); Spalart–Allmaras diverged. Diffuser results still understate the duct.
+- Fan Shroud Simulation Investigation: made that setting the default for duct configs and reran the quad-0004 v3 comparison. The duct share rises from 0.19 to 0.22 and the saving at equal thrust from 3% to 5%; at hover with the duct's weight v3 still needs 12% more power than open props (was 14%).
+- Fan Shroud Simulation Investigation: reran the duct-length sweep with the same setting. The runs are now steady and the trend monotonic (0.95, 0.96, 0.98 and 0.99 of open-prop power at 27, 40, 55 and 70 mm), but the wake still contracts inside the diffuser, so the trend reflects the model's limit.
+- Fan Shroud Simulation Investigation: added a Why Ducted section (safety and tilt behaviour hold, throttle response comes from the small diameter, noise mostly does not hold, weight is the power lever) and updated statements made before validation. The runs are reproducible from `sim/validation/pereira_configs.py` and the new `sim/studies/v3_duct.py`.
+- Fan Shroud Simulation Investigation and Design Iteration Reports: marked quad-0003's open-prop recommendation as superseded, reworded the page summary, and replaced the reports article's "not validated" limit with the Pereira result.
+
+## 2026-12-01 — Blade-element rotor on the Pereira cases
+
+- Fan Shroud Simulation Investigation: reran the Pereira shrouds with OpenFOAM's `rotorDisk` blade-element rotor. It works on the wedge mesh and matches the measured rotor thrust in the diffuser cases, but the duct share is unchanged (0.27 and 0.20 against 0.49 and 0.50). A smaller tip gap made no difference either. Swirl, radial loading and the gap ring are ruled out; wall functions are next.
+
+## 2026-12-01 — Duct-length sweep and validation against Pereira (2008)
+
+- Fan Shroud Simulation Investigation: added the duct-length sweep (extending the v3 wall to 70 mm below the rotor raised power, not lowered it) and the comparison with Pereira's shrouded-rotor tests. The model matches a straight duct but gives about half the measured duct thrust with a 10° diffuser, because its jet separates from the diffuser wall. Adding rotor-wake turbulence at the disk did not help; swirl and tip loading (`rotorDisk`) are next. quad-0004 and sweep results are flagged as understating the duct.
+
+## 2026-12-01 — Longer arm and quad-0004
+
+- Droneship Test-Bench Build: motor spacing is now worked out from the CAD, and the arm length (`mounting_arm_pin_to_motor_length`) goes from 58 to 67 mm (adjacent motors 205 mm apart, diagonal motors 290 mm).
+- Fan Shroud Simulation Investigation: added the quad-0004 result (10 mm lip saves about 3% at equal thrust, but duct and spokes cost about 18% hover power in weight against an ideal open disk) and updated the open tasks. Corrected the same day: the open baseline is a bladeless disk, not the ducted-design D4-5 run open, so the duct stays the working design; cut its weight and settle the question on a thrust stand.
+- Design Iteration Reports: added the quad-0004 sample result.
+
+## 2026-12-01 — Ducted fluid model and quad-0003
+
+- Fan Shroud Simulation Investigation: the pipeline now models duct walls; added the quad-0003 duct comparison (both ducts cost 17–21% more hover power than open props in this model, unvalidated) and updated the open tasks.
+- Design Iteration Reports: added `measure`, `calc`, `cfd average`, ducted `cfd run` with target thrust, and the quad-0003 sample result.
+
+## 2026-12-01 — SolidCraft and tetrahedral meshes
+
+- Created cad-tooling/openscad-vs-solidcraft.md: agent-friendliness comparison from quad-0002, findings, and which tool to use for which parts.
+- Design Iteration Reports: added the tetrahedral mesh route (SolidCraft STEP, Gmsh C3D10, high-order optimization), the `ratio` tool, SolidCraft renders, and the quad-0002 sample result.
+- Agentic CAD Tooling: SolidCraft 0.53.0 tested; its STEP export meshed and solved.
+- Agent Design Loop: updated the meshing gap.
+
 ## 2026-12-01 — Design iteration reports
 
 - Created cad-tooling/design-iteration-reports.md: what the `report/tool` commands do, step-by-step instructions for an iteration (criteria, lock, load cases, FEM and CFD runs, metrics, figures, `report.json`, build, review), enforced rules, the voxel FEM method and its limits, caching and provenance, and the quad-0001 sample result.

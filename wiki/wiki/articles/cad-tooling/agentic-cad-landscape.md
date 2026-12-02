@@ -49,7 +49,7 @@ The five applications in the list were checked against their own repositories on
 
 | Application | License | Stars | Linux | 3D and STEP/STL | Agent interface | Fit |
 |-------------|---------|-------|-------|-----------------|-----------------|-----|
-| [SolidCraft](https://github.com/tangency-labs/solidcraft) | MIT or Apache-2.0; brand assets restricted | 19,122 | x86_64 AppImage, .deb, Flatpak, Snap and a CLI tarball (v0.52.0, 2026-11-29) | Parametric 3D, own kernel. STEP, IGES, STL, 3MF, OBJ, glTF, URDF | `solidcraft-cli mcp`; headless sessions or `--connect` to the desktop app; JSON scripts via `solidcraft-cli run` | Best candidate. Untested. |
+| [SolidCraft](https://github.com/tangency-labs/solidcraft) | MIT or Apache-2.0; brand assets restricted | 19,122 | x86_64 AppImage, .deb, Flatpak, Snap and a CLI tarball (v0.52.0, 2026-11-29) | Parametric 3D, own kernel. STEP, IGES, STL, 3MF, OBJ, glTF, URDF | `solidcraft-cli mcp`; headless sessions or `--connect` to the desktop app; JSON scripts via `solidcraft-cli run` | Best candidate. Tested 2026-12-01 (v0.53.0): STEP meshed by Gmsh and solved; see [Design Iteration Reports](design-iteration-reports.md) |
 | [vcad](https://github.com/muni-works/vcad) | Apache-2.0 (LICENSE); npm `@vcad/mcp` says MIT | 455 | Desktop app is macOS 15+ only; `cargo install vcad` on Linux untested | Own B-rep kernel. STEP AP214, STL, GLB | MCP with inspect, render, clearance, design-for-manufacturing and parameter-gradient tools | Not usable until a Linux build is confirmed |
 | [OpenCAD Studio](https://github.com/HakanSeven12/OpenCADStudio) | GPL-3.0 (LICENSE) | About 4.3k | AppImage, Flatpak, Snap | DWG/DXF first; 3D primitives and booleans. STEP and STL export per README, not exposed through MCP | `--mcp`, `--serve`, `--http`; 20 MCP tools, mostly 2D | Poor fit today |
 | [CADCraft](https://github.com/storytold/cadcraft) | MIT or Apache-2.0 | 8,608 | AppImage, Flatpak, .deb, .rpm | 2D drafting only. No STEP or STL | `cadcraft-cli mcp` | Not a fit |
@@ -60,7 +60,7 @@ Cautions:
 - SolidCraft and CADCraft repositories were both created on 2026-10-07 and gained thousands of stars within two months. SolidCraft is pre-1.0 with near-daily releases, so pin a version. A secondary article says it was "written by AI in 10 days" (unverified).
 - vcad's crates.io entry links to `ecto/vcad`, not `muni-works/vcad`; likely the same project, unconfirmed.
 - MLightCAD is made by the organization that publishes the awesome-cad-agent list.
-- Before relying on SolidCraft, export a STEP file and mesh it with Gmsh (see [Meshing](meshing.md)). Entries that require Windows or a commercial CAD program are not candidates here: AutoCAD-MCP, the SolidWorks entries and RhinoMCP.
+- SolidCraft 0.53.0 passed the STEP-to-Gmsh test on 2026-12-01: the shroud mount, redrawn as a JSON script of primitives and Booleans, matched the OpenSCAD volume within 0.15% and meshed into valid second-order tetrahedra with `gmsh -optimize_ho`. The CLI tarball unpacks and runs without installation. Headless `snapshot` renders worked. Entries that require Windows or a commercial CAD program are not candidates here: AutoCAD-MCP, the SolidWorks entries and RhinoMCP.
 
 Forgent3D's README says its desktop repository is in maintenance mode and points to a skills repository instead.
 
@@ -76,6 +76,7 @@ The [shroud simulation](../builds/shroud-simulation.md) pipeline runs `config �
 
 ## Related Concepts
 
+- [OpenSCAD and SolidCraft for Agents](openscad-vs-solidcraft.md) — hands-on comparison after modelling one part in both
 - [OpenCASCADE](opencascade.md) — the geometry kernel under most of the STEP-producing tools above
 - [FEM Solvers](fem-solvers.md) — solvers and their agent integrations, the other half of the agentic pipeline
 - [FreeCAD](freecad.md) — parametric CAD with a CalculiX FEM workbench; its MCP servers are covered there

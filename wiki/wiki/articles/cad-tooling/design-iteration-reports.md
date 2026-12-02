@@ -134,11 +134,15 @@ SEAT='{"cylinder": [-58, 0, 12], "z": [6.75, 7.25]}'
 
 | Command | Does | Writes |
 |---------|------|--------|
-| `render SCAD --out PNG` | OpenSCAD view, cropped to content | PNG, and `PNG.json` with the SCAD and geometry hashes |
-| `fem run CASE --out DIR` | Voxel hex mesh and CalculiX linear static solve; cached | `result.json`, `result.npz` |
+| `render PART --out PNG` | OpenSCAD view of a `.scad`, or SolidCraft view of a `.json` script, cropped to content | PNG, and `PNG.json` with the source and geometry hashes |
+| `fem run CASE --out DIR` | Voxel hex mesh or Gmsh tetrahedra, and CalculiX linear static solve; cached | `result.json`, `result.npz` |
 | `fem metric DIR NAME` | `stress`, `displacement`, `tilt` or `radial_gap` from a solved case | An entry in `metrics.json` |
 | `fem figure DIR KIND` | `bc`, `stress` or `displacement` image from any view or crop | PNG and `PNG.json` |
-| `cfd run CONFIG --out DIR` | Axisymmetric actuator disk through `sim/run.py`; reuses a matching `sim/results/` run | `result.json`, pressure and velocity PNGs |
+| `ratio NAME A B --out JSON` | Divides one result value by another, for criteria that compare iterations or meshes | An entry in the JSON file |
+| `calc NAME EXPR --var k=REF --out JSON` | Arithmetic (`+ - * / **`, `min`, `max`) on named result values, such as hover thrust from part masses | An entry in the JSON file |
+| `measure PART --out JSON` | Volume and mass of a SolidCraft part, summed over its bodies | Volume, mass, body count, closed or open |
+| `cfd run CONFIG --out DIR` | Axisymmetric actuator disk, bare or in a duct, through `sim/run.py`; reuses a matching `sim/results/` run. `--set key=@file:path` takes a value from another result | `result.json`, pressure and velocity PNGs |
+| `cfd average DIR` | Continues a solved case at fixed thrust and averages power and thrust over many saves | `average.json` |
 | `criteria lock ITER` | Hashes and time-stamps `criteria.json` | `criteria.lock.json` |
 | `criteria eval ITER` | Evaluates the criteria against current results | Standard output |
 | `report check ITER` | Lists everything that would block a build | Standard output |
@@ -195,9 +199,24 @@ Text supports `` `code` ``, `**bold**`, lines starting with `- ` as lists, and r
 
 ## Structural Method
 
+`fem run` has two meshes. Use tetrahedra for stress-critical parts drawn in SolidCraft, and voxels for OpenSCAD parts.
+
+### Tetrahedral mesh
+
+Set `"part"` to a SolidCraft script, `"mesh": "tet"` and `"size_mm"` (the largest element edge) in the load case. `fem run` exports STEP and STL with SolidCraft, meshes the STEP with Gmsh into 10-node C3D10 tetrahedra, and runs Gmsh's high-order optimizer (`-optimize_ho`), which repairs elements that turn inside out when curved to fit the surface. Surfaces follow the CAD geometry, so stresses converge with element size. Check with a second `--size`. Set `SOLIDCRAFT_CLI` to the `solidcraft-cli` executable, or put it on `PATH`.
+
+| Parameter | Value | Unit | Notes |
+|-----------|-------|------|-------|
+| `size_mm` | 1.0 | mm | Shroud mount: 225,000 nodes, 3.2 GB RAM, 73 s in total |
+| `size_mm` (check) | 0.7 | mm | 486,000 nodes, 8.3 GB RAM, about 4 minutes |
+
+SolidCraft draws geometry from primitives and Boolean operations in a JSON script; [`CAD/solidcraft/ducted_motor_mount_4in_prop.json`](../../../../CAD/solidcraft/ducted_motor_mount_4in_prop.json) is a worked example. Avoid near-coincident cutting surfaces: two duct cones 0.002 mm apart left a sliver that produced badly shaped elements until both cuts used the same cone.
+
+### Voxel mesh
+
 `fem run` exports the part to STL with OpenSCAD, then voxelizes it: rays cast along z fill a grid of cubes at `pitch_mm`, and only the largest connected piece is kept. Each cube becomes a C3D8I incompatible-mode hexahedron, which avoids the shear locking of plain C3D8 bricks in bending (see [FEM Solvers](fem-solvers.md)). CalculiX `ccx` solves a linear static problem, and the tool reads nodal displacements and stresses from the `.frd` file and computes von Mises stress.
 
-Voxels replace [Gmsh](meshing.md) tetrahedra because Gmsh failed on the shroud mount: both the HXT and Delaunay algorithms reported segment-facet intersections on the OpenSCAD STL. Voxels always mesh, but the surface is stepped. Displacement, tilt and gap converge well with pitch; single-node peak stresses do not, because each step is a small notch. The `stress` metric therefore also reports the peak of stress averaged over a sphere (1 mm by default), ignoring nodes within `exclude_mm` of supports and loads. Use that value for criteria and check it at a second pitch.
+Voxels exist because [Gmsh](meshing.md) failed on the OpenSCAD STL of the shroud mount: both the HXT and Delaunay algorithms reported segment-facet intersections. The likely causes are in the source: two duct cuts that nearly coincide, and a shroud drawn as a 30-sided polygon against a 60-sided cut. Voxels always mesh, but the surface is stepped. Displacement, tilt and gap converge well with pitch; single-node peak stresses do not, because each step is a small notch. The `stress` metric therefore also reports the peak of stress averaged over a sphere (1 mm by default), ignoring nodes within `exclude_mm` of supports and loads. Use that value for criteria and check it at a second pitch.
 
 | Parameter | Value | Unit | Notes |
 |-----------|-------|------|-------|
@@ -213,7 +232,9 @@ The material model is isotropic and linear. Printed parts are weaker between lay
 
 ## Fluid Method
 
-`cfd run` calls the existing axisymmetric OpenFOAM actuator-disk pipeline described in [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md). `--set` overrides config keys such as `thrust_N` and `iterations`. The result reports the ratio of simulated to ideal momentum-theory power and whether the run converged (power drift below 0.005 over the last iterations). The model has no shroud geometry yet, so it gives a bare-rotor baseline only.
+`cfd run` calls the axisymmetric OpenFOAM actuator-disk pipeline described in [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md). `--set` overrides config keys such as `thrust_N` and `iterations`. The result reports the ratio of simulated to ideal momentum-theory power and whether the run converged (power drift below 0.005 over the last three saves).
+
+A config with `duct_profile_mm` adds a duct wall, and `target_total_thrust_N` makes the solver adjust the disk thrust until disk plus duct thrust meets a hover thrust. Compare designs by the power each needs at its own hover thrust, with each design's mass from `measure` and the thrust from `calc`. Ducted cases oscillate in the steady solver and do not converge. Average them with `cfd average`, and lock the averaging window in the criteria before running. The ducted model has not been checked against measurements.
 
 ## Caching and Provenance
 
@@ -236,19 +257,68 @@ The arm and shroud pivot about the mounting block as one cantilever held by two 
 
 The criteria for this sample were written after a preliminary coarse solve made while the tools were being built, and the report says so. Later iterations should lock criteria before any solve.
 
+## Sample: quad-0002
+
+The second iteration, [`report/iterations/quad-0002/`](../../../../report/iterations/quad-0002/run.sh), redraws the same part in SolidCraft and repeats the 8 N case on tetrahedra. The verdict is **supported**: SolidCraft can replace OpenSCAD as the source for structural analysis.
+
+| Criterion | Measured | Limit | Result |
+|-----------|----------|-------|--------|
+| C1 Meshed volume, tetrahedral over voxel | 1.0006 | 0.99–1.01 | Pass |
+| C2 Motor tilt, tetrahedral 1.0 mm over voxel 0.4 mm | 0.967 | 0.95–1.05 | Pass |
+| C3 Tip gap change, same comparison | 0.974 | 0.95–1.05 | Pass |
+| C4 Averaged peak stress, 0.7 mm over 1.0 mm tetrahedra | 0.992 | 0.95–1.05 | Pass |
+
+On tetrahedra the single-node peak stress settles (15.1 then 15.2 MPa) where the voxel peak drifted (23.6 then 19.6 MPa). The tetrahedral model is about 3% stiffer than the finest voxel model, which was trending toward it. The design result of quad-0001 stands: the averaged peak stress at 8 N is 12.9 MPa against the 12 MPa allowable.
+
+## Sample: quad-0003
+
+The third iteration, [`report/iterations/quad-0003/`](../../../../report/iterations/quad-0003/run.sh), revises the mount: a beam 1.6 times deeper, a 1.0 mm tip gap, a 6 mm inlet lip on a level rim and a straight exit. The geometry comes from [`CAD/solidcraft/gen_ducted_mount.py`](../../../../CAD/solidcraft/gen_ducted_mount.py), which writes both the SolidCraft scripts and the fluid model's duct profiles. The verdict is **refuted**: the arm passes and the duct does not.
+
+| Criterion | Measured | Limit | Result |
+|-----------|----------|-------|--------|
+| C1 Averaged peak stress, 8 N | 5.5 MPa | ≤ 12 MPa | Pass |
+| C2 Motor tilt, 8 N | 0.43° | ≤ 1° | Pass |
+| C3 Tip gap change, 8 N | −0.15 mm | ≥ −0.5 mm | Pass |
+| C4 Averaged peak stress, 0.7 over 1.0 mm | 0.998 | 0.95–1.05 | Pass |
+| C5 Hover power, revised duct over open props | 1.295 | ≤ 0.95 | Fail |
+| C6 Hover power, revised over printed duct | 1.128 | ≤ 0.95 | Fail |
+| C7 Hover power, fine over base mesh | 0.910 | 0.97–1.03 | Fail |
+| C8 Power drift, revised duct | 12.8% | ≤ 0.5% | Fail |
+
+The ducted runs did not settle, so C5 to C8 rest on unconverged runs that missed their thrust targets. A post-hoc average over 60 more saves, added after the locked runs, gives a consistent picture. Counting their weight, the revised duct needs 1.19 times the open-prop hover power and the printed duct 1.17–1.21 times. At equal thrust, ignoring its weight, the revised duct still needs 1.04 times the open-prop power. Averaged, the fine mesh changes the revised duct's power by 1.4%. The flow leaves the duct wall just below the disk, so the jet never fills the exit. The mount weighs 28.0 g against 22.3 g. The report's recommendation to consider open props is superseded: the duct is kept for safety and tilt behaviour, and quad-0004 followed its alternative of giving the duct more room (see [Why Ducted](../builds/shroud-simulation.md#why-ducted)).
+
+## Sample: quad-0004
+
+The fourth iteration, [`report/iterations/quad-0004/`](../../../../report/iterations/quad-0004/run.sh), lengthens the arm from 58 to 67 mm, which changes the frame (`CAD/params.scad`). The extra length makes room for a 10 mm inlet lip and a 6° flared exit. Two side spokes and a root web stiffen the mount. The fluid criteria use averaged power from the start, with a half-window test (C8) in place of the three-save drift test. The verdict is **refuted**: the structure passes and the duct still costs power once its weight is counted.
+
+| Criterion | Measured | Limit | Result |
+|-----------|----------|-------|--------|
+| C1 Averaged peak stress, 8 N | 4.9 MPa | ≤ 12 MPa | Pass |
+| C2 Motor tilt, 8 N | 0.37° | ≤ 0.43° (quad-0003) | Pass |
+| C3 Tip gap change, 8 N | −0.08 mm | ≥ −0.5 mm | Pass |
+| C4 Averaged peak stress, 0.7 over 1.0 mm | 1.017 | 0.95–1.05 | Pass |
+| C5 Averaged hover power, v3 duct over open props | 1.141 | ≤ 0.95 | Fail |
+| C6 Same, at equal thrust | 0.969 | ≤ 1.00 | Pass |
+| C7 Averaged power, fine over base mesh | 0.969 | 0.97–1.03 | Fail |
+| C8 Mean power change across the averaging window | −0.0002 | within ±2% | Pass |
+
+The larger lip keeps the jet on the duct wall, so at equal thrust the duct now saves about 3% in this model. Its 21 g of duct and spokes per motor cost about 18% in hover power against an ideal open disk. That baseline has no blades, and the craft's Gemfan D4-5 is a prop designed for a duct, so C5 overstates the duct's penalty. The report keeps the duct as the working design, recommends cutting its weight, and leaves the duct-or-open decision to a thrust-stand test. Five trial structural runs chose the stiffeners before the criteria were locked, and the report discloses them.
+
 ## Limits
 
-- The fluid model has no shroud, so it cannot score shroud changes.
-- Stress values from a voxel mesh are screening values; confirm a marginal result with a finer pitch or a smooth mesh.
+- The ducted fluid model matches a published straight duct but gives 30–50% too little duct thrust with a flared exit (see [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md#validation-against-pereira-2008)). Average ducted runs, treat flared-duct results as a lower bound, and confirm on a thrust stand. The locked quad-0003 and quad-0004 fluid numbers predate the validated setting.
+- Stress values from a voxel mesh are screening values; confirm a marginal result on a tetrahedral mesh.
+- The tetrahedral route needs the part redrawn as a SolidCraft script. SolidCraft is pre-1.0; pin the version (0.53.0 was tested).
 - Material properties and the 8 N thrust are estimates until measured on a thrust stand.
-- `render` uses OpenSCAD; parts from other CAD tools need an STL path (`stl` in the load case) and their own renders.
+- `render` handles OpenSCAD and SolidCraft; parts from other CAD tools need `stl` (and `step` for tetrahedra) in the load case and their own renders.
 
 ## Requirements
 
-OpenSCAD, CalculiX (`ccx`), OpenFOAM (for `cfd run`), Python 3 with NumPy, SciPy and Matplotlib, and Google Chrome (for PDF output).
+OpenSCAD, CalculiX (`ccx`), Gmsh and SolidCraft (for tetrahedral meshes), OpenFOAM (for `cfd run`), Python 3 with NumPy, SciPy and Matplotlib, and Google Chrome (for PDF output).
 
 ## Related Concepts
 
+- [OpenSCAD and SolidCraft for Agents](openscad-vs-solidcraft.md) — which CAD source to use for analysed parts
 - [Agent Design Loop](agent-design-loop.md) — where the report sits in the development phase
 - [Visualization and Reporting](visualization-reporting.md) — other headless rendering routes
 - [FEM Solvers](fem-solvers.md) — CalculiX and element choice
@@ -261,4 +331,8 @@ OpenSCAD, CalculiX (`ccx`), OpenFOAM (for `cfd run`), Python 3 with NumPy, SciPy
 
 - [Report tooling README](../../../../report/README.md) — 2026-12-01
 - Project tools `report/tool`, `report/fem.py`, `report/compose.py` — 2026-12-01
+- [Sample iteration quad-0002](../../../../report/iterations/quad-0002/run.sh) and its PDF report — 2026-12-01
+- [Sample iteration quad-0003](../../../../report/iterations/quad-0003/run.sh) and its PDF report — 2026-12-01
+- [Sample iteration quad-0004](../../../../report/iterations/quad-0004/run.sh) and its PDF report — 2026-12-01
+- [tangency-labs/solidcraft v0.53.0 release](https://github.com/tangency-labs/solidcraft/releases/tag/v0.53.0) — 2026-12-01
 - [Sample iteration quad-0001](../../../../report/iterations/quad-0001/run.sh) and its PDF report — 2026-12-01
