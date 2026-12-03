@@ -1,0 +1,30 @@
+[
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    0,
+    -95
+   ],
+   "length": 120,
+   "width": 150,
+   "height": 10,
+   "body_name": "gear"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_gear",
+   "density_g_cm3": 0.08333333333333333
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "gear",
+   "material": "standin_gear"
+  }
+ }
+]

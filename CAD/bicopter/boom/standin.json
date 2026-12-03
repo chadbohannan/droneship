@@ -1,0 +1,114 @@
+[
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    0,
+    -72.0,
+    10
+   ],
+   "axis": "Y",
+   "radius": 5.0,
+   "height": 144.0,
+   "body_name": "boom"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_boom",
+   "density_g_cm3": 2.210485320720769
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "boom",
+   "material": "standin_boom"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    50,
+    15
+   ],
+   "length": 30,
+   "width": 15,
+   "height": 5,
+   "body_name": "esc_r"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_esc_r",
+   "density_g_cm3": 3.555555555555556
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "esc_r",
+   "material": "standin_esc_r"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    -50,
+    15
+   ],
+   "length": 30,
+   "width": 15,
+   "height": 5,
+   "body_name": "esc_l"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_esc_l",
+   "density_g_cm3": 3.555555555555556
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "esc_l",
+   "material": "standin_esc_l"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    0,
+    70
+   ],
+   "length": 30,
+   "width": 30,
+   "height": 80,
+   "body_name": "gps_mast"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_gps_mast",
+   "density_g_cm3": 0.2777777777777778
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "gps_mast",
+   "material": "standin_gps_mast"
+  }
+ }
+]

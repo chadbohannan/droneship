@@ -1,0 +1,30 @@
+[
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    0,
+    -80
+   ],
+   "length": 75,
+   "width": 35,
+   "height": 30,
+   "body_name": "battery"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_battery",
+   "density_g_cm3": 2.285714285714286
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "battery",
+   "material": "standin_battery"
+  }
+ }
+]

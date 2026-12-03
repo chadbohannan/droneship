@@ -392,10 +392,25 @@ def cmd_report_check(a):
     sys.exit(1 if errs else 0)
 
 
+def part_of(folder):
+    """(project, part) of a part folder, CAD/PROJECT/PART: the folders in git are the projects and parts."""
+    p = Path(folder).resolve()
+    if not p.is_dir():
+        p = (REPO / folder).resolve()
+    try:
+        r = p.relative_to(REPO / "CAD").parts
+    except ValueError:
+        r = ()
+    if len(r) != 2 or not p.is_dir():
+        sys.exit(f"{folder}: not a part folder; parts are CAD/PROJECT/PART folders in the repository")
+    return r
+
+
 def cmd_iter_new(a):
     import store
     db = store.connect()
-    it = store.new_iteration(db, a.project, a.part, parent=a.from_, source=a.source, source_format=a.format)
+    project, part = part_of(a.folder)
+    it = store.new_iteration(db, project, part, parent=a.from_, source=a.source, source_format=a.format)
     emit(store.show(db, store.address(it)))
 
 
@@ -648,8 +663,7 @@ def main():
 
     it = top.add_parser("iter", help="iterations in the store").add_subparsers(dest="sub", required=True)
     p = it.add_parser("new", help="next iteration of a part; prints its workspace")
-    p.add_argument("project")
-    p.add_argument("part")
+    p.add_argument("folder", help="the part's folder, CAD/PROJECT/PART (it must exist)")
     p.add_argument("--from", dest="from_", type=int, help="parent iteration number, for a branch")
     p.add_argument("--source", help="CAD source of the part, relative to the repository")
     p.add_argument("--format", choices=["scad", "solidcraft"], help="format of --source")

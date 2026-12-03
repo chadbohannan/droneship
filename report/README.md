@@ -24,7 +24,7 @@ A person then writes `$I/review.json` and the next iteration starts from that de
 The same workflow can write to a store instead of a folder: SQLite records (`store/droneship.db`) and every result file kept by content hash (`store/objects/`), both outside git. Iterations are addressed `PROJECT/PART/N` and form a tree per part: `--from N` starts a branch from iteration N. Analysis tools run in the iteration's workspace (`store/work/PROJECT/PART/N/`), and each command records what it wrote. Commands that write take JSON on stdin and print JSON with the URL of what changed.
 
 ```
-./tool iter new quad ducted-motor-mount --from 3 --source CAD/solidcraft/ducted_motor_mount_v3.json --format solidcraft
+./tool iter new CAD/quad/ducted-motor-mount --from 3 --source CAD/quad/ducted-motor-mount/ducted_motor_mount_v3.json --format solidcraft
 R=quad/ducted-motor-mount/4
 ./tool criteria set $R < criteria.json && ./tool criteria lock $R   # locked criteria cannot change
 cd $(./tool iter path $R)                                            # analyses as in Workflow, paths relative to here

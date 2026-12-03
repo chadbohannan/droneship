@@ -6,7 +6,7 @@ One command takes a JSON config to a score and two images:
 config -> mesh (Gmsh) -> convert and check -> solve (simpleFoam) -> score and images
 ```
 
-A config either describes a bare actuator disk (`bare_disk.json`, structured mesh) or carries a duct cross-section (`duct_profile_mm`), which switches to a mixed mesh with the duct wall as a hole. `CAD/solidcraft/gen_ducted_mount.py` writes the duct configs from the same numbers as the SolidCraft model of the part.
+A config either describes a bare actuator disk (`bare_disk.json`, structured mesh) or carries a duct cross-section (`duct_profile_mm`), which switches to a mixed mesh with the duct wall as a hole. `CAD/quad/ducted-motor-mount/gen_ducted_mount.py` writes the duct configs from the same numbers as the SolidCraft model of the part.
 
 ## Run a case
 

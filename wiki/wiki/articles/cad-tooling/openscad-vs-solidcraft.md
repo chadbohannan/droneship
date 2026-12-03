@@ -54,7 +54,7 @@ Recheck this comparison when SolidCraft reaches 1.0 or OpenSCAD 2026.11 is relea
 
 ## Sources
 
-- [SolidCraft model of the shroud mount](../../../../CAD/solidcraft/ducted_motor_mount_4in_prop.json) and OpenSCAD source `CAD/parts/ducted_motor_mount_4in_prop.scad` — 2026-12-01
+- [SolidCraft model of the shroud mount](../../../../CAD/quad/ducted-motor-mount/ducted_motor_mount_4in_prop.json) and OpenSCAD source `CAD/parts/ducted_motor_mount_4in_prop.scad` — 2026-12-01
 - [Sample iteration quad-0002](../../../../report/iterations/quad-0002/run.sh) and its PDF report — 2026-12-01
 - [tangency-labs/solidcraft v0.53.0 release](https://github.com/tangency-labs/solidcraft/releases/tag/v0.53.0) — 2026-12-01
 - [OpenSCAD-2026.11-RC1 announcement](https://lists.openscad.org/empathy/thread/MEJGNY2JMK6SUG4IMEJVMIUII2BHFBLC) — 2026-12-01

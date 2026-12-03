@@ -62,7 +62,7 @@ R5's 3 kg·cm is a margin over the known servo loads, held until V7 measures the
 
 | Part | Source | Use |
 |------|--------|-----|
-| Duct | v3 from `CAD/solidcraft/gen_ducted_mount.py` (`V3`; `ducted_motor_mount_v3_duct.json`): 51.5 mm inner radius at the rotor (1 mm tip gap), 10 mm inlet lip reaching 61.5 mm radius, 6° flared exit, 41 mm tall, 1 mm wall, 19.2 g solid PLA | Tilt pod duct. The printed `fan_shroud()` is retired |
+| Duct | v3 from `CAD/quad/ducted-motor-mount/gen_ducted_mount.py` (`V3`; `ducted_motor_mount_v3_duct.json`): 51.5 mm inner radius at the rotor (1 mm tip gap), 10 mm inlet lip reaching 61.5 mm radius, 6° flared exit, 41 mm tall, 1 mm wall, 19.2 g solid PLA | Tilt pod duct. The printed `fan_shroud()` is retired |
 | Motor model | `CAD/models/stealth_2207_2450kV.scad`: 27 mm housing, 16 mm M3 pattern with counterbores | Dimension reference for the pod motor seat |
 | Battery model | `CAD/models/ovonic_1550mAh_4S_lipo.scad`: 74 × 34 × 35 mm with lead | Dimension reference for the battery rail |
 
@@ -70,7 +70,7 @@ Not carried over: the square flight-controller box (`CAD/parts/flight_controller
 
 ## CAD source
 
-Every new part is a SolidCraft script in `CAD/solidcraft/`, as the wiki's [OpenSCAD vs SolidCraft](../../wiki/wiki/articles/cad-tooling/openscad-vs-solidcraft.md) recommends for parts that go through FEM: pod, joint block, boom clamps and tray. Shared numbers live in one Python module, `CAD/solidcraft/bicopter_params.py`, imported by the generators; the duct profile stays `V3` in `gen_ducted_mount.py`. The OpenSCAD motor and battery models are dimension references only. Write scripts with named parameters, not fixed coordinates.
+Every part has a folder, `CAD/bicopter/PART/`, named as the part is in the report store (`tool iter new CAD/bicopter/PART`), and every new part is a SolidCraft script in it, as the wiki's [OpenSCAD vs SolidCraft](../../wiki/wiki/articles/cad-tooling/openscad-vs-solidcraft.md) recommends for parts that go through FEM: pod, joint block, boom clamps and tray. Shared numbers live in one Python module, `CAD/bicopter/params.py`, imported by the generators; the duct profile stays `V3` in `gen_ducted_mount.py`. The OpenSCAD motor and battery models are dimension references only. Write scripts with named parameters, not fixed coordinates.
 
 ## Layout
 
@@ -224,7 +224,7 @@ This supersedes quad-0003's suggestion to consider open props. The cost is hover
 
 ## Shared parameters
 
-In `CAD/solidcraft/bicopter_params.py`:
+In `CAD/bicopter/params.py`:
 
 | Parameter | Value |
 |-----------|-------|
@@ -260,7 +260,7 @@ In `CAD/solidcraft/bicopter_params.py`:
 
 1. Choose the servo and ESCs (open questions 1 and 2); the servo must reach ±90°. Order axle stock, F684ZZ bearings, beam couplings, horns, carbon tube and servo BEC.
 2. V1, V2.
-3. `bicopter_params.py`.
+3. `params.py`.
 4. Tilt pod and joint block; print one side; V7. This is the riskiest part.
 5. Boom clamps and tray; V3, V5.
 6. Battery rail; V4, V6.

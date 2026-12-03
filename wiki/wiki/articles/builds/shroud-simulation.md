@@ -65,7 +65,7 @@ config -> mesh (Gmsh) -> solve (OpenFOAM simpleFoam) -> score and images (Python
 | Timings and validation data | [Performance](../../../../sim/docs/performance.md) |
 | Porting steps and GPU notes | [Moving to x86_64](../../../../sim/docs/porting-x86.md) |
 
-One source of geometry feeds both models: [`CAD/solidcraft/gen_ducted_mount.py`](../../../../CAD/solidcraft/gen_ducted_mount.py) writes the SolidCraft scripts of the mount and the duct cross-sections in `sim/configs/`. A ducted config meshes a structured column over the disk radius and a mixed mesh around the duct wall. It resolves the wall boundary layer with thin cell layers (first cell y+ about 0.3), runs k-omega SST without its shear-stress limiter, integrates the duct's pressure and shear force from the saved fields, and adjusts the disk thrust until disk plus duct thrust meets a target.
+One source of geometry feeds both models: [`CAD/quad/ducted-motor-mount/gen_ducted_mount.py`](../../../../CAD/quad/ducted-motor-mount/gen_ducted_mount.py) writes the SolidCraft scripts of the mount and the duct cross-sections in `sim/configs/`. A ducted config meshes a structured column over the disk radius and a mixed mesh around the duct wall. It resolves the wall boundary layer with thin cell layers (first cell y+ about 0.3), runs k-omega SST without its shear-stress limiter, integrates the duct's pressure and shear force from the saved fields, and adjusts the disk thrust until disk plus duct thrust meets a target.
 
 The model cannot judge blade-tip effects or motor arm blockage, and it brackets the uneven `v3` rim by running its lowest and highest sections. Check design rankings on a thrust stand.
 
@@ -102,7 +102,7 @@ The jet leaves the inner wall just below the disk and narrows inside the duct, s
 
 ### Longer Arm and 10 mm Lip (quad-0004)
 
-Iteration quad-0004 moved the motor from 58 to 67 mm from the mounting pin. That made room for a 10 mm inlet lip and a 6° flared exit. Two 2 mm side spokes and a root web stiffen the mount (`CAD/solidcraft/ducted_motor_mount_v3.json`). Its criteria used the averaged power from the start, so these numbers are locked results, not post-hoc estimates. They used the model before validation (wall functions, standard SST); the rerun below uses the current setting.
+Iteration quad-0004 moved the motor from 58 to 67 mm from the mounting pin. That made room for a 10 mm inlet lip and a 6° flared exit. Two 2 mm side spokes and a root web stiffen the mount (`CAD/quad/ducted-motor-mount/ducted_motor_mount_v3.json`). Its criteria used the averaged power from the start, so these numbers are locked results, not post-hoc estimates. They used the model before validation (wall functions, standard SST); the rerun below uses the current setting.
 
 | Design | Mount mass | Hover thrust | Power | Over open props |
 |--------|-----------|--------------|-------|-----------------|

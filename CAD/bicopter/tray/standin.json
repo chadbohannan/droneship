@@ -1,0 +1,114 @@
+[
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    0,
+    -45
+   ],
+   "length": 90,
+   "width": 70,
+   "height": 70,
+   "body_name": "tray"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_tray",
+   "density_g_cm3": 0.05668934240362812
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "tray",
+   "material": "standin_tray"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    0,
+    -40
+   ],
+   "length": 85,
+   "width": 56,
+   "height": 27,
+   "body_name": "pi_navio"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_pi_navio",
+   "density_g_cm3": 0.5368814192343605
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "pi_navio",
+   "material": "standin_pi_navio"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    0,
+    -35
+   ],
+   "length": 60,
+   "width": 120,
+   "height": 30,
+   "body_name": "power_wiring"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_power_wiring",
+   "density_g_cm3": 0.16203703703703703
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "power_wiring",
+   "material": "standin_power_wiring"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    0,
+    -40
+   ],
+   "length": 20,
+   "width": 15,
+   "height": 5,
+   "body_name": "receiver"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_receiver",
+   "density_g_cm3": 3.3333333333333335
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "receiver",
+   "material": "standin_receiver"
+  }
+ }
+]

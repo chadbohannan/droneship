@@ -210,7 +210,7 @@ Set `"part"` to a SolidCraft script, `"mesh": "tet"` and `"size_mm"` (the larges
 | `size_mm` | 1.0 | mm | Shroud mount: 225,000 nodes, 3.2 GB RAM, 73 s in total |
 | `size_mm` (check) | 0.7 | mm | 486,000 nodes, 8.3 GB RAM, about 4 minutes |
 
-SolidCraft draws geometry from primitives and Boolean operations in a JSON script; [`CAD/solidcraft/ducted_motor_mount_4in_prop.json`](../../../../CAD/solidcraft/ducted_motor_mount_4in_prop.json) is a worked example. Avoid near-coincident cutting surfaces: two duct cones 0.002 mm apart left a sliver that produced badly shaped elements until both cuts used the same cone.
+SolidCraft draws geometry from primitives and Boolean operations in a JSON script; [`CAD/quad/ducted-motor-mount/ducted_motor_mount_4in_prop.json`](../../../../CAD/quad/ducted-motor-mount/ducted_motor_mount_4in_prop.json) is a worked example. Avoid near-coincident cutting surfaces: two duct cones 0.002 mm apart left a sliver that produced badly shaped elements until both cuts used the same cone.
 
 ### Voxel mesh
 
@@ -272,7 +272,7 @@ On tetrahedra the single-node peak stress settles (15.1 then 15.2 MPa) where the
 
 ## Sample: quad-0003
 
-The third iteration, [`report/iterations/quad-0003/`](../../../../report/iterations/quad-0003/run.sh), revises the mount: a beam 1.6 times deeper, a 1.0 mm tip gap, a 6 mm inlet lip on a level rim and a straight exit. The geometry comes from [`CAD/solidcraft/gen_ducted_mount.py`](../../../../CAD/solidcraft/gen_ducted_mount.py), which writes both the SolidCraft scripts and the fluid model's duct profiles. The verdict is **refuted**: the arm passes and the duct does not.
+The third iteration, [`report/iterations/quad-0003/`](../../../../report/iterations/quad-0003/run.sh), revises the mount: a beam 1.6 times deeper, a 1.0 mm tip gap, a 6 mm inlet lip on a level rim and a straight exit. The geometry comes from [`CAD/quad/ducted-motor-mount/gen_ducted_mount.py`](../../../../CAD/quad/ducted-motor-mount/gen_ducted_mount.py), which writes both the SolidCraft scripts and the fluid model's duct profiles. The verdict is **refuted**: the arm passes and the duct does not.
 
 | Criterion | Measured | Limit | Result |
 |-----------|----------|-------|--------|

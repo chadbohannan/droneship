@@ -4,21 +4,22 @@
 Frame: part coordinates of `ducted_motor_mount_4in_prop`: mounting pin at the origin, motor axis at x = motor_x
 (-58 for v1 and v2, -67 for v3), arm base at z = 0, thrust along +z. Duct profiles are (r, z) about the motor axis.
 
-Outputs (paths relative to the repository root):
-  CAD/solidcraft/ducted_motor_mount_v2.json         revised mount (quad-0003)
-  CAD/solidcraft/ducted_motor_mount_v2_duct.json    its duct alone, for mass
-  CAD/solidcraft/ducted_motor_mount_v2_noduct.json  its arm and post without the duct, for mass
-  CAD/solidcraft/ducted_motor_mount_v3.json         67 mm arm, 10 mm lip, flared exit, spokes and root web (quad-0004)
-  CAD/solidcraft/ducted_motor_mount_v3_duct.json    its duct alone, for mass
-  CAD/solidcraft/ducted_motor_mount_v3_noduct.json  its arm, root web and post without the duct or spokes, for mass
-  CAD/solidcraft/ducted_motor_mount_4in_prop_duct.json  the printed (v1) duct alone, for mass
-  sim/configs/duct_v1_outboard.json, duct_v1_inboard.json, duct_v2.json, duct_v3.json, open_disk_mixed.json
+Outputs, beside this file:
+  ducted_motor_mount_v2.json         revised mount (quad-0003)
+  ducted_motor_mount_v2_duct.json    its duct alone, for mass
+  ducted_motor_mount_v2_noduct.json  its arm and post without the duct, for mass
+  ducted_motor_mount_v3.json         67 mm arm, 10 mm lip, flared exit, spokes and root web (quad-0004)
+  ducted_motor_mount_v3_duct.json    its duct alone, for mass
+  ducted_motor_mount_v3_noduct.json  its arm, root web and post without the duct or spokes, for mass
+  ducted_motor_mount_4in_prop_duct.json  the printed (v1) duct alone, for mass
+and in sim/configs/:
+  duct_v1_outboard.json, duct_v1_inboard.json, duct_v2.json, duct_v3.json, open_disk_mixed.json
 """
 import json
 import math
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 
 V1 = {  # printed duct, `CAD/parts/ducted_motor_mount_4in_prop.scad`: inner cone r 51 -> 53 over 43.5 mm, 1 mm wall
     "r_bottom": 51.0, "r_top": 53.0, "height": 43.5, "wall": 1.0,
@@ -220,7 +221,7 @@ def mount_scripts(p, tag):
 
 
 def main():
-    sc = REPO / "CAD/solidcraft"
+    sc = Path(__file__).parent
     scripts = {
         **mount_scripts(V2, "v2"),
         "ducted_motor_mount_4in_prop_duct.json":
