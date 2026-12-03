@@ -31,6 +31,20 @@ Set `Mesh.ElementOrder = 2` and `Mesh.SecondOrderIncomplete = 1` for 10-node tet
 
 > **Note:** On the cantilever check, plain linear bricks (C3D8) showed shear locking: −10.2% tip-deflection error at 40×4×4. Incompatible-mode bricks (C3D8I) on the same mesh gave −0.68%. See [FEM Solvers](fem-solvers.md).
 
+### Boundary-Layer Fields
+
+A `BoundaryLayer` field grows thin cell layers from walls in 2D meshes. If the total layer thickness exceeds about half the thinnest wall section, layers grown from both sides of the wall and around sharp corners intersect. Gmsh 4.12.1 does not stop on this. With quad recombination on (`Recombine Surface`), it segfaults in `removeTwoQuadsNodes` during `recombineIntoQuads` (exit −11 from a subprocess, 139 from a shell), with no error in the log beyond the last "Meshing surface" line. With recombination off, the same mesh fails with "intersections in the 1D mesh" on Gmsh's internal boundary-layer curves (tags such as 444444) and "Edge not recovered".
+
+The failure depends on mesh resolution: the same geometry and layer thickness can mesh at one cell size and crash at a finer one. The warning "Cannot apply Blossom: odd number of triangles" is harmless and appears in good meshes too.
+
+To catch it:
+
+1. Keep the layer thickness below half the thinnest wall section the layers grow from.
+2. Before meshing in 3D, run `gmsh -2` on the `.geo` and fail on "intersections" in the log.
+3. When the `gmsh` subprocess exits with −11, report the last log lines with the failure.
+
+See [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md#fine-mesh-crash-with-wall-layers) for the case that found this.
+
 ## OpenFOAM Meshers
 
 - **snappyHexMesh** needs STL or OBJ surfaces in `constant/triSurface`, a background `blockMesh` and a `snappyHexMeshDict`. `-checkGeometry` checks the surfaces. It is driven entirely by text dictionaries.
@@ -61,7 +75,7 @@ Run copyleft tools as separate programs rather than importing them into permissi
 1. Export STEP and STL from the CAD tool.
 2. Check the STL with trimesh: `is_watertight` and `is_winding_consistent` must both be true.
 3. On failure, repair with ADMesh or PyMeshFix and check again. Report repeated failure to the agent as a constraint violation.
-4. Mesh with Gmsh from the STEP file. Fail on `minDetJac <= 0`.
+4. Mesh with Gmsh from the STEP file. Fail on `minDetJac <= 0`. With boundary-layer fields, check the 2D mesh for intersections first (see [Boundary-Layer Fields](#boundary-layer-fields)).
 5. For OpenFOAM, run `checkMesh` and require "Mesh OK".
 6. Log the versions of every tool used.
 

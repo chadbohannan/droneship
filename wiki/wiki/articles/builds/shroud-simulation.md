@@ -182,6 +182,26 @@ The duct share does not improve, so swirl and radial loading are ruled out as th
   Without the limiter the reversed band in the long diffuser narrows from 8–10 mm to 5 mm and closes to about 1 mm at the exit. The limiter accounts for roughly a third of the gap; diffuser shares are still 30–50% low.
 - **Blade unsteadiness.** Tip vortices passing the wall mix momentum into the boundary layer. No steady axisymmetric model represents that. Resolving it needs a 3D, time-accurate model of the blades, which the installed `snappyHexMesh`, MPI and `pimpleFoam` support. That takes days of setup, hours per case, and a blade model of the D4-5, which does not exist yet.
 
+### Fine-Mesh Crash with Wall Layers
+
+On 2026-12-02 the v3 duct config (`sim/configs/duct_v3.json`) crashed Gmsh at 45 cells per radius, the mesh check that quad-0004 criterion C7 depends on. Gmsh 4.12.1 segfaulted (exit −11) in 0.7 s and 70 MB at "Meshing surface 600", every time and with nothing else running. The backtrace is in quad recombination (`removeTwoQuadsNodes` ← `recombineIntoQuads`). The same config at the base 30 cells per radius meshes and runs.
+
+The trigger is the `wall_layers` boundary-layer field (`Field[7]`, written by `sim/mesh.py`) that commit 254cc3d added to the duct configs: first cell 2e-5 m, growth ratio 1.15, total thickness 0.002 m, with layers around the fan corners. The earlier fine-mesh run of v3, without wall layers (`sim/results/duct_v3_d8486c09`), meshed. Results from varying the field on the crashing `.geo`:
+
+| Change | Result |
+|--------|--------|
+| None | Segfault, every run |
+| `BoundaryLayer Field` removed | Meshes |
+| Layer thickness 2.5, 2, 1.5, 1 or 0.4 mm | Segfault |
+| Layer thickness 0.3 mm | Meshes |
+| Recombination off, or `RecombinationAlgorithm` 0 | No segfault; fails with 3 intersections in the 1D mesh on the boundary-layer curves and "Edge not recovered" |
+| Fan points removed | No segfault; fails with 132 intersections |
+| `Mesh.Algorithm` 5 or 8, growth ratio 1.2, no 3D extrude | Segfault |
+
+The layers intersect themselves, and recombination crashes on the broken mesh. The likely cause, not yet confirmed, is that the 2 mm layers are thicker than the duct lip, which is about 1 mm thick in the profile (r = 52.95 to 53.95 mm). Layers from both faces and the fan corners then overlap. At the base resolution the overlap happens to leave a valid mesh; the finer wall spacing at 45 cells per radius breaks it. The 44 and 46 cells-per-radius cases have not been tried. See [Meshing](../cad-tooling/meshing.md#boundary-layer-fields) for the general failure and checks.
+
+Two consequences follow. A wall-layer thickness of 0.3 mm meshes and is still about 15–20 cells at this first-cell height and growth ratio, but the thickness that meets the y+ target has not been chosen, and both resolutions need rechecking with it. Also, quad-0004's cached CFD results cannot be regenerated from the current configs: the configs changed in 254cc3d, so a rerun computes new cases rather than reusing the cache. The variant `.geo` files and logs are not kept in the repository.
+
 ### Raspberry Pi Performance
 
 - One base case takes an estimated 17 minutes for 4000 iterations.
@@ -215,6 +235,7 @@ The pipeline runs on CPU only. GPU offload is unlikely to help meshes of this si
 - [x] Rerun the Pereira diffusers with the SST limiter off (0.347 and 0.245 against 0.49 and 0.50; straight duct 0.360) and with Spalart–Allmaras (diverged).
 - [x] Rerun v3 with the wall-resolved, limiter-off setting (equal-thrust saving 5% against 3%).
 - [x] Rerun the duct-length sweep with the same setting (steady; longer ducts cost power, but the diffuser still does not fill).
+- [ ] Fix the v3 fine-mesh Gmsh crash: limit `wall_layers` thickness to under half the thinnest duct wall (0.3 mm meshes), choose the value from the y+ target, recheck at 30 and 45 cells per radius, and add a 2D intersection check before 3D meshing in `sim/mesh.py` / `sim/foam.py`.
 - [x] Lock the averaging window in the criteria (quad-0004).
 - [ ] Replace iteration averaging with a transient solver.
 - [x] Try a lip larger than 6 mm with the motor moved out (quad-0004: 10 mm lip on a 67 mm arm).

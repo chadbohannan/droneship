@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-02 — Gmsh crash with wall layers
+
+- Fan Shroud Simulation Investigation: added Fine-Mesh Crash with Wall Layers. The v3 duct config segfaults Gmsh at 45 cells per radius. The cause is the 2 mm `wall_layers` boundary layer added in 254cc3d: the layers intersect themselves and quad recombination crashes on the broken mesh. A thickness of 0.3 mm meshes. quad-0004's cached CFD results cannot be regenerated from the current configs. Added the fix as an open task.
+- Meshing: added Boundary-Layer Fields (the failure in general, how it shows with and without recombination, and checks for an agent loop) and a step in the check sequence.
+
 ## 2026-12-02 — Wall-resolved Pereira diffuser
 
 - Fan Shroud Simulation Investigation: reran the 10° Pereira diffuser with a wall-resolved mesh (first cell y+ ≈ 0.3, low-Reynolds wall conditions). The duct share stayed at 0.27 against 0.49 measured, and the straight-duct control was unchanged, so wall functions are ruled out. Turning off the k-omega SST shear-stress limiter raised the diffuser shares to 0.35 and 0.25 (measured 0.49 and 0.50) and kept the straight duct at 0.36 (measured 0.35); Spalart–Allmaras diverged. Diffuser results still understate the duct.
