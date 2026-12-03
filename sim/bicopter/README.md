@@ -66,24 +66,25 @@ Not modelled: a swinging load (it is rigid), balloon tether dynamics, blade flap
 
 ## Findings so far
 
-From `check.py` with the estimated masses:
+From `check.py` with the estimated masses of the redesigned airframe (`CAD/bicopter/PLAN.md`, 577 g without balloon):
 
 | Case | Net weight | Hover throttle | Rotation centre below tilt axis | Notes |
 |------|-----------|----------------|--------------------------------|-------|
-| No balloon | 5.55 N | 0.59 | +39 mm | Thrust-to-weight 2.9; aft tilt pitches nose up |
-| 0.9 m balloon, 100 g load at 0.3 m | 2.87 N | 0.42 | −146 mm | Pitch from tilt reversed; holds position to about 3.6 m/s wind |
-| 0.9 m balloon, 300 g load at 0.6 m | 4.83 N | 0.55 | +4 mm | Tilt gives almost pure horizontal force; balloon holds pitch; about 4.6 m/s wind |
-| 1.2 m balloon, no load | Negative | — | −407 mm | Floats; needs ballast |
+| No balloon | 5.66 N | 0.60 | +33 mm | Thrust-to-weight 2.8; aft tilt pitches nose up |
+| 0.9 m balloon, 100 g load at 0.3 m | 2.98 N | 0.43 | −147 mm | Pitch from tilt reversed; holds position to about 3.6 m/s wind |
+| 0.9 m balloon, 300 g load at 0.6 m | 4.94 N | 0.56 | +2 mm | Tilt gives almost pure horizontal force; balloon holds pitch; about 4.7 m/s wind |
+| 1.2 m balloon, no load | Negative | — | −406 mm | Floats; needs ballast |
 
 The balloon moves the rotation centre up. When it rises above the rotors, tilting the rotors aft pitches the nose down, the opposite of the no-balloon craft. Placing the rotation centre at the tilt axis, by choosing the load mass and hang length, decouples tilt from pitch.
 
 ## SITL Results
 
-ArduCopter 4.7.3, `FRAME_CLASS` 10, default `copter.parm` gains, no wind. `fly.py` sequence: take off to 5 m, hover 10 s, fly 5 m north, hold 10 s, return, hold 10 s, land. "Settled error" is the largest horizontal error in the last 3 s of a hold.
+ArduCopter 4.7.3, `FRAME_CLASS` 10, default `copter.parm` gains, no wind. The no-balloon rows compare the earlier lumped 566 g masses with the redesigned 577 g airframe; the balloon runs used the earlier masses. `fly.py` sequence: take off to 5 m, hover 10 s, fly 5 m north, hold 10 s, return, hold 10 s, land. "Settled error" is the largest horizontal error in the last 3 s of a hold.
 
 | Case | Hover settled error | North hold settled error | Return settled error | Max roll / pitch in moves | Landing |
 |------|---------------------|--------------------------|----------------------|---------------------------|---------|
-| No balloon | 0.04 m | 0.03 m | 0.05 m | 19° / 21° | Landed and disarmed |
+| No balloon, earlier masses | 0.04 m | 0.03 m | 0.05 m | 19° / 21° | Landed and disarmed |
+| No balloon, redesigned airframe | 0.04 m | 0.02 m | 0.03 m | 19° / 22° | Landed and disarmed |
 | 0.9 m balloon, 100 g load at 0.3 m | 0.14 m | 3.41 m (overshot to 8.4 m) | 2.63 m | 9° / 10° | Not disarmed within 60 s |
 | Same, tilt outputs swapped and reversed | 3.89 m | 3.07 m | 9.06 m | 9° / 5° | Drifted 28 m; climbed to 17 m |
 | 0.9 m balloon, 300 g load at 0.6 m | 0.12 m | 3.33 m (overshot to 8.3 m) | 2.72 m | 10° / 9° | Not disarmed within 60 s |
