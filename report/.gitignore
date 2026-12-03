@@ -4,3 +4,6 @@ iterations/*/results/*/result.npz
 iterations/*/results/*/part.stl
 iterations/*/report.html
 __pycache__/
+
+# document store: database and content-addressed files
+store/

@@ -1,0 +1,47 @@
+/* Screen-only styles for the store web view; report.css still governs print and PDF. */
+@media screen {
+  html { background: #e9ecef; }
+  body { font-size: 15px; max-width: 880px; margin: 0 auto 64px; padding: 28px 44px 40px; background: #fff;
+         box-shadow: 0 1px 3px rgba(0,0,0,.08); min-height: 100vh; }
+  body.list { max-width: 760px; }
+  h1 { font-size: 26px; } h2 { font-size: 20px; margin-top: 32px; } h3 { font-size: 16px; } h4 { font-size: 14px; }
+  table { font-size: 13.5px; } code, pre { font-size: 12.5px; }
+  .kicker, figcaption, caption, table.meta td span { font-size: 12px; }
+  table.meta td { font-size: 13.5px; }
+  .badge { font-size: 11px; vertical-align: 2px; }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  figure img { max-height: 520px; }
+
+  nav.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px;
+            margin: -28px -44px 24px; padding: 10px 44px; background: rgba(255,255,255,.94);
+            backdrop-filter: blur(4px); border-bottom: 1px solid var(--rule); font-size: 13.5px; }
+  nav.bar .crumbs { flex: 1; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  nav.bar .crumbs b { color: var(--ink); }
+  nav.bar .act { padding: 3px 10px; border: 1px solid var(--rule); border-radius: 5px; color: var(--ink); }
+  nav.bar .act:hover { background: var(--soft); text-decoration: none; }
+  .live { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+  .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #b9c0c8; }
+  .live.on::before { background: var(--ok); }
+
+  [id] { scroll-margin-top: 64px; }
+  :target, tr:target td { background: #fff6d6; transition: background 1s; }
+  div[id^="b"] { position: relative; }
+  .anchor { position: absolute; left: -26px; top: 2px; padding: 0 4px; color: var(--rule); font-size: 12px;
+            opacity: 0; }
+  div[id]:hover > .anchor, tr:hover .anchor { opacity: 1; } .anchor:hover { color: var(--accent); text-decoration: none; }
+  tr .anchor { position: static; margin-left: 4px; }
+  @keyframes flash { from { background: #e3f1e6; } to { background: transparent; } }
+  .changed { animation: flash 2.5s ease-out; }
+
+  ul.tree, ul.tree ul { list-style: none; padding-left: 0; margin: 0; }
+  ul.tree ul { margin-left: 18px; padding-left: 16px; border-left: 2px solid var(--rule); }
+  ul.tree li { margin: 0; }
+  .row { display: flex; align-items: baseline; gap: 12px; padding: 9px 12px; margin: 6px 0; border: 1px solid var(--rule);
+         border-radius: 6px; color: var(--ink); }
+  a.row:hover { background: var(--soft); border-color: #b9c0c8; text-decoration: none; }
+  .row .n { font-weight: 600; color: var(--accent); min-width: 28px; }
+  .row .t { flex: 1; } .row .t small { display: block; color: var(--muted); font-size: 12px; }
+  .empty { color: var(--muted); }
+  .err { border-left: 3px solid var(--bad); background: #fbeceb; padding: 10px 14px; white-space: pre-wrap; }
+}
+@media print { nav.bar, .anchor { display: none; } }

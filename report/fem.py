@@ -1,9 +1,12 @@
-"""Linear static FEM of a printed part: STL -> voxel hex mesh -> CalculiX -> fields, metrics, figures.
+"""Linear static FEM of a printed part: geometry -> mesh -> CalculiX -> fields, metrics, figures.
 
-The mesh is a grid of 8-node hexahedra (C3D8I, incompatible modes, good in bending) built by
-ray-casting the STL along z. It tolerates the sliver and grazing faces that OpenSCAD STLs often
-contain, which break tetrahedral meshers. Surfaces are stair-stepped, so nodal peak stresses at
-steps and constraints are mesh-dependent; use the sphere-averaged peak from m_stress.
+Two meshes:
+- voxel (default): a grid of 8-node hexahedra (C3D8I, incompatible modes, good in bending) built by
+  ray-casting an STL along z. It tolerates the sliver and grazing faces that OpenSCAD STLs often
+  contain, which break tetrahedral meshers. Surfaces are stair-stepped, so nodal peak stresses at
+  steps and constraints are mesh-dependent; use the sphere-averaged peak from m_stress.
+- tet: 10-node tetrahedra (C3D10) from a STEP file, meshed by Gmsh with high-order optimization.
+  Surfaces follow the CAD geometry, so stresses converge with element size.
 
 Units: mm, N, MPa.
 """
@@ -109,14 +112,50 @@ def hex_mesh(occ, origin, pitch):
     return origin + uniq * pitch, inv.reshape(-1, 8)
 
 
+def tet_mesh(step, size, work):
+    """Nodes (n, 3) and C3D10 connectivity (m, 10), both 0-based, meshed from STEP by Gmsh."""
+    inp = Path(work) / "gmsh.inp"
+    log = subprocess.run(["gmsh", str(step), "-3", "-order", "2", "-clmax", str(size), "-optimize_ho",
+                          "-format", "inp", "-o", str(inp)], capture_output=True, text=True)
+    (Path(work) / "gmsh.log").write_text(log.stdout + log.stderr)
+    if log.returncode or not inp.exists():
+        raise RuntimeError(f"gmsh failed, see {Path(work) / 'gmsh.log'}")
+    ids, xyz, tets, block = [], [], [], None
+    for line in inp.read_text().splitlines():
+        if line.startswith("*"):
+            block = "node" if line.upper().startswith("*NODE") else \
+                    "tet" if line.upper().startswith("*ELEMENT") and "C3D10" in line.upper() else None
+        elif block == "node":
+            f = line.split(",")
+            ids.append(int(f[0])); xyz.append([float(v) for v in f[1:4]])
+        elif block == "tet":
+            tets.append([int(v) for v in line.split(",")[1:11]])
+    inp.unlink()
+    ids, xyz, tets = np.array(ids), np.array(xyz), np.array(tets)
+    used = np.unique(tets)  # drop nodes no tetrahedron uses
+    remap = np.full(ids.max() + 1, -1)
+    remap[used] = np.arange(len(used))
+    pos = np.full(ids.max() + 1, -1)
+    pos[ids] = np.arange(len(ids))
+    return xyz[pos[used]], remap[tets]
+
+
+def tet_volume(nodes, elems):
+    a, b, c, d = (nodes[elems[:, k]] for k in range(4))
+    return float(np.abs(np.einsum("ij,ij->i", b - a, np.cross(c - a, d - a))).sum() / 6)
+
+
 def boundary_faces(elems):
-    """Exterior quad faces (k, 4) and the element each belongs to."""
-    fidx = np.array([(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
-    faces = elems[:, fidx].reshape(-1, 4)
+    """Exterior faces (k, 4 for hexahedra or 3 for tetrahedra, corner nodes) and the element each belongs to."""
+    if elems.shape[1] == 8:
+        fidx = np.array([(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+    else:
+        fidx = np.array([(0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2)])
+    faces = elems[:, fidx].reshape(-1, fidx.shape[1])
     key = np.sort(faces, axis=1)
     _, inv, counts = np.unique(key, axis=0, return_inverse=True, return_counts=True)
     keep = counts[inv.ravel()] == 1
-    return faces[keep], np.repeat(np.arange(len(elems)), 6)[keep]
+    return faces[keep], np.repeat(np.arange(len(elems)), len(fidx))[keep]
 
 
 # ---------------------------------------------------------------- loads and constraints
@@ -147,12 +186,12 @@ def nodal_loads(nodes, load):
 
 # ---------------------------------------------------------------- CalculiX
 
-def write_inp(path, nodes, elems, fixed, load_idx, load_f, mat):
+def write_inp(path, nodes, elems, fixed, load_idx, load_f, mat, etype="C3D8I"):
     with open(path, "w") as fh:
         fh.write("*NODE, NSET=NALL\n")
         for i, (x, y, z) in enumerate(nodes, 1):
             fh.write(f"{i},{x:.6f},{y:.6f},{z:.6f}\n")
-        fh.write("*ELEMENT, TYPE=C3D8I, ELSET=EALL\n")
+        fh.write(f"*ELEMENT, TYPE={etype}, ELSET=EALL\n")
         for i, e in enumerate(elems + 1, 1):
             fh.write(f"{i}," + ",".join(map(str, e)) + "\n")
         fh.write("*NSET, NSET=FIXED\n")
@@ -194,20 +233,25 @@ def von_mises(s):
 
 # ---------------------------------------------------------------- solve
 
-def solve(stl, case, out):
-    """Mesh and solve one load case into folder `out`: result.npz (fields) and result.json (summary)."""
+def solve(stl, case, out, step=None):
+    """Mesh and solve one load case into folder `out`: result.npz (fields) and result.json (summary).
+    case["mesh"] is "voxel" (default; meshes `stl` at pitch_mm) or "tet" (meshes `step` at size_mm)."""
     out = Path(out)
     work = out / "work"
     work.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    tris = read_stl(stl)
-    occ, origin = voxelize(tris, case["pitch_mm"])
-    nodes, elems = hex_mesh(occ, origin, case["pitch_mm"])
+    if case.get("mesh", "voxel") == "tet":
+        nodes, elems = tet_mesh(step, case["size_mm"], work)
+        etype, volume, size = "C3D10", tet_volume(nodes, elems), {"size_mm": case["size_mm"]}
+    else:
+        occ, origin = voxelize(read_stl(stl), case["pitch_mm"])
+        nodes, elems = hex_mesh(occ, origin, case["pitch_mm"])
+        etype, volume, size = "C3D8I", float(occ.sum() * case["pitch_mm"] ** 3), {"pitch_mm": case["pitch_mm"]}
     fixed = np.unique(np.concatenate([select(nodes, s) for s in case["fixed"]]))
     load_idx, load_f = nodal_loads(nodes, case["load"])
     if not len(fixed) or not len(load_idx):
         raise ValueError(f"selectors matched {len(fixed)} fixed and {len(load_idx)} load nodes; both must be > 0")
-    write_inp(work / "model.inp", nodes, elems, fixed, load_idx, load_f, case["material"])
+    write_inp(work / "model.inp", nodes, elems, fixed, load_idx, load_f, case["material"], etype)
     t_mesh = time.time() - t0
     log = subprocess.run(["ccx", "-i", "model"], cwd=work, capture_output=True, text=True)
     (work / "ccx.log").write_text(log.stdout + log.stderr)
@@ -221,9 +265,8 @@ def solve(stl, case, out):
         (work / f).unlink(missing_ok=True)  # large; the fields are in result.npz
     rho = case["material"].get("density_g_mm3", 0)
     return {
-        "elements": int(len(elems)), "nodes": int(len(nodes)), "pitch_mm": case["pitch_mm"],
-        "volume_mm3": float(occ.sum() * case["pitch_mm"] ** 3),
-        "mass_solid_g": float(occ.sum() * case["pitch_mm"] ** 3 * rho),
+        "element_type": etype, "elements": int(len(elems)), "nodes": int(len(nodes)), **size,
+        "volume_mm3": volume, "mass_solid_g": volume * rho,
         "fixed_nodes": int(len(fixed)), "load_nodes": int(len(load_idx)),
         "applied_force_N": load_f.sum(0).round(4).tolist(),
         "mesh_s": round(t_mesh, 1), "solve_s": round(t_solve, 1),
@@ -293,7 +336,7 @@ VIEWS = {"top": (28, -60), "bottom": (-28, -60), "below": (-55, -75), "side": (0
 def _surface(ax, nodes, faces, colors, lim):
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
     q = nodes[faces]
-    n = np.cross(q[:, 2] - q[:, 0], q[:, 3] - q[:, 1])
+    n = np.cross(q[:, 2] - q[:, 0], q[:, -1] - q[:, 1])  # quad diagonals; for a triangle, two edges
     n /= np.linalg.norm(n, axis=1)[:, None] + 1e-12
     shade = 0.65 + 0.35 * np.abs(n @ np.array([0.3, -0.5, 0.8]) / np.linalg.norm([0.3, -0.5, 0.8]))
     colors = np.array(colors, dtype=float)

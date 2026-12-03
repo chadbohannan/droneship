@@ -63,13 +63,17 @@ def evaluate(it_dir):
         except (FileNotFoundError, KeyError, IndexError):
             rows.append(dict(c, measured=None, result="not run"))
             continue
-        lim = c["limit"]
-        ok = {"<=": v <= lim if not isinstance(lim, list) else None,
-              ">=": v >= lim if not isinstance(lim, list) else None,
-              "between": lim[0] <= v <= lim[1] if isinstance(lim, list) else None}[c["op"]]
-        rows.append(dict(c, measured=v, result="pass" if ok else "fail",
+        rows.append(dict(c, measured=v, result="pass" if judge(c, v) else "fail",
                          created=created_of(it_dir / file, path)))
     return rows
+
+
+def judge(c, v):
+    """True when value v meets criterion c."""
+    lim = c["limit"]
+    return {"<=": v <= lim if not isinstance(lim, list) else None,
+            ">=": v >= lim if not isinstance(lim, list) else None,
+            "between": lim[0] <= v <= lim[1] if isinstance(lim, list) else None}[c["op"]]
 
 
 def verdict(rows):
@@ -129,6 +133,8 @@ def check(it_dir):
 # ---------------------------------------------------------------- HTML
 
 class Doc:
+    img = ""  # prefix of figure URLs
+
     def __init__(self, it_dir):
         self.dir = Path(it_dir)
         self.used = set()
@@ -140,6 +146,10 @@ class Doc:
 
     def sub(self, s):
         return substitute(str(s), self.dir, self.used)
+
+    def use(self, file):
+        """Record a file the report reads, for the provenance appendix."""
+        self.used.add(str((self.dir / file).resolve()))
 
     def inline(self, s):
         s = html.escape(self.sub(s))
@@ -167,9 +177,10 @@ class Doc:
         self.sub_n += 1
         self.parts.append(f"<h3>{self.sec_n}.{self.sub_n} {self.inline(title)}</h3>")
 
-    def table(self, columns, rows, caption=None, cls=""):
+    def table(self, columns, rows, caption=None, cls="", ids=None):
         h = "".join(f"<th>{self.inline(c)}</th>" for c in columns)
-        b = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
+        tr = [f' id="{html.escape(i)}"' for i in ids] if ids else [""] * len(rows)
+        b = "".join(f"<tr{t}>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for t, r in zip(tr, rows))
         cap = ""
         if caption:
             self.tab_n += 1
@@ -178,39 +189,43 @@ class Doc:
 
     def figure(self, path, caption, width=None):
         self.fig_n += 1
-        self.used.add(str((self.dir / path).resolve()))
+        self.use(path)
         style = f' style="width:{width}"' if width else ""
-        self.parts.append(f'<figure><img src="{html.escape(path)}"{style}><figcaption><b>Figure {self.fig_n}.</b> '
+        self.parts.append(f'<figure><img src="{html.escape(self.img + path)}"{style}><figcaption><b>Figure {self.fig_n}.</b> '
                           f"{self.inline(caption)}</figcaption></figure>")
 
 
 def badge(word):
-    cls = {"pass": "ok", "supported": "ok", "measured": "ok", "fail": "bad", "refuted": "bad"}.get(word, "na")
+    cls = {"pass": "ok", "supported": "ok", "measured": "ok", "fail": "bad", "refuted": "bad",
+           "current": "ok", "accept": "ok", "stale": "bad"}.get(word, "na")
     return f'<b class="badge {cls}">{html.escape(word)}</b>'
 
 
-def provenance(used):
-    """One row per result folder behind the referenced files and figures."""
+def read_doc(f):
+    """Parsed JSON file at path f, or None."""
+    return read_json(f) if f.endswith(".json") and Path(f).exists() else None
+
+
+def provenance(used, doc=read_doc, name=rel):
+    """One row per result folder behind the referenced files and figures. `doc(path)` reads a JSON file
+    (None when absent); `name(path)` is how a path is shown."""
     rows, seen = [], set()
     for f in sorted(used):
         p = Path(f)
-        meta = None
-        for cand in (Path(f + ".json"), p.parent / "result.json"):
-            if cand.exists() and cand != p:
-                meta = read_json(cand)
-                break
-        if meta is None and p.suffix == ".json" and p.exists():
-            meta = read_json(p)
-        sidecar = Path(f + ".json").exists()
-        key = rel(p) if sidecar else rel(p.parent)
+        side = doc(f + ".json")
+        meta = side if side is not None else doc(str(p.parent / "result.json"))
+        if meta is None:
+            meta = doc(f)
+        sidecar = side is not None
+        key = name(p) if sidecar else name(p.parent)
         if key in seen:
             continue
         seen.add(key)
         if meta is None or "tool" not in meta:
-            rows.append([f"<code>{html.escape(rel(p))}</code>", "", "", ""])
+            rows.append([f"<code>{html.escape(name(p))}</code>", "", "", ""])
             continue
         ins = "<br>".join(f"<code>{html.escape(k)}</code> {v[:12]}" for k, v in meta.get("inputs", {}).items())
-        rows.append([f"<code>{html.escape(rel(p) if sidecar else rel(p.parent))}</code>", html.escape(meta["tool"]), ins,
+        rows.append([f"<code>{html.escape(key)}</code>", html.escape(meta["tool"]), ins,
                      html.escape(meta.get("created", ""))])
     return rows
 
@@ -218,13 +233,20 @@ def provenance(used):
 def render_html(it_dir):
     it_dir = Path(it_dir)
     rep = read_json(it_dir / "report.json")
-    crit = read_json(it_dir / "criteria.json")
-    lock_data = read_json(it_dir / "criteria.lock.json")
     rows = evaluate(it_dir)
-    v = verdict(rows)
     review = read_json(it_dir / "review.json") if (it_dir / "review.json").exists() else {}
+    page = render(Doc(it_dir), rep, read_json(it_dir / "criteria.json"), read_json(it_dir / "criteria.lock.json"),
+                  rows, review, provenance, f"report/tool report build {rel(it_dir)}",
+                  "<code>review.json</code> in the iteration folder")
+    return page, rows, verdict(rows)
+
+
+def render(d, rep, crit, lock_data, rows, review, prov, rebuild, review_where, anchors=False, parts=()):
+    """The report page. `d` is a Doc (it resolves references and figures); `prov(used)` gives the provenance
+    rows; `anchors` adds ids to blocks (their `key`), criteria rows and the criteria and review sections;
+    `parts` are the "Parts used" rows (role, iteration HTML, hypothesis, review, current)."""
+    v = verdict(rows)
     head, dirty = git_commit()
-    d = Doc(it_dir)
     P = d.parts.append
 
     P(f"""<header><div class="kicker">Design iteration report · {d.inline(rep['subject'])}</div>
@@ -253,6 +275,8 @@ def render_html(it_dir):
     P(d.rich(crit["intent"]))
     d.heading("Hypothesis")
     P(f"<blockquote>{d.rich(crit['hypothesis'])}</blockquote>")
+    if anchors:
+        P('<a id="criteria"></a>')
     d.heading("Acceptance criteria")
     P(f"<p>The hypothesis is supported only if every criterion passes. The criteria were locked at "
       f"{html.escape(lock_data['locked_at'])}, before the results they test were produced "
@@ -260,10 +284,13 @@ def render_html(it_dir):
     d.table(["ID", "Criterion", "Limit", "Basis and value source"],
             [[r["id"], d.inline(r["text"]), d.inline(r["limit_text"]),
               d.inline(r["basis"]) + f'<div class="src"><code>{html.escape(r["value"])}</code></div>']
-             for r in crit["criteria"]], cls="critdef")
+             for r in crit["criteria"]], cls="critdef", ids=[r["id"] for r in crit["criteria"]] if anchors else None)
+    if parts:
+        d.heading("Parts used")
+        d.table(["Role", "Iteration", "Hypothesis", "Review", "Current"], parts)
 
     for b in rep["blocks"]:
-        t = b["type"]
+        t, start = b["type"], len(d.parts)
         if t == "section":
             d.section(b["title"], b.get("page_break", False))
         elif t == "text":
@@ -285,10 +312,14 @@ def render_html(it_dir):
             d.table(["Quantity", "Value", "Status", "Source"],
                     [[d.inline(a["quantity"]), d.inline(a["value"]), badge(a["status"]), d.inline(a["source"])]
                      for a in b["items"]])
+        if anchors:
+            d.parts[start:] = [f'<div id="{html.escape(b["key"])}">' + "".join(d.parts[start:]) + "</div>"]
 
+    if anchors:
+        P('<a id="review"></a>')
     d.section("Reviewer decision", page_break=True)
     P("<p>The design loop does not continue until a person records a decision, here or in "
-      "<code>review.json</code> in the iteration folder, which the next iteration reads.</p>")
+      f"{review_where}, which the next iteration reads.</p>")
     box = lambda k: "☒" if review.get("decision") == k else "☐"  # noqa: E731
     line = '<div class="line"></div>'
     P('<table class="review">'
@@ -300,17 +331,26 @@ def render_html(it_dir):
 
     # criteria sources count as used
     for c in crit["criteria"]:
-        d.used.add(str((it_dir / c["value"].split(":", 1)[0]).resolve()))
+        d.use(c["value"].split(":", 1)[0])
     P('<h2 class="pb">Appendix: provenance</h2>')
-    P(f"<p>Rebuild: <code>report/tool report build {html.escape(rel(it_dir))}</code>. Each analysis folder records "
+    P(f"<p>Rebuild: <code>{html.escape(rebuild)}</code>. Each analysis folder records "
       "the tool, its inputs with sha256 hashes, and when it ran.</p>")
-    d.table(["Result", "Tool", "Inputs (sha256, first 12)", "Created"], provenance(d.used))
+    d.table(["Result", "Tool", "Inputs (sha256, first 12)", "Created"], prov(d.used))
     P(f"<p>Commit <code>{head}</code>. CAD working tree: "
       f"{html.escape('clean' if not dirty else 'modified: ' + dirty.replace(chr(10), '; '))}.</p>")
 
     css = (HERE / "report.css").read_text()
     return (f"<!doctype html><html><head><meta charset='utf-8'><title>{html.escape(rep['id'])}</title>"
-            f"<style>{css}</style></head><body>{''.join(d.parts)}</body></html>"), rows, v
+            f"<style>{css}</style></head><body>{''.join(d.parts)}</body></html>")
+
+
+def print_pdf(html_path, pdf):
+    """Headless Chrome prints the HTML file to `pdf`."""
+    pdf.unlink(missing_ok=True)
+    r = sh(CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={pdf}",
+           html_path.as_uri())
+    if not pdf.exists():
+        raise RuntimeError(r.stderr)
 
 
 def build(it_dir):
@@ -323,10 +363,6 @@ def build(it_dir):
     html_path = it_dir / "report.html"
     html_path.write_text(page)
     pdf = it_dir / f"{rep['id']}-report.pdf"
-    pdf.unlink(missing_ok=True)
-    r = sh(CHROME, "--headless=new", "--disable-gpu", "--no-pdf-header-footer", f"--print-to-pdf={pdf}",
-           html_path.as_uri())
-    if not pdf.exists():
-        raise RuntimeError(r.stderr)
+    print_pdf(html_path, pdf)
     write_json(it_dir / "verdict.json", {"verdict": v, "criteria": rows, "built": now()})
     return pdf, rows, v

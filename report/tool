@@ -3,20 +3,29 @@
 report can show where every number and image came from. Paths may be absolute or relative to the
 current directory. Run `tool <command> -h` for details.
 
-  render SCAD --out PNG                     OpenSCAD view of a part or assembly
+  render PART --out PNG                     OpenSCAD or SolidCraft view of a part or assembly
   fem run CASE --out DIR                    mesh and solve a load case (cached by input hash)
   fem metrics                               list metric names and their arguments
   fem metric DIR NAME [--as L] [--args J]   compute a metric from a solved case into DIR/metrics.json
   fem figure DIR KIND --out PNG             image of a solved case: bc, stress or displacement
-  cfd run CONFIG --out DIR [--set k=v]      axisymmetric actuator-disk CFD via sim/run.py
+  ratio NAME A B --out JSON                 store value A / value B (file:dotted.path refs) for comparisons
+  calc NAME EXPR --var k=REF --out JSON     store an arithmetic result of named file:dotted.path values
+  measure PART --out JSON [--density D]     volume and mass of a SolidCraft part
+  cfd run CONFIG --out DIR [--set k=v]      axisymmetric actuator-disk CFD, with or without a duct, via sim/run.py
+  cfd average DIR                           continue a solved case at fixed thrust and average its power (sim/average.py)
   criteria lock ITER                        freeze criteria.json before running analyses
   criteria eval ITER                        evaluate criteria against current results
   report check ITER                         list problems that would block a build
   report build ITER                         render report.json to ITER/<id>-report.pdf
+  report build PROJECT/PART/N [--out PDF]   render a store iteration to a PDF in its workspace
+  serve [--port 8765]                       local web view of the store; open pages update live
+  store import FOLDER PROJECT PART N        import an iteration folder into the document store
+  show PROJECT/PART/N [--json]              an iteration from the store: tree, criteria, verdict
 """
 import argparse
 import inspect
 import json
+import os
 import re
 import shutil
 import sys
@@ -30,6 +39,11 @@ def versions():
     v = {"OpenSCAD": sh("openscad", "--version").stderr.strip().replace("OpenSCAD version ", "")}
     m = re.search(r"Version (\S+)", sh("ccx", "-v").stdout)
     v["CalculiX"] = m.group(1) if m else "unknown"
+    if shutil.which("gmsh"):
+        v["Gmsh"] = sh("gmsh", "--version").stderr.strip() or sh("gmsh", "--version").stdout.strip()
+    exe = os.environ.get("SOLIDCRAFT_CLI") or shutil.which("solidcraft-cli")
+    if exe:
+        v["SolidCraft"] = sh(exe, "--version").stdout.strip().replace("solidcraft-cli ", "")
     return v
 
 
@@ -44,11 +58,35 @@ def export_stl(scad, stl):
         sys.exit(f"OpenSCAD failed:\n{r.stderr}")
 
 
+def solidcraft():
+    """The SolidCraft CLI: $SOLIDCRAFT_CLI, else solidcraft-cli on PATH."""
+    exe = os.environ.get("SOLIDCRAFT_CLI") or shutil.which("solidcraft-cli")
+    if not exe:
+        sys.exit("SolidCraft CLI not found: set SOLIDCRAFT_CLI or put solidcraft-cli on PATH")
+    return exe
+
+
+def export_part(part, stl, step=None):
+    """Write the part as STL (and STEP, for SolidCraft scripts) from a .scad file or a SolidCraft .json script."""
+    if part.suffix == ".json":
+        outs = ["--out", stl] + (["--out", step] if step else [])
+        r = sh(solidcraft(), "run", part, *outs, "--quality", "fine", "--quiet")
+        if r.returncode or not Path(stl).exists():
+            sys.exit(f"SolidCraft failed:\n{r.stdout}{r.stderr}")
+    elif step:
+        sys.exit("a tet mesh needs a STEP file: give a SolidCraft script as the part, or `step`")
+    else:
+        export_stl(part, stl)
+
+
 def autocrop(png, pad=20):
     import matplotlib.image as mpimg
     import numpy as np
     img = mpimg.imread(png)
-    ys, xs = np.nonzero(np.abs(img[..., :3] - img[0, 0, :3]).sum(2) > 0.02)
+    if img.shape[2] == 4 and img[0, 0, 3] == 0:
+        ys, xs = np.nonzero(img[..., 3] > 0.02)  # transparent background
+    else:
+        ys, xs = np.nonzero(np.abs(img[..., :3] - img[0, 0, :3]).sum(2) > 0.02)
     mpimg.imsave(png, img[max(ys.min() - pad, 0):ys.max() + pad, max(xs.min() - pad, 0):xs.max() + pad])
 
 
@@ -58,16 +96,21 @@ def cmd_render(a):
     scad, out = scad_path(a.scad), Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     w, h = a.size.split(",")
-    r = sh("openscad", "-q", f"--imgsize={w},{h}", "--viewall", "--autocenter", "--colorscheme=Tomorrow",
-           f"--camera={a.camera}", "-o", out, scad)
+    if scad.suffix == ".json":  # SolidCraft script
+        r = sh(solidcraft(), "snapshot", scad, "--out", out, "--width", w, "--height", h, "--view", a.view,
+               "--transparent", "--no-grid", "--no-axes")
+    else:
+        r = sh("openscad", "-q", f"--imgsize={w},{h}", "--viewall", "--autocenter", "--colorscheme=Tomorrow",
+               f"--camera={a.camera}", "-o", out, scad)
     if r.returncode or not out.exists():
-        sys.exit(f"OpenSCAD failed:\n{r.stderr}")
+        sys.exit(f"render failed:\n{r.stdout}{r.stderr}")
     autocrop(out)
     # the STL hash identifies the geometry, including everything the file includes
     stl = out.with_suffix(".stl")
-    export_stl(scad, stl)
+    export_part(scad, stl)
     import fem
-    write_json(str(out) + ".json", {"tool": "render", "created": now(), "camera": a.camera,
+    view = a.view if scad.suffix == ".json" else a.camera
+    write_json(str(out) + ".json", {"tool": "render", "created": now(), "camera": view,
                                     "inputs": {rel(scad): sha(scad), "geometry": fem.geometry_hash(stl)},
                                     "versions": versions()})
     stl.unlink()
@@ -79,13 +122,18 @@ def cmd_fem_run(a):
     case = read_json(a.case)
     if a.pitch:
         case["pitch_mm"] = a.pitch
+    if a.size:
+        case["size_mm"] = a.size
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     stl = out / "part.stl"
+    step = out / "part.step" if case.get("mesh") == "tet" else None
     if "part" in case:
-        export_stl(scad_path(case["part"]), stl)
+        export_part(scad_path(case["part"]), stl, step)
     else:
         shutil.copy(case["stl"], stl)
+        if step:
+            shutil.copy(scad_path(case["step"]), step)
     geo = fem.geometry_hash(stl)
     key = geo + sha(json.dumps(case, sort_keys=True).encode())
     if cached(out, key) and (out / "result.npz").exists() and not a.force:
@@ -93,7 +141,7 @@ def cmd_fem_run(a):
         print(f"cached: {out}", file=sys.stderr)
         return
     (out / "metrics.json").unlink(missing_ok=True)  # metrics of an old solve no longer apply
-    summary = fem.solve(stl, case, out)
+    summary = fem.solve(stl, case, out, step)
     inputs = {"case": sha(json.dumps(case, sort_keys=True).encode()), "geometry": geo}
     if "part" in case:
         inputs = {rel(scad_path(case["part"])): sha(scad_path(case["part"])), **inputs}
@@ -121,6 +169,92 @@ def cmd_fem_metric(a):
     print(json.dumps(values, indent=1))
 
 
+def cmd_ratio(a):
+    """Store value A / value B, each a `file:dotted.path` reference, as an entry in OUT."""
+    from common import lookup
+    vals, inputs = [], {}
+    for ref in (a.a, a.b):
+        f, path = ref.split(":", 1)
+        vals.append(float(lookup(read_json(f), path)))
+        inputs[rel(Path(f).resolve())] = sha(f)
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    data = read_json(out) if out.exists() else {"tool": "ratio", "inputs": {}}
+    data["inputs"].update(inputs)
+    data["created"] = now()
+    data[a.name] = {"a": a.a, "b": a.b, "created": now(), "values": {"a": vals[0], "b": vals[1], "ratio": vals[0] / vals[1]}}
+    write_json(out, data)
+    print(json.dumps(data[a.name]["values"], indent=1))
+
+
+def _ref(ref, inputs):
+    """Value of a `file:dotted.path` reference, recording the file's hash in `inputs`."""
+    from common import lookup
+    f, path = ref.split(":", 1)
+    inputs[rel(Path(f).resolve())] = sha(f)
+    return lookup(read_json(f), path)
+
+
+def cmd_calc(a):
+    """Evaluate an arithmetic expression of named reference values and store it as an entry in OUT."""
+    import ast
+    import operator as op
+    inputs, names = {}, {}
+    for v in a.var:
+        k, ref = v.split("=", 1)
+        names[k] = float(_ref(ref, inputs))
+    ops = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv, ast.Pow: op.pow,
+           ast.USub: op.neg}
+
+    def ev(n):
+        if isinstance(n, ast.Expression):
+            return ev(n.body)
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
+            return n.value
+        if isinstance(n, ast.Name) and n.id in names:
+            return names[n.id]
+        if isinstance(n, ast.BinOp) and type(n.op) in ops:
+            return ops[type(n.op)](ev(n.left), ev(n.right))
+        if isinstance(n, ast.UnaryOp) and type(n.op) in ops:
+            return ops[type(n.op)](ev(n.operand))
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("min", "max") and n.args:
+            return {"min": min, "max": max}[n.func.id](ev(x) for x in n.args)
+        sys.exit(f"calc: unsupported expression element {ast.dump(n)}")
+    value = ev(ast.parse(a.expr, mode="eval"))
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    data = read_json(out) if out.exists() else {"tool": "calc", "inputs": {}}
+    data["inputs"].update(inputs)
+    data["created"] = now()
+    data[a.name] = {"expr": a.expr, "vars": dict(v.split("=", 1) for v in a.var), "unit": a.unit,
+                    "created": now(), "values": {**names, "value": value}}
+    write_json(out, data)
+    print(json.dumps(data[a.name]["values"], indent=1))
+
+
+def cmd_measure(a):
+    """Volume and mass of a SolidCraft part, summed over its bodies, from `solidcraft-cli eval`."""
+    part = scad_path(a.part)
+    if part.suffix != ".json":
+        sys.exit("measure takes a SolidCraft .json script")
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".eval.json")
+    r = sh(solidcraft(), "eval", part, "--json-out", tmp, "--quiet")
+    if r.returncode:
+        sys.exit(f"SolidCraft eval failed:\n{r.stdout}{r.stderr}")
+    ev = read_json(tmp)
+    tmp.unlink()
+    bodies = [{"name": b["name"], "volume_mm3": b["volume_mm3"], "closed": b["closed"],
+               "bbox_mm": [b["bbox"]["min"], b["bbox"]["max"]]} for b in ev["bodies"]]
+    volume = sum(b["volume_mm3"] for b in bodies)
+    values = {"volume_mm3": volume, "mass_g": volume * a.density, "density_g_mm3": a.density,
+              "bodies": len(bodies), "closed": all(b["closed"] for b in bodies)}
+    write_json(out, {"tool": "measure", "created": now(), "part": rel(part), "inputs": {rel(part): sha(part)},
+                     "versions": versions(), "values": values, "bodies": bodies})
+    print(json.dumps(values, indent=1))
+
+
 def cmd_fem_figure(a):
     import fem
     out = Path(a.out)
@@ -138,8 +272,11 @@ def cmd_cfd_run(a):
     cfg_path = scad_path(a.config)
     sets = dict(s.split("=", 1) for s in a.set)
     cfg = read_json(cfg_path)
+    refs = {}
     for k, v in sets.items():
-        cfg[k] = json.loads(v)
+        if v.startswith("@"):                     # a value taken from another result: @file:dotted.path
+            sets[k] = json.dumps(_ref(v[1:], refs))
+        cfg[k] = json.loads(sets[k])
     key = sha(json.dumps(cfg, sort_keys=True).encode())
     tag = a.tag or f"{cfg['name']}_{key[:8]}"
     res_dir = REPO / "sim" / "results" / tag
@@ -158,35 +295,196 @@ def cmd_cfd_run(a):
         for name in ("pressure", "velocity"):
             shutil.copy(res_dir / f"{name}.png", out / f"{name}.png")
         write_json(out / "result.json", {"tool": "cfd run", "created": now(), "cache_key": key, "config": cfg,
-                                         "inputs": {rel(cfg_path): sha(cfg_path), "config with overrides": key},
+                                         "inputs": {rel(cfg_path): sha(cfg_path), **refs,
+                                                    "config with overrides": key},
                                          "source": rel(res_dir), "summary": s})
     s = read_json(out / "result.json")["summary"]
-    print(json.dumps({k: s[k] for k in ("cells", "iterations", "sim_power_W", "ideal_power_W",
-                                        "power_ratio_sim_over_ideal", "power_drift_last_3_saves", "converged")}, indent=1))
+    keys = ("cells", "iterations", "thrust_N", "disk_thrust_N", "duct_thrust_N", "thrust_matched", "sim_power_W",
+            "ideal_power_W", "power_ratio_sim_over_ideal", "power_drift_last_3_saves", "converged",
+            "momentum_balance_error")
+    print(json.dumps({k: s[k] for k in keys if k in s}, indent=1))
+
+
+def cmd_cfd_average(a):
+    """Continue the sim case behind a `cfd run` result and store averaged power and thrust in DIR/average.json."""
+    out = Path(a.dir)
+    res = read_json(out / "result.json")
+    src = REPO / res["source"]
+    key = sha(json.dumps([res["cache_key"], a.iterations, a.every]).encode())
+    if a.force or not (out / "average.json").exists() or read_json(out / "average.json").get("cache_key") != key:
+        prior = src / "average.json"
+        if a.force or not prior.exists() or read_json(prior)["every"] != a.every or \
+                read_json(prior)["to_iteration"] - read_json(prior)["from_iteration"] != a.iterations:
+            r = sh(sys.executable, REPO / "sim" / "average.py", src, "--iterations", str(a.iterations),
+                   "--every", str(a.every))
+            if r.returncode:
+                sys.exit(f"averaging failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
+        write_json(out / "average.json", {"tool": "cfd average", "created": now(), "cache_key": key,
+                                          "inputs": {rel(out / "result.json"): sha(out / "result.json")},
+                                          "source": rel(src), "average": read_json(prior)})
+    avg = read_json(out / "average.json")["average"]
+    print(json.dumps({k: avg[k] for k in ("samples", "disk_thrust_N", "target_total_thrust_N", "power_W",
+                                          "total_thrust_N", "power_at_target_W")}, indent=1))
+
+
+def stored(arg):
+    """(db, iteration) for a store reference: PROJECT/PART/N, a legacy id, or a path inside a workspace.
+    (None, None) for an iteration folder of the file-based tools."""
+    if (Path(arg) / "criteria.json").exists():
+        return None, None
+    import store
+    db = store.connect()
+    return db, store.workspace_of(db, arg) or store.find(db, arg)
+
+
+def emit(data):
+    print(json.dumps(data, indent=1, ensure_ascii=False, default=str))
+
+
+def stdin_json():
+    text = sys.stdin.read()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as e:
+        sys.exit(json.dumps({"error": f"stdin is not JSON: {e}"}))
+
+
+def cmd_criteria_set(a):
+    import store
+    db, it = stored(a.iter)
+    store.set_criteria(db, it, sys.stdin.read())
+    emit({"iteration": store.address(it), "criteria": "set", "url": store.url(it, "criteria")})
 
 
 def cmd_criteria_lock(a):
-    import compose
-    compose.lock(a.iter)
-    print(read_json(Path(a.iter) / "criteria.lock.json"))
+    db, it = stored(a.iter)
+    if it is None:
+        import compose
+        compose.lock(a.iter)
+        print(read_json(Path(a.iter) / "criteria.lock.json"))
+        return
+    import store
+    emit({"iteration": store.address(it), **dict(store.lock_criteria(db, it))})
 
 
 def cmd_criteria_eval(a):
     import compose
-    rows = compose.evaluate(a.iter)
+    db, it = stored(a.iter)
+    if it is None:
+        rows = compose.evaluate(a.iter)
+    else:
+        import store
+        rows = store.evaluate(db, it)
     for r in rows:
         print(f"{r['id']:4} {r['result']:8} {r['measured']!s:24} limit {r['limit_text']}")
     print("verdict:", compose.verdict(rows))
 
 
 def cmd_report_check(a):
-    import compose
-    errs = compose.check(a.iter)
+    db, it = stored(a.iter)
+    if it is None:
+        import compose
+        errs = compose.check(a.iter)
+    else:
+        import store
+        errs = store.check(db, it)
     print("\n".join(errs) if errs else "ok: the report can be built")
     sys.exit(1 if errs else 0)
 
 
+def cmd_iter_new(a):
+    import store
+    db = store.connect()
+    it = store.new_iteration(db, a.project, a.part, parent=a.from_, source=a.source, source_format=a.format)
+    emit(store.show(db, store.address(it)))
+
+
+def cmd_iter_path(a):
+    import store
+    db, it = stored(a.iter)
+    print(store.checkout(db, it) if a.checkout else store.workspace(it))
+
+
+def cmd_iter_meta(a):
+    import store
+    db, it = stored(a.iter)
+    meta = store.set_meta(db, it, stdin_json())
+    emit({"iteration": store.address(it), "meta": sorted(meta), "url": store.url(it)})
+
+
+def cmd_dep_add(a):
+    import store
+    db, it = stored(a.iter)
+    store.add_dependency(db, it, store.find(db, a.on), a.role)
+    emit({"iteration": store.address(it), "depends_on": store.dependencies(db, it), "url": store.url(it)})
+
+
+def cmd_dep_rm(a):
+    import store
+    db, it = stored(a.iter)
+    store.remove_dependency(db, it, store.find(db, a.on))
+    emit({"iteration": store.address(it), "depends_on": store.dependencies(db, it), "url": store.url(it)})
+
+
+def cmd_sync(a):
+    import store
+    db, it = stored(a.iter)
+    emit({"iteration": store.address(it), "recorded": store.sync(db, it)})
+
+
+def split_key(ref):
+    if "#" not in ref:
+        sys.exit(json.dumps({"error": "give the block as PROJECT/PART/N#KEY"}))
+    return ref.split("#", 1)
+
+
+def cmd_block_add(a):
+    import store
+    db, it = stored(a.iter)
+    key = store.add_block(db, it, a.type, stdin_json(), after=a.after)
+    emit({"iteration": store.address(it), "block": key, "url": store.url(it, key)})
+
+
+def cmd_block_edit(a):
+    import store
+    ref, key = split_key(a.block)
+    db, it = stored(ref)
+    store.edit_block(db, it, key, stdin_json(), btype=a.type)
+    emit({"iteration": store.address(it), "block": key, "url": store.url(it, key)})
+
+
+def cmd_block_rm(a):
+    import store
+    ref, key = split_key(a.block)
+    db, it = stored(ref)
+    store.remove_block(db, it, key)
+    emit({"iteration": store.address(it), "removed": key})
+
+
+def cmd_block_list(a):
+    import store
+    db, it = stored(a.iter)
+    for b in store.blocks(db, it):
+        body = json.loads(b["body"])
+        label = body.get("title") or body.get("heading") or body.get("caption") or body.get("path") or ""
+        print(f"{b['key']:5} v{b['version']} {b['type']:12} {str(label)[:70]}")
+        if a.full:
+            print(json.dumps(body, indent=1, ensure_ascii=False))
+
+
+def cmd_review_add(a):
+    import store
+    db, it = stored(a.iter)
+    store.add_review(db, it, stdin_json(), kind="agent" if a.agent else "human")
+    emit({"iteration": store.address(it), "review": "added", "url": store.url(it, "review")})
+
+
 def cmd_report_build(a):
+    db, it = stored(a.iter)
+    if it is not None:
+        import web
+        print(web.build(db, it, a.out))
+        return
     import compose
     pdf, rows, v = compose.build(a.iter)
     for r in rows:
@@ -195,27 +493,81 @@ def cmd_report_build(a):
     print(pdf)
 
 
+def cmd_serve(a):
+    import web
+    web.serve(a.port)
+
+
+def cmd_store_import(a):
+    import store
+    db = store.connect()
+    it = store.import_folder(db, a.folder, a.project, a.part, a.number, parent=a.parent,
+                             source=a.source, source_format=a.format)
+    print(json.dumps(store.show(db, store.address(it)), indent=1, ensure_ascii=False))
+
+
+def cmd_show(a):
+    import store
+    out = store.show(store.connect(), a.iter)
+    if a.json:
+        print(json.dumps(out, indent=1, ensure_ascii=False))
+        return
+    print(f"{out['iteration']}  ({out['legacy_id']})  {out['title']}")
+    print(f"parent {out['parent']}  children {', '.join(out['children']) or '-'}  "
+          f"source {out['source']['path']} [{out['source']['format']}]")
+    for r in out["criteria"]:
+        print(f"  {r['id']:4} {r['result']:8} {r['shown']!s:10} limit {r['limit']}")
+    print(f"verdict: {out['verdict']}  blocks {out['blocks']}  files {out['files']}")
+    for e in out["problems"]:
+        print("problem:", e)
+
+
 # ---------------------------------------------------------------- parser
 
 def main():
     ap = argparse.ArgumentParser(prog="tool", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     top = ap.add_subparsers(dest="cmd", required=True)
 
-    p = top.add_parser("render", help="OpenSCAD image of a part or assembly")
-    p.add_argument("scad", help="SCAD file, absolute or relative to the repository")
+    p = top.add_parser("render", help="image of a part or assembly (OpenSCAD .scad or SolidCraft .json)")
+    p.add_argument("scad", help="SCAD file or SolidCraft script, absolute or relative to the repository")
     p.add_argument("--out", required=True)
     p.add_argument("--camera", default="0,0,0,55,0,25,0", help="OpenSCAD camera: tx,ty,tz,rx,ry,rz,dist")
+    p.add_argument("--view", default="iso", help="SolidCraft view: iso, front, back, top, bottom, left, right")
     p.add_argument("--size", default="1400,1000")
     p.set_defaults(fn=cmd_render)
 
+    p = top.add_parser("ratio", help="store one result value divided by another, for comparisons")
+    p.add_argument("name", help="entry name in OUT")
+    p.add_argument("a", help="numerator, file:dotted.path")
+    p.add_argument("b", help="denominator, file:dotted.path")
+    p.add_argument("--out", required=True, help="JSON file of ratios")
+    p.set_defaults(fn=cmd_ratio)
+
+    p = top.add_parser("calc", help="store an arithmetic result of reference values")
+    p.add_argument("name", help="entry name in OUT")
+    p.add_argument("expr", help="expression with + - * / **, min(), max() and the --var names, e.g. \"(m + 4 * d) * 9.81 / 4\"")
+    p.add_argument("--var", action="append", default=[], metavar="NAME=FILE:PATH")
+    p.add_argument("--unit", default="")
+    p.add_argument("--out", required=True)
+    p.set_defaults(fn=cmd_calc)
+
+    p = top.add_parser("measure", help="volume and mass of a SolidCraft part")
+    p.add_argument("part")
+    p.add_argument("--out", required=True)
+    p.add_argument("--density", type=float, default=0.00124, help="g/mm^3 (default: solid PLA, 0.00124)")
+    p.set_defaults(fn=cmd_measure)
+
     fem = top.add_parser("fem", help="structural analysis").add_subparsers(dest="sub", required=True)
     p = fem.add_parser("run", help="mesh and solve a load case",
-                       description="CASE JSON keys: part (SCAD) or stl; pitch_mm; material {E_MPa, poisson, "
+                       description="CASE JSON keys: part (.scad, or a SolidCraft .json script) or stl (and step); "
+                                   "mesh (voxel, the default, or tet: Gmsh C3D10 from STEP, needs a SolidCraft part); "
+                                   "pitch_mm (voxel) or size_mm (tet); material {E_MPa, poisson, "
                                    "density_g_mm3}; fixed [selector...]; load {nodes [selector...], force_N [x,y,z], "
                                    "torque_Nmm, torque_axis_xy}. Selector: {cylinder [x, y, r], z [z0, z1]}.")
     p.add_argument("case")
     p.add_argument("--out", required=True)
     p.add_argument("--pitch", type=float, help="override pitch_mm (for mesh checks)")
+    p.add_argument("--size", type=float, help="override size_mm, the largest tet edge (for mesh checks)")
     p.add_argument("--force", action="store_true", help="ignore the cache")
     p.set_defaults(fn=cmd_fem_run)
     p = fem.add_parser("metrics", help="list metrics")
@@ -241,29 +593,133 @@ def main():
     p = cfd.add_parser("run", help="actuator-disk CFD")
     p.add_argument("config", help="sim config JSON, e.g. sim/configs/bare_disk.json")
     p.add_argument("--out", required=True)
-    p.add_argument("--set", action="append", default=[], metavar="KEY=JSON")
+    p.add_argument("--set", action="append", default=[], metavar="KEY=JSON",
+                   help="override a config value; @file:dotted.path takes it from another result")
     p.add_argument("--tag", help="sim/results folder name")
     p.add_argument("--force", action="store_true")
     p.set_defaults(fn=cmd_cfd_run)
+    p = cfd.add_parser("average", help="continue a solved case at fixed thrust and average power and thrust")
+    p.add_argument("dir", help="a `cfd run` output folder")
+    p.add_argument("--iterations", type=int, default=3000)
+    p.add_argument("--every", type=int, default=50, help="iterations between averaged saves")
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(fn=cmd_cfd_average)
 
+    ITER = "PROJECT/PART/N, a path inside its workspace, or an iteration folder"
     cr = top.add_parser("criteria", help="acceptance criteria").add_subparsers(dest="sub", required=True)
+    p = cr.add_parser("set", help="intent, hypothesis and criteria as JSON on stdin (store only)")
+    p.add_argument("iter", help=ITER)
+    p.set_defaults(fn=cmd_criteria_set)
     p = cr.add_parser("lock")
-    p.add_argument("iter")
+    p.add_argument("iter", help=ITER)
     p.set_defaults(fn=cmd_criteria_lock)
     p = cr.add_parser("eval")
-    p.add_argument("iter")
+    p.add_argument("iter", help=ITER)
     p.set_defaults(fn=cmd_criteria_eval)
 
     rp = top.add_parser("report", help="compose the PDF").add_subparsers(dest="sub", required=True)
     p = rp.add_parser("check")
-    p.add_argument("iter")
+    p.add_argument("iter", help=ITER)
     p.set_defaults(fn=cmd_report_check)
     p = rp.add_parser("build")
-    p.add_argument("iter")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("--out", help="PDF path, for a store iteration (default: in its workspace)")
     p.set_defaults(fn=cmd_report_build)
 
+    p = top.add_parser("serve", help="local web view of the store (127.0.0.1); pages update live")
+    p.add_argument("--port", type=int, default=8765)
+    p.set_defaults(fn=cmd_serve)
+
+    st = top.add_parser("store", help="document store").add_subparsers(dest="sub", required=True)
+    p = st.add_parser("import", help="import an iteration folder as PROJECT/PART/NUMBER")
+    p.add_argument("folder")
+    p.add_argument("project")
+    p.add_argument("part")
+    p.add_argument("number", type=int)
+    p.add_argument("--parent", help="parent iteration, PROJECT/PART/NUMBER")
+    p.add_argument("--source", help="CAD source of the part, relative to the repository")
+    p.add_argument("--format", choices=["scad", "solidcraft"], help="format of --source")
+    p.set_defaults(fn=cmd_store_import)
+
+    p = top.add_parser("show", help="an iteration from the store: tree, criteria, verdict, problems")
+    p.add_argument("iter", help="PROJECT/PART/NUMBER or a legacy id such as quad-0004")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_show)
+
+    it = top.add_parser("iter", help="iterations in the store").add_subparsers(dest="sub", required=True)
+    p = it.add_parser("new", help="next iteration of a part; prints its workspace")
+    p.add_argument("project")
+    p.add_argument("part")
+    p.add_argument("--from", dest="from_", type=int, help="parent iteration number, for a branch")
+    p.add_argument("--source", help="CAD source of the part, relative to the repository")
+    p.add_argument("--format", choices=["scad", "solidcraft"], help="format of --source")
+    p.set_defaults(fn=cmd_iter_new)
+    p = it.add_parser("path", help="workspace folder of an iteration")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("--checkout", action="store_true", help="copy the stored files, and each dependency's under deps/PROJECT/PART/N/, into it first")
+    p.set_defaults(fn=cmd_iter_path)
+    p = it.add_parser("meta", help="title, subject, prepared_by, summary, previous as JSON on stdin")
+    p.add_argument("iter", help=ITER)
+    p.set_defaults(fn=cmd_iter_meta)
+
+    dp = top.add_parser("dep", help="iterations an iteration uses; reference their files as "
+                        "{{@PROJECT/PART/N/file:key}}").add_subparsers(dest="sub", required=True)
+    p = dp.add_parser("add", help="record that ITER uses ON (fixed once ITER's criteria are locked)")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("on", help="PROJECT/PART/NUMBER")
+    p.add_argument("--role", help="what it is used for, e.g. 'left tilt joint'")
+    p.set_defaults(fn=cmd_dep_add)
+    p = dp.add_parser("rm")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("on", help="PROJECT/PART/NUMBER")
+    p.set_defaults(fn=cmd_dep_rm)
+
+    p = top.add_parser("sync", help="record new or changed workspace files (analysis commands do this)")
+    p.add_argument("iter", help=ITER)
+    p.set_defaults(fn=cmd_sync)
+
+    bl = top.add_parser("block", help="report blocks in the store").add_subparsers(dest="sub", required=True)
+    p = bl.add_parser("add", help="block keys as JSON on stdin, e.g. {\"heading\": .., \"body\": ..}")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("--type", required=True)
+    p.add_argument("--after", help="key of the block to insert after (default: at the end)")
+    p.set_defaults(fn=cmd_block_add)
+    p = bl.add_parser("edit", help="replace a block's keys with JSON on stdin; old versions are kept")
+    p.add_argument("block", help="PROJECT/PART/N#KEY")
+    p.add_argument("--type")
+    p.set_defaults(fn=cmd_block_edit)
+    p = bl.add_parser("rm")
+    p.add_argument("block", help="PROJECT/PART/N#KEY")
+    p.set_defaults(fn=cmd_block_rm)
+    p = bl.add_parser("list")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("--full", action="store_true", help="print each block's keys")
+    p.set_defaults(fn=cmd_block_list)
+
+    rv = top.add_parser("review", help="reviewer decisions").add_subparsers(dest="sub", required=True)
+    p = rv.add_parser("add", help="decision, criteria_comment, changes, reviewer, date as JSON on stdin")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("--agent", action="store_true", help="the reviewer is an agent")
+    p.set_defaults(fn=cmd_review_add)
+
     a = ap.parse_args()
-    a.fn(a)
+    import sqlite3
+    try:
+        a.fn(a)
+    except (ValueError, KeyError, sqlite3.DatabaseError) as e:
+        sys.exit(json.dumps({"error": str(e).strip("'\"")}))
+    autosync(a)
+
+
+def autosync(a):
+    """After a command that wrote into an iteration workspace, record its files in the store."""
+    import store
+    targets = [t for t in (getattr(a, "out", None), getattr(a, "dir", None), os.getcwd()) if t]
+    work = (store.ROOT / "work").resolve()
+    t = next((t for t in targets if Path(t).resolve().is_relative_to(work)), None)
+    if t:
+        db = store.connect()
+        store.sync(db, store.workspace_of(db, t))
 
 
 if __name__ == "__main__":
