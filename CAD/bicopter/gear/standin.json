@@ -3,28 +3,112 @@
   "command": "solid.box",
   "params": {
    "center": [
+    40,
     0,
-    0,
-    -95
+    -104
    ],
-   "length": 120,
-   "width": 150,
-   "height": 10,
-   "body_name": "gear"
+   "length": 8,
+   "width": 156,
+   "height": 4,
+   "body_name": "bar_f"
   }
  },
  {
   "command": "material.create",
   "params": {
-   "name": "standin_gear",
-   "density_g_cm3": 0.08333333333333333
+   "name": "standin_bar_f",
+   "density_g_cm3": 0.6009615384615385
   }
  },
  {
   "command": "material.assign",
   "params": {
-   "bodies": "gear",
-   "material": "standin_gear"
+   "bodies": "bar_f",
+   "material": "standin_bar_f"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    -40,
+    0,
+    -104
+   ],
+   "length": 8,
+   "width": 156,
+   "height": 4,
+   "body_name": "bar_a"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_bar_a",
+   "density_g_cm3": 0.6009615384615385
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "bar_a",
+   "material": "standin_bar_a"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    74,
+    -108
+   ],
+   "length": 160,
+   "width": 8,
+   "height": 4,
+   "body_name": "skid_r"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_skid_r",
+   "density_g_cm3": 0.625
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "skid_r",
+   "material": "standin_skid_r"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    -74,
+    -108
+   ],
+   "length": 160,
+   "width": 8,
+   "height": 4,
+   "body_name": "skid_l"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_skid_l",
+   "density_g_cm3": 0.625
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "skid_l",
+   "material": "standin_skid_l"
   }
  }
 ]

@@ -4,12 +4,12 @@
   "params": {
    "base": [
     0,
-    -72.0,
-    10
+    -41.0,
+    11.5
    ],
    "axis": "Y",
    "radius": 5.0,
-   "height": 144.0,
+   "height": 82.0,
    "body_name": "boom"
   }
  },
@@ -17,7 +17,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_boom",
-   "density_g_cm3": 2.210485320720769
+   "density_g_cm3": 1.133493741044718
   }
  },
  {
@@ -32,27 +32,55 @@
   "params": {
    "center": [
     0,
-    50,
-    15
+    39.5,
+    -58.5
    ],
-   "length": 30,
-   "width": 15,
-   "height": 5,
-   "body_name": "esc_r"
+   "length": 90,
+   "width": 3,
+   "height": 87,
+   "body_name": "bulkhead_r"
   }
  },
  {
   "command": "material.create",
   "params": {
-   "name": "standin_esc_r",
-   "density_g_cm3": 3.555555555555556
+   "name": "standin_bulkhead_r",
+   "density_g_cm3": 0.3831417624521073
   }
  },
  {
   "command": "material.assign",
   "params": {
-   "bodies": "esc_r",
-   "material": "standin_esc_r"
+   "bodies": "bulkhead_r",
+   "material": "standin_bulkhead_r"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    -7.5,
+    39.5,
+    -6.75
+   ],
+   "length": 45,
+   "width": 3,
+   "height": 46.5,
+   "body_name": "upper_r"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_upper_r",
+   "density_g_cm3": 0.6371963361210673
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "upper_r",
+   "material": "standin_upper_r"
   }
  },
  {
@@ -60,27 +88,55 @@
   "params": {
    "center": [
     0,
-    -50,
-    15
+    -39.5,
+    -58.5
    ],
-   "length": 30,
-   "width": 15,
-   "height": 5,
-   "body_name": "esc_l"
+   "length": 90,
+   "width": 3,
+   "height": 87,
+   "body_name": "bulkhead_l"
   }
  },
  {
   "command": "material.create",
   "params": {
-   "name": "standin_esc_l",
-   "density_g_cm3": 3.555555555555556
+   "name": "standin_bulkhead_l",
+   "density_g_cm3": 0.3831417624521073
   }
  },
  {
   "command": "material.assign",
   "params": {
-   "bodies": "esc_l",
-   "material": "standin_esc_l"
+   "bodies": "bulkhead_l",
+   "material": "standin_bulkhead_l"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    -7.5,
+    -39.5,
+    -6.75
+   ],
+   "length": 45,
+   "width": 3,
+   "height": 46.5,
+   "body_name": "upper_l"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_upper_l",
+   "density_g_cm3": 0.6371963361210673
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "upper_l",
+   "material": "standin_upper_l"
   }
  },
  {
@@ -88,27 +144,55 @@
   "params": {
    "center": [
     0,
-    0,
-    70
+    39.5,
+    -43
    ],
-   "length": 30,
-   "width": 30,
-   "height": 80,
-   "body_name": "gps_mast"
+   "length": 90,
+   "width": 3,
+   "height": 20,
+   "body_name": "hardware_r"
   }
  },
  {
   "command": "material.create",
   "params": {
-   "name": "standin_gps_mast",
-   "density_g_cm3": 0.2777777777777778
+   "name": "standin_hardware_r",
+   "density_g_cm3": 0.5555555555555556
   }
  },
  {
   "command": "material.assign",
   "params": {
-   "bodies": "gps_mast",
-   "material": "standin_gps_mast"
+   "bodies": "hardware_r",
+   "material": "standin_hardware_r"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    -39.5,
+    -43
+   ],
+   "length": 90,
+   "width": 3,
+   "height": 20,
+   "body_name": "hardware_l"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_hardware_l",
+   "density_g_cm3": 0.5555555555555556
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "hardware_l",
+   "material": "standin_hardware_l"
   }
  }
 ]

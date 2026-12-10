@@ -1,4 +1,4 @@
-"""Write the bicopter's first-iteration stand-in parts as SolidCraft scripts: <part>/standin.json.
+"""Write the bicopter's stand-in parts as SolidCraft scripts: <part>/standin.json.
 
 Each body is a block (or the real v3 duct, for the pod) whose material density makes its mass the budget
 mass, so assembly mass properties and clearances come out of SolidCraft. Parts are authored in place
@@ -41,7 +41,13 @@ def pod():
     cmds = duct[:-1] + body("shroud", P.DUCT_MASS, dict(duct[-1], params=dict(duct[-1]["params"], body_name="shroud")),
                             DUCT_VOLUME)
     m, c, _ = P.STANDINS["tilt-pod"]["motor_prop"]
-    return cmds + cyl("motor_prop", m, [0, 0, -15], "Z", P.motor_d / 2, 30)
+    cmds += cyl("motor_prop", m, [0, 0, -15], "Z", P.motor_d / 2, 30)
+    for b, (m, c, s) in P.STANDINS["tilt-pod"].items():
+        if b == "axle":
+            cmds += cyl(b, m, [0, -62, 0], "Y", P.axle_d / 2, 12)
+        elif b != "motor_prop":
+            cmds += box(b, m, c, s)
+    return cmds
 
 
 def part(name):

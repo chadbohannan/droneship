@@ -5,6 +5,90 @@
    "center": [
     0,
     0,
+    -96
+   ],
+   "length": 90,
+   "width": 76,
+   "height": 2,
+   "body_name": "floor"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_floor",
+   "density_g_cm3": 0.2192982456140351
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "floor",
+   "material": "standin_floor"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    44,
+    0,
+    -73
+   ],
+   "length": 2,
+   "width": 76,
+   "height": 46,
+   "body_name": "web_f"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_web_f",
+   "density_g_cm3": 0.28604118993135014
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "web_f",
+   "material": "standin_web_f"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    -44,
+    0,
+    -73
+   ],
+   "length": 2,
+   "width": 76,
+   "height": 46,
+   "body_name": "web_a"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_web_a",
+   "density_g_cm3": 0.28604118993135014
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "web_a",
+   "material": "standin_web_a"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    0,
     -80
    ],
    "length": 75,

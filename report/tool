@@ -18,7 +18,7 @@ current directory. Run `tool <command> -h` for details.
   report check ITER                         list problems that would block a build
   report build ITER                         render report.json to ITER/<id>-report.pdf
   report build PROJECT/PART/N [--out PDF]   render a store iteration to a PDF in its workspace
-  serve [--port 8765]                       local web view of the store; open pages update live
+  serve [--port 8765] [--host 0.0.0.0]      local web view of the store; open pages update live
   store import FOLDER PROJECT PART N        import an iteration folder into the document store
   show PROJECT/PART/N [--json]              an iteration from the store: tree, criteria, verdict
 """
@@ -510,7 +510,7 @@ def cmd_report_build(a):
 
 def cmd_serve(a):
     import web
-    web.serve(a.port)
+    web.serve(a.port, a.host)
 
 
 def cmd_store_import(a):
@@ -641,8 +641,9 @@ def main():
     p.add_argument("--out", help="PDF path, for a store iteration (default: in its workspace)")
     p.set_defaults(fn=cmd_report_build)
 
-    p = top.add_parser("serve", help="local web view of the store (127.0.0.1); pages update live")
+    p = top.add_parser("serve", help="web view of the store; pages update live")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--host", default="127.0.0.1", help="bind address; 0.0.0.0 serves on all interfaces")
     p.set_defaults(fn=cmd_serve)
 
     st = top.add_parser("store", help="document store").add_subparsers(dest="sub", required=True)

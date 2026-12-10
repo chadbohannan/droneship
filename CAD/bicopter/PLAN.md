@@ -23,7 +23,7 @@ The balloon later carries most of the weight (see Balloon craft); until then eve
 
 | # | Requirement | Value | Source |
 |---|-------------|-------|--------|
-| R0 | All-up mass without balloon | 580 g or less | Mass budget; hover power ∝ mass^1.5 |
+| R0 | All-up mass without balloon | 600 g or less for now; the budget below targets 580 g | Mass budget; hover power ∝ mass^1.5 |
 | R1 | Rotor centre span | 266 mm (±133 mm) | Test-bench build; `bicopter.json` |
 | R2 | Tilt range, commanded | ±40° without balloon; a software setting | `bicopter.json` `tilt.max_deg` |
 | R3 | Tilt range, hardware | Joint, servo travel, wiring loop and clearance for ±90°; mechanical stops at ±95° | With the balloon, sideways force at ±40° is limited to net weight × tan 40°, about 0.58 N at 90% buoyancy (wind hold about 1.6 m/s). Tilting toward ±90° turns spare rotor thrust into sideways force. See Balloon craft |
@@ -78,7 +78,7 @@ Front view:
 
 ```
  [ pod ]═axle═[brg brg]─cpl─servo  ESC ═══ boom ═══ ESC  servo─cpl─[brg brg]═axle═[ pod ]  z ≈ 0
-                                     GPS mast above the boom centre
+                                     GPS stuck to a flat pad on the boom centre
                               ┌──────────────┐
                               │ Navio2 + Pi  │   z ≈ 20–55 mm, soft mounts
                               │ PM, BEC, Rx  │
@@ -144,7 +144,7 @@ servo ─ spline ─ aluminium clamping horn ═bolts═ beam coupling ─ axle 
 
 ### 7. Later: balloon and load fixtures
 
-- Balloon mount on the boom centre, about 150 mm above the axis (R14); shares the GPS mast position, so the mast moves up the balloon mount.
+- Balloon mount on the boom centre, about 150 mm above the axis (R14); shares the boom centre with the GPS pad, so the GPS moves to the balloon mount's top.
 - Load hook under the battery rail with adjustable hang.
 - Both bolt to existing parts.
 
@@ -156,7 +156,7 @@ servo ─ spline ─ aluminium clamping horn ═bolts═ beam coupling ─ axle 
                                 ├─ 16 AWG pair along boom ─ cap ─ ESC L ─ 3 phase wires ─ motor L
                                 └─ servo BEC (6–7.4 V) ─ servo R, servo L power
  Navio2 rail: ESC signals (ch 1, 2), servo signals and ground (ch 3, 4); no BEC on the rail
- Navio2 serial/I²C: external GPS and compass on the mast
+ Navio2 serial: external GPS on the boom pad
 ```
 
 | Item | Choice | Reason |
@@ -166,7 +166,7 @@ servo ─ spline ─ aluminium clamping horn ═bolts═ beam coupling ─ axle 
 | ESC capacitor | One low-ESR capacitor (about 470 µF, 35 V) at each ESC | Battery leads are about 150 mm long |
 | Wire | 16 AWG battery leads, 18 AWG phase wires, silicone insulation | Flexes in the tilt service loop |
 | Servo supply | Dedicated BEC, 5 A or more, set to the servo's rated voltage (6–7.4 V), wired to the servo power pins directly | The Navio2 servo rail must stay at 5.3 V or below; fast servos reach their rated speed only at 6–7.4 V; keeps servo current spikes off the Pi |
-| Compass | External GPS and compass on the mast; onboard compass disabled once the external one is calibrated | R13. The onboard compass sits about 30 mm from 10–60 A of battery current |
+| Compass | Navio2's onboard compass, the flight controller hung below the battery, away from the servos and ESCs; GPS adhesive-mounted on the boom-top pad | R13. The onboard compass sits about 30 mm from 10–60 A of battery current |
 | Receiver | In the tray, antennas out the sides clear of the ducts | |
 | First power-up | Through a smoke stopper, props off | |
 | Low-battery failsafe | ArduPilot battery failsafe set to keep the R16 reserve | Set from the no-balloon power, not the balloon cruise power |
@@ -184,11 +184,11 @@ servo ─ spline ─ aluminium clamping horn ═bolts═ beam coupling ─ axle 
 | Tray with soft mounts | 25 g | Estimate |
 | Raspberry Pi 3B and Navio2 | 69 g | Estimate. Weigh them |
 | ESCs (2) | 16 g | Estimate |
-| Receiver; GPS and compass with mast | 25 g | Estimate |
+| Receiver; GPS with pad | 25 g | Estimate |
 | Power module, servo BEC, XT60, leads | 35 g | Estimate |
 | Battery 4S 1550 | 180 g | Estimate. Weigh it |
 | Landing gear | 15 g | Estimate |
-| **Total** | **577 g** | R0: 580 g or less |
+| **Total** | **577 g** | R0: 600 g or less for now (580 g target) |
 
 `sim/bicopter/bicopter.json` carries these items at their planned positions. Each weighed value replaces its estimate there.
 

@@ -242,8 +242,8 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
-def serve(port):
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+def serve(port, host="127.0.0.1"):
+    srv = ThreadingHTTPServer((host, port), Handler)
     srv.daemon_threads = True
-    print(f"http://127.0.0.1:{port}/  (store {store.ROOT})", flush=True)
+    print(f"http://{host}:{port}/  (store {store.ROOT})", flush=True)
     srv.serve_forever()

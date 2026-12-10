@@ -5,11 +5,11 @@
    "center": [
     0,
     0,
-    -45
+    -32.5
    ],
    "length": 90,
-   "width": 70,
-   "height": 70,
+   "width": 76,
+   "height": 35,
    "body_name": "tray"
   }
  },
@@ -17,7 +17,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_tray",
-   "density_g_cm3": 0.05668934240362812
+   "density_g_cm3": 0.050125313283208024
   }
  },
  {
@@ -31,9 +31,65 @@
   "command": "solid.box",
   "params": {
    "center": [
+    40,
+    0,
+    -8.5
+   ],
+   "length": 25,
+   "width": 25,
+   "height": 13,
+   "body_name": "gps_pedestal"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_gps_pedestal",
+   "density_g_cm3": 0.3076923076923077
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "gps_pedestal",
+   "material": "standin_gps_pedestal"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    40,
+    0,
+    1.5
+   ],
+   "length": 25,
+   "width": 25,
+   "height": 7,
+   "body_name": "gps"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_gps",
+   "density_g_cm3": 3.8857142857142857
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "gps",
+   "material": "standin_gps"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
     0,
     0,
-    -40
+    -29
    ],
    "length": 85,
    "width": 56,
@@ -61,11 +117,11 @@
    "center": [
     0,
     0,
-    -35
+    -47
    ],
    "length": 60,
-   "width": 120,
-   "height": 30,
+   "width": 60,
+   "height": 6,
    "body_name": "power_wiring"
   }
  },
@@ -73,7 +129,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_power_wiring",
-   "density_g_cm3": 0.16203703703703703
+   "density_g_cm3": 1.6203703703703702
   }
  },
  {
@@ -87,12 +143,12 @@
   "command": "solid.box",
   "params": {
    "center": [
+    37.5,
     0,
-    0,
-    -40
+    -47.5
    ],
-   "length": 20,
-   "width": 15,
+   "length": 15,
+   "width": 20,
    "height": 5,
    "body_name": "receiver"
   }

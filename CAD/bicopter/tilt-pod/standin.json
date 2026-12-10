@@ -123,7 +123,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_shroud",
-   "density_g_cm3": 1.612705227222748
+   "density_g_cm3": 1.2901641817781986
   }
  },
  {
@@ -159,6 +159,90 @@
   "params": {
    "bodies": "motor_prop",
    "material": "standin_motor_prop"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    0,
+    -1.5
+   ],
+   "length": 10,
+   "width": 105,
+   "height": 4,
+   "body_name": "beam"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_beam",
+   "density_g_cm3": 1.1904761904761907
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "beam",
+   "material": "standin_beam"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    -33,
+    -4
+   ],
+   "length": 10,
+   "width": 30,
+   "height": 5,
+   "body_name": "esc"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_esc",
+   "density_g_cm3": 5.333333333333333
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "esc",
+   "material": "standin_esc"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    0,
+    -62,
+    0
+   ],
+   "axis": "Y",
+   "radius": 2.0,
+   "height": 12,
+   "body_name": "axle"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_axle",
+   "density_g_cm3": 13.262911924324612
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "axle",
+   "material": "standin_axle"
   }
  }
 ]
