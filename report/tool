@@ -14,13 +14,20 @@ current directory. Run `tool <command> -h` for details.
   cfd run CONFIG --out DIR [--set k=v]      axisymmetric actuator-disk CFD, with or without a duct, via sim/run.py
   cfd average DIR                           continue a solved case at fixed thrust and average its power (sim/average.py)
   criteria lock ITER                        freeze criteria.json before running analyses
+  criteria drop ITER ID REASON              why a criterion of the parent iteration is no longer checked
   criteria eval ITER                        evaluate criteria against current results
+  run ITER [--only TEXT] [--project]        run the iteration's plan, cases/plan.json, for real (see trials.py)
+  try ITER NAME [--set POD.wall=1.0]        run the plan on a variant in a scratch copy; nothing in the design changes
+  trials ITER [NAME --restore DIR]          the variants tried, side by side; write one's design files to DIR
+  faults ITER [--only TEXT] [--again]       put the plan's deliberate faults in a copy: each must fail its criterion
+  ranges ITER [--only ID] [--full]          test the ends of each estimate's range and rank what to measure
   report check ITER                         list problems that would block a build
   report build ITER                         render report.json to ITER/<id>-report.pdf
   report build PROJECT/PART/N [--out PDF]   render a store iteration to a PDF in its workspace
   serve [--port 8765] [--host 0.0.0.0]      local web view of the store; open pages update live
   store import FOLDER PROJECT PART N        import an iteration folder into the document store
-  show PROJECT/PART/N [--json]              an iteration from the store: tree, criteria, verdict
+  show PROJECT/PART/N [--json]              an iteration from the store: what its parent left to do, criteria, verdict
+  compare PROJECT/PART/N [BASE]             metrics, parameters and source files against its parent or BASE
 """
 import argparse
 import inspect
@@ -36,9 +43,13 @@ from common import REPO, cached, now, read_json, rel, sh, sha, write_json  # noq
 
 
 def versions():
-    v = {"OpenSCAD": sh("openscad", "--version").stderr.strip().replace("OpenSCAD version ", "")}
-    m = re.search(r"Version (\S+)", sh("ccx", "-v").stdout)
-    v["CalculiX"] = m.group(1) if m else "unknown"
+    """Versions of the programs installed here; one that is missing is left out."""
+    v = {}
+    if shutil.which("openscad"):
+        v["OpenSCAD"] = sh("openscad", "--version").stderr.strip().replace("OpenSCAD version ", "")
+    if shutil.which("ccx"):
+        m = re.search(r"Version (\S+)", sh("ccx", "-v").stdout)
+        v["CalculiX"] = m.group(1) if m else "unknown"
     if shutil.which("gmsh"):
         v["Gmsh"] = sh("gmsh", "--version").stderr.strip() or sh("gmsh", "--version").stdout.strip()
     exe = os.environ.get("SOLIDCRAFT_CLI") or shutil.which("solidcraft-cli")
@@ -135,14 +146,15 @@ def cmd_fem_run(a):
         if step:
             shutil.copy(scad_path(case["step"]), step)
     geo = fem.geometry_hash(stl)
-    key = geo + sha(json.dumps(case, sort_keys=True).encode())
+    solver = sha(fem.__file__)
+    key = geo + sha(json.dumps(case, sort_keys=True).encode()) + solver
     if cached(out, key) and (out / "result.npz").exists() and not a.force:
         print(json.dumps(read_json(out / "result.json")["summary"], indent=1))
         print(f"cached: {out}", file=sys.stderr)
         return
     (out / "metrics.json").unlink(missing_ok=True)  # metrics of an old solve no longer apply
     summary = fem.solve(stl, case, out, step)
-    inputs = {"case": sha(json.dumps(case, sort_keys=True).encode()), "geometry": geo}
+    inputs = {"case": sha(json.dumps(case, sort_keys=True).encode()), "geometry": geo, rel(fem.__file__): solver}
     if "part" in case:
         inputs = {rel(scad_path(case["part"])): sha(scad_path(case["part"])), **inputs}
     write_json(out / "result.json", {"tool": "fem run", "created": now(), "cache_key": key, "case": case,
@@ -356,6 +368,15 @@ def cmd_criteria_set(a):
     emit({"iteration": store.address(it), "criteria": "set", "url": store.url(it, "criteria")})
 
 
+def cmd_criteria_get(a):
+    import store
+    db, it = stored(a.iter)
+    doc = store.criteria(db, it)
+    if doc is None:
+        raise ValueError(f"{store.address(it)} has no criteria")
+    emit(doc)
+
+
 def cmd_criteria_lock(a):
     db, it = stored(a.iter)
     if it is None:
@@ -367,6 +388,13 @@ def cmd_criteria_lock(a):
     emit({"iteration": store.address(it), **dict(store.lock_criteria(db, it))})
 
 
+def cmd_criteria_drop(a):
+    import store
+    db, it = stored(a.iter)
+    store.drop_criterion(db, it, a.id, a.reason)
+    emit({"iteration": store.address(it), "dropped_criteria": store.unchecked(db, it)})
+
+
 def cmd_criteria_eval(a):
     import compose
     db, it = stored(a.iter)
@@ -374,10 +402,119 @@ def cmd_criteria_eval(a):
         rows = compose.evaluate(a.iter)
     else:
         import store
+        store.refresh(db, it)
         rows = store.evaluate(db, it)
     for r in rows:
-        print(f"{r['id']:4} {r['result']:8} {r['measured']!s:24} limit {r['limit_text']}")
+        print(f"{r['id']:4} {r['result']:11} {r['measured']!s:24} limit {r['limit_text']}")
+    if it is not None and not db.execute("SELECT locked_at FROM criteria WHERE iteration_id=? AND locked_at IS NOT NULL", (it["id"],)).fetchone():
+        print("no verdict: the criteria are a draft")
+        return
     print("verdict:", compose.verdict(rows))
+
+
+def cmd_run(a):
+    import store
+    import trials
+    db, it = stored(a.iter)
+    if store.frozen(db, it):
+        raise ValueError(f"{store.address(it)} is history; start a new iteration")
+    check = trials.plan(it)["project"]
+    if a.project and not check:
+        raise ValueError(f"CAD/{it['project_id']}/requirements.json names no check")
+    steps = check if a.project else trials.pick(trials.plan(it)["steps"], a.only)
+    if not steps:
+        raise ValueError(f"{store.address(it)} has no plan: write its steps to {store.workspace(it) / 'cases/plan.json'} (see trials.py)")
+    failed, log = trials.run_steps(REPO, store.workspace(it), steps, say=lambda s: print(s, flush=True))
+    store.sync(db, it)
+    if failed:
+        sys.exit(f"stopped at: {failed}\n{log}")
+    cmd_criteria_eval(a)
+    for r in store.uncovered(db, it):
+        print(f"{r['id']} {r['result']} {r['measured']!s} limit {r['limit_text']} (craft requirement, not a criterion here)")
+
+
+def cmd_try(a):
+    import trials
+    db, it = stored(a.iter)
+    if "/" in a.name:
+        raise ValueError("a trial's name cannot contain /")
+    t = trials.run(db, it, a.name, dict(s.split("=", 1) for s in a.set), a.note, a.only, say=lambda s: print(s, file=sys.stderr, flush=True))
+    if t["failed_step"]:
+        print(f"stopped at: {t['failed_step']}\n{t['log']}", file=sys.stderr)
+    print_trials(db, it)
+
+
+def cmd_trials(a):
+    import store
+    import trials
+    db, it = stored(a.iter)
+    if a.restore:
+        t = next((t for t in store.trials(db, it) if t["name"] == a.name), None)
+        if t is None:
+            raise ValueError(f"no trial named {a.name}")
+        print(trials.restore(db, t, a.restore))
+        return
+    print_trials(db, it)
+
+
+def print_trials(db, it):
+    """One column per variant, one row per criterion; `*` marks a failure."""
+    import store
+    from common import format_value
+    ts = store.trials(db, it)
+    if not ts:
+        print("no trials")
+        return
+    now = store.evaluate(db, it) + store.uncovered(db, it)
+    cols = [("now", {r["id"]: (format_value(r["measured"], r.get("fmt")) if r["measured"] is not None else "-", r["result"]) for r in now})]
+    cols += [(t["name"], {r["id"]: (r["shown"] or "-", r["result"]) for r in store.trial_rows(db, it, t)}) for t in ts]
+    w = [max(len(n), 8) + 2 for n, _ in cols]
+    print(" " * 54 + "".join(n.rjust(k) for (n, _), k in zip(cols, w)))
+    for r in now:
+        print(f"{r['id']:8.8} {r['text'][:28]:28} {r['limit_text'][:16]:16}" + "".join(
+            ((v := c[r["id"]])[0] + ("*" if v[1] == "fail" else " ")).rjust(k) for (_, c), k in zip(cols, w)))
+    for t in ts:
+        said = [n + (f" = {x}" if x else "") for n, x, _ in store.trial_changes(db, it, t)]
+        print(f"{t['name']}: " + ("; ".join(said[:6]) + (f"; and {len(said) - 6} more" if len(said) > 6 else "") or "the design as it is")
+              + (f"  [{t['note']}]" if t["note"] else "") + (f"  stopped at {t['failed_step']}" if t["failed_step"] else ""))
+
+
+def cmd_faults(a):
+    import store
+    import trials
+    db, it = stored(a.iter)
+    fs = store.faults(db, it) if a.list else trials.faults(db, it, a.only, lambda s: print(s, file=sys.stderr, flush=True), a.again)
+    for f in fs:
+        print(f"{'caught' if f['caught'] else 'MISSED':7} {f['criterion']:4} {f['now'] or '-':>8} -> {f['shown'] or 'no result':>9}  limit {f['limit']:12} {f['name']}"
+              + (f"  (not the check of the present results: {'; '.join(f['stale'])})" if f["stale"] else "") + (f"  (stopped at {f['stopped']})" if f["stopped"] else ""))
+    never = store.never_failed(db, it)
+    if never:
+        print(f"never made to fail: {', '.join(never)}")
+    sys.exit(1 if any(not f["caught"] for f in fs) else 0)
+
+
+def cmd_ranges(a):
+    import estimates
+    import trials
+    db, it = stored(a.iter)
+    fx = estimates.effects(db, it) if a.list else trials.ranges(db, it, a.only, a.again, lambda s: print(s, file=sys.stderr, flush=True), a.full)
+    if not fx["estimates"]:
+        print(f"CAD/{it['project_id']}/estimates.json lists no estimates (format in report/estimates.py)")
+        return
+    print("what to settle first: the estimates by the results they could overturn, then by the share of a margin they use up")
+    for e in fx["estimates"]:
+        x = e["effects"][0] if e["effects"] else None
+        share = "-" if not x else "over" if x["used"] > 20 else f"{100 * x['used']:.0f}%"
+        print(f"{share:>5}  {e['id']:20} {estimates.amount(e, e['value'])} ({estimates.amount(e, e['low'])} to {estimates.amount(e, e['high'])})")
+        for y in e["effects"]:
+            if y["flips"] or y is x:
+                print(f"         {'OVERTURNS ' if y['flips'] else ''}{estimates.said(y, e['quantity'])}")
+        for line in estimates.how(e):
+            print(f"         {line}")
+    print("all at their worse ends:")
+    for c in fx["criteria"]:
+        print(f"  {c['id']:12} {c['now']:>8} -> {c['sum']:>8} added up{' FAIL' if c['sum_fails'] else ''}, {c['root']:>8} root sum of squares{' FAIL' if c['root_fails'] else ''}"
+              + (f", {c['run']} run{' FAIL' if c['run_fails'] else ''}" if c["run"] else "") + f"  limit {c['limit']}  {c['text'][:50]}")
 
 
 def cmd_report_check(a):
@@ -387,7 +524,10 @@ def cmd_report_check(a):
         errs = compose.check(a.iter)
     else:
         import store
+        store.refresh(db, it)
         errs = store.check(db, it)
+        for w in store.warnings(db, it):
+            print("warning:", w)
     print("\n".join(errs) if errs else "ok: the report can be built")
     sys.exit(1 if errs else 0)
 
@@ -410,8 +550,60 @@ def cmd_iter_new(a):
     import store
     db = store.connect()
     project, part = part_of(a.folder)
-    it = store.new_iteration(db, project, part, parent=a.from_, source=a.source, source_format=a.format)
+    it = store.new_iteration(db, project, part, parent=a.from_, source=a.source, source_format=a.format, root=a.root)
+    up = store.parent(db, it)
+    if up and not store.source_rows(db, up):
+        print(f"note: {store.address(up)} has no source snapshot to compare with. If the CAD files are still as it "
+              f"left them, run `tool iter snapshot {store.address(up)}` before editing", file=sys.stderr)
     emit(store.show(db, store.address(it)))
+
+
+def cmd_iter_snapshot(a):
+    import store
+    db, it = stored(a.iter)
+    emit({"iteration": store.address(it), "source_files": store.snapshot(db, it, a.track)})
+
+
+def cmd_compare(a):
+    import sources
+    import store
+    db, it = stored(a.iter)
+    base = stored(a.base)[1] if a.base else store.parent(db, it)
+    if base is None:
+        raise ValueError(f"{store.address(it)} has no parent: name the iteration to compare with")
+    if a.diff:
+        print(sources.unified(store.source_text(db, base), store.source_text(db, it)))
+        return
+    c = store.compare(db, it, base, a.all)
+    if a.json:
+        emit(c)
+        return
+    from common import format_value
+    from compose import signed
+    val = lambda v, fmt=None: "-" if v is None else format_value(v, fmt)  # noqa: E731
+    print(f"{c['base']} -> {c['iteration']}")
+    for m in c["metrics"]:
+        change = "" if m["change"] is None else f"{signed(m['change'], m['fmt'])} {m['trend']}"
+        pct = "" if m["margin_pct"] is None else f"margin {m['margin_pct']:+.1f}%"
+        lim = f"limit {m['limit']}" + (f" (was {m['base_limit']}{', RELAXED' if m['relaxed'] else ''})" if m["base_limit"] else "")
+        print(f"  {m['id']:4} {val(m['base'], m['fmt']):>10} -> {val(m['now'], m['fmt']):10} {change:16} {pct:15} {m['result']:11} {lim}")
+    for m in c["dropped_criteria"]:
+        print(f"  {m['id']:4} no longer checked: {m['text']} ({m['limit']}): {m['reason'] or 'no reason given'}")
+    for s in c["no_snapshot"]:
+        print(f"no source snapshot: {s}")
+    if c["parameters"]:
+        print("parameters:")
+    for p in c["parameters"]:
+        what = f"added {p['new']}" if p["old"] is None else f"removed, was {p['old']}" if p["new"] is None else f"{p['old']} -> {p['new']}"
+        print(f"  {p['name']}: {what}  [{p['file']}]")
+    if c["source_files"]:
+        print("source files:")
+    for f in c["source_files"]:
+        print(f"  {f['change']:8} {f['path']} (+{f['lines_added']} -{f['lines_removed']})")
+    if c.get("other_results"):
+        print("other results:")
+    for r in c.get("other_results", ()):
+        print(f"  {r['value']}: {r['base']:.6g} -> {r['now']:.6g}")
 
 
 def cmd_iter_path(a):
@@ -490,8 +682,9 @@ def cmd_block_list(a):
 def cmd_review_add(a):
     import store
     db, it = stored(a.iter)
+    problems = store.check(db, it)  # before the decision makes the iteration history
     store.add_review(db, it, stdin_json(), kind="agent" if a.agent else "human")
-    emit({"iteration": store.address(it), "review": "added", "url": store.url(it, "review")})
+    emit({"iteration": store.address(it), "review": "added", **({"problems_when_reviewed": problems} if problems else {}), "url": store.url(it, "review")})
 
 
 def cmd_report_build(a):
@@ -503,7 +696,7 @@ def cmd_report_build(a):
     import compose
     pdf, rows, v = compose.build(a.iter)
     for r in rows:
-        print(f"{r['id']:4} {r['result']:8} {r['measured']!s:24} limit {r['limit_text']}")
+        print(f"{r['id']:4} {r['result']:11} {r['measured']!s:24} limit {r['limit_text']}")
     print("verdict:", v)
     print(pdf)
 
@@ -530,11 +723,33 @@ def cmd_show(a):
     print(f"{out['iteration']}  ({out['legacy_id']})  {out['title']}")
     print(f"parent {out['parent']}  children {', '.join(out['children']) or '-'}  "
           f"source {out['source']['path']} [{out['source']['format']}]")
+    up = out["from_parent"]
+    if up:
+        print(f"left by {up['iteration']}:")
+        show_reviews(up["reviews"])
+        for c in up["unmet_criteria"]:
+            print(f"  not met: {c['id']} {c['text']}: {c['shown'] or c['result']}, limit {c['limit']}")
+        for e in up["open_estimates"]:
+            print(f"  still an estimate: {e['quantity']} = {e['value']} ({e['source']})")
+        print("this iteration:")
+    show_reviews(out["reviews"])
     for r in out["criteria"]:
-        print(f"  {r['id']:4} {r['result']:8} {r['shown']!s:10} limit {r['limit']}")
+        print(f"  {r['id']:4} {r['result']:11} {r['shown']!s:10} limit {r['limit']}")
+    for h in out["runs"]:
+        print(f"  {h['id']} runs: " + " -> ".join(f"{r['shown']} {r['result']}" for r in h["runs"]))
     print(f"verdict: {out['verdict']}  blocks {out['blocks']}  files {out['files']}")
     for e in out["problems"]:
         print("problem:", e)
+    for e in out["warnings"]:
+        print("warning:", e)
+
+
+def show_reviews(reviews):
+    if not any(r["kind"] == "human" for r in reviews):
+        print("  no human review")
+    for r in reviews:
+        print(f"  {r['kind']} review: {r['decision']}" + "".join(
+            f"\n    {k.replace('_', ' ')}: {r[k]}" for k in ("changes", "criteria_comment") if r.get(k)))
 
 
 # ---------------------------------------------------------------- parser
@@ -578,7 +793,8 @@ def main():
                                    "mesh (voxel, the default, or tet: Gmsh C3D10 from STEP, needs a SolidCraft part); "
                                    "pitch_mm (voxel) or size_mm (tet); material {E_MPa, poisson, "
                                    "density_g_mm3}; fixed [selector...]; load {nodes [selector...], force_N [x,y,z], "
-                                   "torque_Nmm, torque_axis_xy}. Selector: {cylinder [x, y, r], z [z0, z1]}.")
+                                   "torque_Nmm, torque_axis_xy}, or a list of these, summed. Selector: {cylinder [x, y, r], z [z0, z1]}, "
+                                   "or with axis \"x\" or \"y\", along instead of z; r_min leaves out the inside.")
     p.add_argument("case")
     p.add_argument("--out", required=True)
     p.add_argument("--pitch", type=float, help="override pitch_mm (for mesh checks)")
@@ -625,12 +841,53 @@ def main():
     p = cr.add_parser("set", help="intent, hypothesis and criteria as JSON on stdin (store only)")
     p.add_argument("iter", help=ITER)
     p.set_defaults(fn=cmd_criteria_set)
+    p = cr.add_parser("get", help="print the criteria JSON, e.g. the draft copied from the parent (store only)")
+    p.add_argument("iter", help=ITER)
+    p.set_defaults(fn=cmd_criteria_get)
     p = cr.add_parser("lock")
     p.add_argument("iter", help=ITER)
     p.set_defaults(fn=cmd_criteria_lock)
+    p = cr.add_parser("drop", help="record why a criterion of the parent iteration is no longer checked")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("id", help="its id in the parent")
+    p.add_argument("reason")
+    p.set_defaults(fn=cmd_criteria_drop)
     p = cr.add_parser("eval")
     p.add_argument("iter", help=ITER)
     p.set_defaults(fn=cmd_criteria_eval)
+
+    p = top.add_parser("run", help="run the iteration's plan (cases/plan.json) on the real design and evaluate the criteria")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("--only", action="append", help="only the steps that contain this text")
+    p.add_argument("--project", action="store_true", help="only the project's check of its requirements")
+    p.set_defaults(fn=cmd_run)
+    p = top.add_parser("try", help="run the plan on a variant, in a scratch copy of the repository, and compare")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("name", help="short name of the variant; the same name again replaces it in the comparison")
+    p.add_argument("--set", action="append", default=[], metavar="[FILE:]NAME=VALUE", help="a design value, named as `tool compare` does, e.g. "
+                   "POD.wall=1.0; without any, the working tree as it is")
+    p.add_argument("--note", default="", help="what the variant is meant to show")
+    p.add_argument("--only", action="append", help="only the steps that contain this text")
+    p.set_defaults(fn=cmd_try)
+    p = top.add_parser("trials", help="the variants tried, side by side")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("name", nargs="?")
+    p.add_argument("--restore", metavar="DIR", help="write the design files that trial NAME ran on into DIR")
+    p.set_defaults(fn=cmd_trials)
+    p = top.add_parser("faults", help="run the plan's deliberate faults; each must fail the criterion it names")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("--only", help="only faults whose name contains this text")
+    p.add_argument("--again", action="store_true", help="also repeat those whose fault and check have not changed; do so before a review")
+    p.add_argument("--list", action="store_true", help="show the last results without running")
+    p.set_defaults(fn=cmd_faults)
+
+    p = top.add_parser("ranges", help="run the plan with the estimates at the ends of their ranges (CAD/PROJECT/estimates.json)")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("--only", help="only estimates whose id contains this text")
+    p.add_argument("--again", action="store_true", help="also repeat runs that still hold")
+    p.add_argument("--full", action="store_true", help="the whole plan at both ends of each: nothing calculated, grouped or left out")
+    p.add_argument("--list", action="store_true", help="show the last results without running")
+    p.set_defaults(fn=cmd_ranges)
 
     rp = top.add_parser("report", help="compose the PDF").add_subparsers(dest="sub", required=True)
     p = rp.add_parser("check")
@@ -662,13 +919,29 @@ def main():
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_show)
 
+    p = top.add_parser("compare", help="what changed since an iteration's parent, or since BASE")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("base", nargs="?", help="iteration to compare with (default: the parent)")
+    p.add_argument("--all", action="store_true", help="also every other numeric result that changed")
+    p.add_argument("--diff", action="store_true", help="print the source files' unified diff instead")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_compare)
+
     it = top.add_parser("iter", help="iterations in the store").add_subparsers(dest="sub", required=True)
-    p = it.add_parser("new", help="next iteration of a part; prints its workspace")
+    p = it.add_parser("new", help="next iteration of a part, with its parent's source, parts used and criteria (unlocked); "
+                                   "prints what the parent left to do")
     p.add_argument("folder", help="the part's folder, CAD/PROJECT/PART (it must exist)")
-    p.add_argument("--from", dest="from_", type=int, help="parent iteration number, for a branch")
+    p.add_argument("--from", dest="from_", type=int, help="parent iteration number, for a branch "
+                   "(default: the newest one not rejected)")
+    p.add_argument("--root", action="store_true", help="start afresh, with no parent")
     p.add_argument("--source", help="CAD source of the part, relative to the repository")
     p.add_argument("--format", choices=["scad", "solidcraft"], help="format of --source")
     p.set_defaults(fn=cmd_iter_new)
+    p = it.add_parser("snapshot", help="record the design's CAD files now (recording results does this)")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("--track", action="append", default=[], metavar="FILE", help="also keep this repository file, here "
+                   "and in later iterations; CAD/PROJECT and what it imports are always kept")
+    p.set_defaults(fn=cmd_iter_snapshot)
     p = it.add_parser("path", help="workspace folder of an iteration")
     p.add_argument("iter", help=ITER)
     p.add_argument("--checkout", action="store_true", help="copy the stored files, and each dependency's under deps/PROJECT/PART/N/, into it first")
@@ -728,6 +1001,8 @@ def main():
 
 def autosync(a):
     """After a command that wrote into an iteration workspace, record its files in the store."""
+    if os.environ.get("DRONESHIP_TRIAL"):
+        return
     import store
     targets = [t for t in (getattr(a, "out", None), getattr(a, "dir", None), os.getcwd()) if t]
     work = (store.ROOT / "work").resolve()

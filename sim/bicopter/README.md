@@ -2,13 +2,14 @@
 
 Physics model of a wingless two-rotor craft with a tilt servo on each rotor, an optional helium balloon above and an optional load hung below. It runs as an ArduPilot SITL JSON backend for ArduCopter's bicopter frame (`FRAME_CLASS` 10), and standalone for checks.
 
-The propulsion comes from the [test-bench build](../../wiki/wiki/articles/builds/droneship-test-bench.md). Most masses, the maximum thrust and the servo figures are rough estimates marked `est` in `bicopter.json`; replace them with weighed and thrust-stand values.
+The propulsion comes from the [test-bench build](../../wiki/wiki/articles/builds/droneship-test-bench.md). The craft is not described here: `CAD/bicopter/craft.py` writes it to `CAD/bicopter/craft.json` from the CAD parts that the layout check weighs, and from `FLIGHT` in `CAD/bicopter/params.py`. How far its estimates may be off is in `CAD/bicopter/estimates.json`.
 
 ## Files
 
 | File | Job |
 |------|-----|
-| `bicopter.json` | Parameters: components, rotors, tilt, drag, load, balloon, wind |
+| `bicopter.json` | What surrounds the craft: air, wind, balloon, load; `craft` names the craft file |
+| `flights.py` | Several flights at once, scored against the craft requirements (`flights.json`) |
 | `model.py` | Rigid-body physics |
 | `check.py` | Mass budget, control authority, open-loop sign and equilibrium tests |
 | `backend.py` | UDP JSON backend for ArduPilot SITL |
@@ -56,7 +57,7 @@ The bicopter reports `MAV_TYPE_VTOL_DUOROTOR`, so pymavlink guesses Plane mode n
 
 ## Model
 
-- **Rigid body.** Point masses with box inertias from `components`. The balloon adds its gas and skin mass, buoyancy at its centre, sphere drag, and an added air mass (half the displaced air) that has inertia but no weight. The state is integrated about the inertial centre that includes the added mass.
+- **Rigid body.** `components` with their own inertias (or boxes, with `size_m`). The balloon adds its gas and skin mass, buoyancy at its centre, sphere drag, and an added air mass (half the displaced air) that has inertia but no weight. The state is integrated about the inertial centre that includes the added mass.
 - **Rotors.** Thrust `T = k ω²` with `k` from `max_thrust_N` and `max_omega_rad_s`, a first-order motor lag, reaction torque `torque_to_thrust_m × T` along the rotor axis, and gyroscopic torque from tilting and body rotation.
 - **Tilt servos.** PWM 1500 is vertical and 1000–2000 maps to ±`max_deg`, rate-limited at `rate_deg_s`. With `sign` 1, PWM above 1500 tilts the rotor aft.
 - **Ground.** The craft rests level on `gear_pos_m`, or on the load if it hangs lower, until net force lifts it.
@@ -66,7 +67,7 @@ Not modelled: a swinging load (it is rigid), balloon tether dynamics, blade flap
 
 ## Findings so far
 
-From `check.py` with the estimated masses of the redesigned airframe (`CAD/bicopter/PLAN.md`, 577 g without balloon):
+From `check.py` with the masses estimated in early December 2026 (577 g without balloon), before the craft came from the CAD:
 
 | Case | Net weight | Hover throttle | Rotation centre below tilt axis | Notes |
 |------|-----------|----------------|--------------------------------|-------|

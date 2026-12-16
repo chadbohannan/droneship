@@ -5,7 +5,7 @@
    "base": [
     0,
     -41.0,
-    11.5
+    14.0
    ],
    "axis": "Y",
    "radius": 5.0,
@@ -61,11 +61,11 @@
    "center": [
     -7.5,
     39.5,
-    -6.75
+    -5.5
    ],
    "length": 45,
    "width": 3,
-   "height": 46.5,
+   "height": 49,
    "body_name": "upper_r"
   }
  },
@@ -73,7 +73,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_upper_r",
-   "density_g_cm3": 0.6371963361210673
+   "density_g_cm3": 0.6046863189720333
   }
  },
  {
@@ -117,11 +117,11 @@
    "center": [
     -7.5,
     -39.5,
-    -6.75
+    -5.5
    ],
    "length": 45,
    "width": 3,
-   "height": 46.5,
+   "height": 49,
    "body_name": "upper_l"
   }
  },
@@ -129,7 +129,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_upper_l",
-   "density_g_cm3": 0.6371963361210673
+   "density_g_cm3": 0.6046863189720333
   }
  },
  {

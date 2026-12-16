@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import compose
+import estimates
 import store
 from common import HERE, REF, format_value
 
@@ -43,8 +44,7 @@ def parts_used(db, it):
     rows = []
     for dep in store.dependencies(db, it):
         on = store.find(db, dep["iteration"])
-        rv = db.execute("SELECT decision FROM review WHERE iteration_id=? ORDER BY id DESC LIMIT 1",
-                        (on["id"],)).fetchone()
+        rv = store.decision(db, on)
         new = dep["newer_accepted"]
         rows.append([html.escape(dep["role"] or "—"), f'<a href="{dep["url"]}">{html.escape(dep["iteration"])}</a>',
                      compose.badge(compose.verdict(store.evaluate(db, on))),
@@ -53,23 +53,65 @@ def parts_used(db, it):
     return rows
 
 
+def trial_summary(db, it, most=6):
+    """The design trials for the report: the criteria whose value some variant changed, and each variant's. None without trials."""
+    ts = store.trials(db, it)
+    if not ts:
+        return None
+    reqs = store.uncovered(db, it)
+    now = [{**r, "shown": format_value(r["measured"], r.get("fmt")) if r["measured"] is not None else None} for r in store.evaluate(db, it) + reqs]
+    cells = [store.trial_rows(db, it, t) for t in ts]
+    differ = [i for i, r in enumerate(now) if any(c[i]["shown"] not in (None, r["shown"]) for c in cells)]
+    esc, short = (lambda s: html.escape(str(s))), (lambda v: v if len(v) < 60 else v[:57] + "...")
+
+    def differs(t):
+        out = [f"<code>{esc(n)}</code>" + (f" {esc(short(a))}, not {esc(short(b))}" if a and b else " changed" if not a and not b else " added" if a else " missing")
+               for n, a, b in store.trial_changes(db, it, t)]
+        return out[:most] + ([f"and {len(out) - most} more"] if len(out) > most else [])
+    return {"now": [now[i] for i in differ], "rows": [{"name": t["name"], "note": t["note"], "failed": t["failed_step"], "differs": differs(t),
+                                                         "cells": [c[i] for i in differ]} for t, c in zip(ts, cells)]}
+
+
+def behind(db, it):
+    """What stands behind the results, for the report's section of that name."""
+    try:
+        fx = estimates.effects(db, it)
+    except ValueError:  # store.warnings() reports it
+        fx = {"estimates": [], "criteria": []}
+    return {"ranges": fx, "faults": store.faults(db, it), "allowances": store.allowances(db, it), "estimates": store.inherited_estimates(db, it),
+            "rules": [(store.address(b), c) for b in store.builds_on(db, it) if (c := store.rule_changes(db, it, b))]}
+
+
 def render(db, it, img=""):
     """Report HTML of a store iteration; figure URLs are `img` + path."""
     meta = json.loads(it["meta"])
     c = db.execute("SELECT * FROM criteria WHERE iteration_id=?", (it["id"],)).fetchone()
-    rv = db.execute("SELECT doc FROM review WHERE iteration_id=? ORDER BY id DESC LIMIT 1", (it["id"],)).fetchone()
-    rep = dict(meta, id=store.address(it),
+    up = store.parent(db, it)
+    # a new iteration is readable before its meta and criteria are written
+    rep = dict({"title": "(untitled)", "subject": store.address(it), "prepared_by": "—", "summary": "",
+                "previous": store.address(up) if up else None}, **meta, id=store.address(it),
                blocks=[dict(json.loads(b["body"]), type=b["type"], key=b["key"]) for b in store.blocks(db, it)])
     d = StoreDoc(db, it, img)
-    return compose.render(d, rep, json.loads(c["doc"]), {"locked_at": c["locked_at"], "sha256": c["sha256"]},
-                          store.evaluate(db, it), json.loads(rv["doc"]) if rv else {},
+    said = behind(db, it)
+    span = {e["id"]: estimates.span(e) for e in said["ranges"]["estimates"] if estimates.span(e)}
+    for b in rep["blocks"]:
+        for a in b["items"] if b["type"] == "assumptions" else ():
+            ids = [a["range"]] if isinstance(a.get("range"), str) else a.get("range") or ()
+            a["tested"] = "; ".join(span[i] for i in ids if i in span)
+    return compose.render(d, rep, json.loads(c["doc"]) if c else {"intent": "", "hypothesis": "", "criteria": []},
+                          {"locked_at": c and c["locked_at"], "sha256": c and c["sha256"]},
+                          store.evaluate(db, it), store.decision(db, it) or {},
                           lambda used: compose.provenance(used, lambda f: store.file_doc(db, it, f), str),
                           f"report/tool report build {store.address(it)}", "<code>tool review add</code>",
-                          anchors=True, parts=parts_used(db, it))
+                          anchors=True, parts=parts_used(db, it),
+                          compare=store.compare(db, it, up) if up else None, carried=store.carried(db, it), runs=store.notable(db, it),
+                          notes=store.warnings(db, it), trials=trial_summary(db, it), behind=said,
+                          advice=next(iter(store.reviews(db, it, "agent")), None))
 
 
 def build(db, it, out=None):
     """PDF of a store iteration: its files are checked out into the workspace, beside report.html."""
+    store.refresh(db, it)
     errs = store.check(db, it)
     if errs:
         raise SystemExit("cannot build:\n  " + "\n  ".join(errs))
@@ -114,7 +156,10 @@ def signature(db, it):
                                 (SELECT COUNT(*) || MAX(created) || GROUP_CONCAT(sha256) FROM file WHERE iteration_id=?),
                                 (SELECT doc || COALESCE(locked_at, '') FROM criteria WHERE iteration_id=?),
                                 (SELECT meta FROM iteration WHERE id=?),
-                                (SELECT MAX(id) FROM review WHERE iteration_id=?)""", (i, i, i, i, i)).fetchone()[:]
+                                (SELECT MAX(id) FROM review WHERE iteration_id=?),
+                                (SELECT GROUP_CONCAT(sha256) FROM source WHERE iteration_id=?),
+                                (SELECT GROUP_CONCAT(reason) FROM dropped WHERE iteration_id=?),
+                                (SELECT MAX(id) FROM trial WHERE iteration_id=?)""", (i,) * 8).fetchone()[:]
 
 
 def nav(crumbs, actions=""):
@@ -155,14 +200,13 @@ def tree(db, project, part):
 
     def node(it):
         meta = json.loads(it["meta"])
-        rv = db.execute("SELECT decision FROM review WHERE iteration_id=? ORDER BY id DESC LIMIT 1",
-                        (it["id"],)).fetchone()
+        rv = next(iter(store.reviews(db, it, "human") or store.reviews(db, it, "agent")), None)
         kids = [c for c in its if c["parent_id"] == it["id"]]
         sub = " · ".join(x for x in (it["created"][:10], it["source_path"] and Path(it["source_path"]).name) if x)
         return (f'<li><a class="row" href="/{html.escape(store.address(it))}"><span class="n">{it["number"]}</span>'
                 f'<span class="t">{html.escape(meta.get("title") or "(untitled)")}<small>{html.escape(sub)}</small></span>'
                 f'{compose.badge(compose.verdict(store.evaluate(db, it)))}'
-                f'{" " + compose.badge("review: " + rv["decision"]) if rv else ""}</a>'
+                f'{" " + compose.badge(("review: " if rv["kind"] == "human" else "agent: ") + rv["decision"]) if rv else ""}</a>'
                 + (f'<ul>{"".join(node(c) for c in kids)}</ul></li>' if len(kids) > 1  # branch: indent
                    else "</li>" + "".join(node(c) for c in kids)))                      # chain: stay level
     roots = "".join(node(it) for it in its if it["parent_id"] is None)

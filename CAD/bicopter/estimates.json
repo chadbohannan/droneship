@@ -1,0 +1,424 @@
+{
+ "about": "Every estimate that the bicopter's checks rest on and that is a number in the design, with how far off it may be. `tool ranges` tests the ends (report/estimates.py, which also explains calc, worse and group). The present value is the one in the file that `sets` names.",
+ "calc": "python3 CAD/bicopter/masses.py {iter}/results",
+ "estimates": [
+  {
+   "id": "motor-prop-mass",
+   "quantity": "Motor and propeller mass, each",
+   "unit": "g",
+   "low": 35.5,
+   "high": 41,
+   "sets": [
+    "STANDINS.tilt-pod.motor_prop.0"
+   ],
+   "basis": "Retail listings: 31 g for this motor with short wires, up to 35 g for similar 2207 motors; 4.5 to 6 g of propeller and nut",
+   "settle": "Weigh one motor with its wires, propeller and nut",
+   "steps": [
+    "pod.py$",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
+    "airframe/check.py layout",
+    "flights.py"
+   ],
+   "calc": [
+    "pod.py$"
+   ]
+  },
+  {
+   "id": "battery-mass",
+   "quantity": "Battery mass",
+   "unit": "g",
+   "low": 174,
+   "high": 190,
+   "sets": [
+    "STANDINS.battery-rail.battery.0"
+   ],
+   "basis": "Retail listings of 4S packs of 1500 to 1550 mAh: 174, 178, 181, 184 and 190 g",
+   "settle": "Weigh the battery with its leads",
+   "steps": [
+    "pod.py$",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
+    "airframe/check.py layout",
+    "flights.py"
+   ],
+   "calc": [
+    "gen_standins.py"
+   ]
+  },
+  {
+   "id": "electronics-mass",
+   "quantity": "Raspberry Pi and Navio2 mass",
+   "unit": "g",
+   "low": 62,
+   "high": 76,
+   "sets": [
+    "STANDINS.tray.pi_navio.0"
+   ],
+   "basis": "Listings: Navio2 23 g, Raspberry Pi 3B 40 to 45 g; up to 8 g for the card, spacers and header",
+   "settle": "Weigh the stack as it will fly",
+   "steps": [
+    "pod.py$",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
+    "airframe/check.py layout",
+    "flights.py"
+   ],
+   "calc": [
+    "gen_standins.py"
+   ]
+  },
+  {
+   "id": "esc-mass",
+   "quantity": "ESC mass, each",
+   "unit": "g",
+   "low": 5,
+   "high": 10,
+   "sets": [
+    "STANDINS.tilt-pod.esc.0"
+   ],
+   "basis": "Listings of single 35 A ESCs: 4.4 g bare to 9.5 g with wires; none chosen yet",
+   "settle": "Choose the ESC",
+   "steps": [
+    "pod.py$",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
+    "airframe/check.py layout",
+    "flights.py"
+   ],
+   "calc": [
+    "pod.py$"
+   ]
+  },
+  {
+   "id": "wiring-mass",
+   "quantity": "Power module, servo supply, connector and leads",
+   "unit": "g",
+   "low": 28,
+   "high": 50,
+   "sets": [
+    "STANDINS.tray.power_wiring.0"
+   ],
+   "basis": "A guess: the parts are not listed one by one yet",
+   "settle": "List the parts and weigh them",
+   "steps": [
+    "pod.py$",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
+    "airframe/check.py layout",
+    "flights.py"
+   ],
+   "calc": [
+    "gen_standins.py"
+   ]
+  },
+  {
+   "id": "gps-receiver-mass",
+   "quantity": "GPS and receiver mass",
+   "times": true,
+   "low": 0.6,
+   "high": 1.3,
+   "sets": [
+    "STANDINS.tray.gps.0",
+    "STANDINS.tray.receiver.0"
+   ],
+   "basis": "A guess: 13 to 29 g for both; neither is chosen",
+   "settle": "Choose and weigh them",
+   "steps": [
+    "pod.py$",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
+    "airframe/check.py layout",
+    "flights.py"
+   ],
+   "calc": [
+    "gen_standins.py"
+   ]
+  },
+  {
+   "id": "joint-parts-mass",
+   "quantity": "Coupling, bearing and collar mass",
+   "times": true,
+   "low": 0.7,
+   "high": 1.5,
+   "sets": [
+    "STANDINS.tilt-joint.coupling.0",
+    "STANDINS.tilt-joint.bearing_in.0",
+    "STANDINS.tilt-joint.bearing_out.0",
+    "STANDINS.tilt-joint.collar.0"
+   ],
+   "basis": "Computed from size and material, for a coupling that is not chosen",
+   "settle": "Weigh them on arrival",
+   "steps": [
+    "pod.py$",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
+    "airframe/check.py layout",
+    "flights.py"
+   ],
+   "calc": [
+    "joint.py$"
+   ]
+  },
+  {
+   "id": "servo-mass",
+   "quantity": "Servo mass",
+   "times": true,
+   "low": 0.97,
+   "high": 1.2,
+   "sets": [
+    "STANDINS.tilt-joint.servo.0",
+    "STANDINS.tilt-joint.servo_motor.0"
+   ],
+   "basis": "9 g by the datasheet; the top end allows 1.8 g for the lead and plug, which it may leave out",
+   "settle": "Weigh it on arrival",
+   "steps": [
+    "pod.py$",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
+    "airframe/check.py layout",
+    "flights.py"
+   ],
+   "calc": [
+    "joint.py$"
+   ]
+  },
+  {
+   "id": "structure-mass",
+   "quantity": "Mass of the structure not designed yet",
+   "times": true,
+   "low": 0.8,
+   "high": 1.5,
+   "sets": [
+    "STANDINS.boom.boom.0",
+    "STANDINS.boom.bulkhead_r.0",
+    "STANDINS.boom.upper_r.0",
+    "STANDINS.boom.bulkhead_l.0",
+    "STANDINS.boom.upper_l.0",
+    "STANDINS.boom.hardware_r.0",
+    "STANDINS.boom.hardware_l.0",
+    "STANDINS.tray.tray.0",
+    "STANDINS.tray.gps_pedestal.0",
+    "STANDINS.battery-rail.floor.0",
+    "STANDINS.battery-rail.web_f.0",
+    "STANDINS.battery-rail.web_a.0",
+    "STANDINS.gear.bar_f.0",
+    "STANDINS.gear.bar_a.0",
+    "STANDINS.gear.skid_r.0",
+    "STANDINS.gear.skid_l.0"
+   ],
+   "basis": "First budgets have been off both ways: the joints with their axles came out at 50 g against 30 g, the printed pods at 46 g against 50 g",
+   "settle": "Design the bulkheads, tray, battery bay and gear",
+   "steps": [
+    "pod.py$",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
+    "airframe/check.py layout",
+    "flights.py"
+   ],
+   "calc": [
+    "gen_standins.py"
+   ]
+  },
+  {
+   "id": "petg-density",
+   "quantity": "Density of printed PETG",
+   "unit": "g/cm³",
+   "low": 1.2,
+   "high": 1.29,
+   "sets": [
+    "PETG.density_g_cm3"
+   ],
+   "basis": "1.27 for the solid material; a print has up to 5% of voids",
+   "settle": "Weigh a printed pod",
+   "steps": [
+    "pod.py$",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
+    "airframe/check.py layout",
+    "flights.py",
+    "pod.py check"
+   ],
+   "calc": [
+    "pod.py$",
+    "pod.py check",
+    "joint.py$"
+   ]
+  },
+  {
+   "id": "petg-stiffness",
+   "quantity": "Stiffness of printed PETG",
+   "unit": "MPa",
+   "low": 1600,
+   "high": 2100,
+   "sets": [
+    "PETG.E_MPa"
+   ],
+   "basis": "Ultimaker's datasheet: 1939 MPa flat, 1711 MPa across the layers; a little more each way for the printer",
+   "settle": "Bend a printed bar",
+   "steps": [
+    "strength.py"
+   ],
+   "worse": "low",
+   "why": "a softer print bends more"
+  },
+  {
+   "id": "full-thrust",
+   "quantity": "Full thrust per rotor",
+   "unit": "N",
+   "low": 6,
+   "high": 10,
+   "sets": [
+    "FLIGHT.max_thrust_N"
+   ],
+   "basis": "A guess: no published test of this motor with a 4 inch ducted propeller was found",
+   "settle": "Thrust stand (V2)",
+   "steps": [
+    "strength.py",
+    "craft.py",
+    "flights.py"
+   ],
+   "worse": "low",
+   "why": "less thrust leaves less to fly with; the pod's stress grows with thrust, in proportion"
+  },
+  {
+   "id": "rotor-inertia",
+   "quantity": "Rotor inertia, and the gyroscopic moment it gives",
+   "times": true,
+   "low": 0.7,
+   "high": 1.7,
+   "sets": [
+    "FLIGHT.rotor_inertia_kg_m2",
+    "LOADS.gyro_Nmm"
+   ],
+   "basis": "A guess: 5 to 12 × 10⁻⁶ kg·m² by the bell's and blades' size",
+   "settle": "Weigh the bell and propeller apart, or time a swing on two threads",
+   "steps": [
+    "strength.py",
+    "craft.py",
+    "flights.py"
+   ],
+   "worse": "high",
+   "why": "it loads the pod more and the rotor answers later"
+  },
+  {
+   "id": "rotor-torque",
+   "quantity": "Rotor torque per thrust",
+   "unit": "m",
+   "low": 0.007,
+   "high": 0.015,
+   "sets": [
+    "FLIGHT.torque_to_thrust_m"
+   ],
+   "basis": "A guess from small propellers in general",
+   "settle": "Thrust stand (V2)",
+   "steps": [
+    "strength.py",
+    "craft.py",
+    "flights.py"
+   ],
+   "worse": "high",
+   "why": "it loads the pod more and turns the craft more"
+  },
+  {
+   "id": "rotor-lag",
+   "quantity": "Time constant of the rotor's speed",
+   "unit": "s",
+   "low": 0.02,
+   "high": 0.08,
+   "sets": [
+    "FLIGHT.motor_time_constant_s"
+   ],
+   "basis": "A guess",
+   "settle": "Thrust stand, throttle step (V2)",
+   "steps": [
+    "craft.py",
+    "flights.py"
+   ],
+   "worse": "high",
+   "why": "the rotor answers later",
+   "group": "slow flight"
+  },
+  {
+   "id": "servo-speed",
+   "quantity": "Servo speed under load",
+   "unit": "°/s",
+   "low": 300,
+   "high": 500,
+   "sets": [
+    "FLIGHT.servo_rate_deg_s"
+   ],
+   "basis": "From the required minimum to the datasheet's speed at 8.2 V with the lighter load",
+   "settle": "Bench test (V7)",
+   "steps": [
+    "craft.py",
+    "flights.py"
+   ],
+   "worse": "low",
+   "why": "the servo answers later",
+   "group": "slow flight"
+  },
+  {
+   "id": "duct-share",
+   "quantity": "The duct's share of the thrust",
+   "unit": "",
+   "low": 0,
+   "high": 0.56,
+   "sets": [
+    "LOADS.lip_share"
+   ],
+   "basis": "56% is ideal theory; the flow model gives about 20%",
+   "settle": "Thrust stand, with and without the duct (V2)",
+   "steps": [
+    "strength.py"
+   ]
+  },
+  {
+   "id": "propeller-radius",
+   "quantity": "Propeller radius",
+   "unit": "mm",
+   "low": 50.2,
+   "high": 50.8,
+   "sets": [
+    "POD.prop_r"
+   ],
+   "basis": "The listing gives no tolerance; 50.8 is a full 4 inch propeller",
+   "settle": "Measure across the blades",
+   "steps": [
+    "pod.py$",
+    "pod.py check"
+   ],
+   "worse": "high",
+   "why": "it leaves less gap to the duct"
+  },
+  {
+   "id": "drag",
+   "quantity": "Drag area of the craft",
+   "unit": "m²",
+   "low": 0.005,
+   "high": 0.02,
+   "sets": [
+    "FLIGHT.body_CdA_m2"
+   ],
+   "basis": "A guess from the frontal area",
+   "settle": "Compare a tethered flight with the simulation",
+   "steps": [
+    "craft.py",
+    "flights.py"
+   ],
+   "worse": "high",
+   "why": "moving air pushes the craft more",
+   "group": "slow flight"
+  }
+ ]
+}

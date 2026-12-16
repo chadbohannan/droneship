@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-16 — Design iteration store
+
+- Created cad-tooling/design-iteration-store.md: the five rounds of changes to the bicopter's iteration tools (continuity, evidence, design quality, one craft definition with estimate ranges, fewer runs), the process for a part, what each tool caught, and a rough judgement of the effect on part development with its confidence and open questions.
+- Design Iteration Reports and Agent Design Loop: linked the new article.
+- Agentic CAD Tooling: corrected the SolidCraft entry, which listed x86_64 builds only; the v0.53.0 command-line tool also comes for aarch64.
+
 ## 2026-12-02 — Gmsh crash with wall layers
 
 - Fan Shroud Simulation Investigation: added Fine-Mesh Crash with Wall Layers. The v3 duct config segfaults Gmsh at 45 cells per radius. The cause is the 2 mm `wall_layers` boundary layer added in 254cc3d: the layers intersect themselves and quad recombination crashes on the broken mesh. A thickness of 0.3 mm meshes. quad-0004's cached CFD results cannot be regenerated from the current configs. Added the fix as an open task.

@@ -2,11 +2,11 @@
 
 Airframe for a wingless two-rotor craft with each rotor on a servo-driven tilt axis, flown by ArduCopter's bicopter frame (`FRAME_CLASS` 10). The simulation model is `sim/bicopter/`; its findings set the requirements here.
 
-Scope: the no-balloon craft first, because stock ArduCopter flies it in SITL. The balloon mount and load hook are later fixtures and must not change the parts below, so the parts below are built for the balloon craft's needs now: tilt hardware for ±90° (R3) and power for a landing after balloon loss (R15, R16).
+Scope: the no-balloon craft first, because stock ArduCopter flies it in SITL. The balloon mount and load hook are later fixtures and must not change the parts below, so they are built with the balloon craft in mind: clearance and room in the joint for ±90° tilt (R3), and power for a landing after balloon loss (R15, R16).
 
 ## Conventions
 
-Body frame FRD, origin at the midpoint of the two tilt axes, as in `sim/bicopter/bicopter.json`: x forward, y right, z down. The tilt axes lie on the y axis.
+Body frame FRD, origin at the midpoint of the two tilt axes, as in the simulator (`sim/bicopter/`): x forward, y right, z down. The tilt axes lie on the y axis.
 
 ## Design driver: mass
 
@@ -14,7 +14,7 @@ Two 4 in rotors carry the whole craft, so the disk loading is 350–420 N/m² (a
 
 | All-up mass | Hover power | Hover current at 14.8 V | Hover time |
 |-------------|-------------|-------------------------|------------|
-| 577 g (budget below, `bicopter.json`) | About 155 W | About 10.5 A | About 7 min |
+| 565 g (budget below) | About 150 W | About 10 A | About 7 min |
 | 680 g (previous plan: square box, boom uncounted) | About 200 W | About 13 A | About 5.5 min |
 
 The balloon later carries most of the weight (see Balloon craft); until then every gram costs hover time, and with the balloon every gram still costs balloon size. Mass is requirement R0.
@@ -24,16 +24,16 @@ The balloon later carries most of the weight (see Balloon craft); until then eve
 | # | Requirement | Value | Source |
 |---|-------------|-------|--------|
 | R0 | All-up mass without balloon | 600 g or less for now; the budget below targets 580 g | Mass budget; hover power ∝ mass^1.5 |
-| R1 | Rotor centre span | 266 mm (±133 mm) | Test-bench build; `bicopter.json` |
-| R2 | Tilt range, commanded | ±40° without balloon; a software setting | `bicopter.json` `tilt.max_deg` |
-| R3 | Tilt range, hardware | Joint, servo travel, wiring loop and clearance for ±90°; mechanical stops at ±95° | With the balloon, sideways force at ±40° is limited to net weight × tan 40°, about 0.58 N at 90% buoyancy (wind hold about 1.6 m/s). Tilting toward ±90° turns spare rotor thrust into sideways force. See Balloon craft |
-| R4 | Tilt rate | 600°/s or more under load | `bicopter.json` (estimate) |
-| R5 | Servo torque about the tilt axis | 3 kg·cm or more, metal gears, rated speed reached at the servo supply voltage | See Loads |
+| R1 | Rotor centre span | 266 mm (±133 mm) | Test-bench build; `params.py` |
+| R2 | Tilt range, commanded | ±40° without balloon; a software setting | `params.py` `tilt_max` |
+| R3 | Tilt range, hardware | First craft: ±60°, the servo's travel. Balloon craft: ±90° with mechanical stops at ±95°, by a gear pair added to the joint; clearance, wiring loop and room for the gears are provided now | With the balloon, sideways force at ±40° is limited to net weight × tan 40°, about 0.58 N at 90% buoyancy (wind hold about 1.6 m/s). Tilting toward ±90° turns spare rotor thrust into sideways force. See Balloon craft |
+| R4 | Tilt rate | 300°/s or more under load | SITL sweep in `bicopter/airframe/7`: flights are unchanged from 600 down to 30°/s, and the fastest tilt movement logged was 160°/s, in a 10 m/s gust. 300°/s leaves room for sharper tuning. The servo gives about 500–435°/s at 8.2 V |
+| R5 | Servo torque about the tilt axis | 3 kg·cm or more, metal gears, rated speed reached at the servo supply voltage | See Loads and Servo choice |
 | R6 | Tilt play at the pod | As small as the servo gears allow | Backlash makes the controller hunt |
 | R7 | Centre of mass below tilt axis | 30–50 mm, adjustable | SITL flew well at 39 mm; budget gives 33 mm |
 | R8 | IMU position | Near the tilt axis, on soft mounts | Less lever-arm acceleration and vibration |
 | R9 | Pod clearance at ±95° | No contact with boom, joint, tray, gear | The v3 duct reaches about 62 mm below the axis (its 61.5 mm lip radius) at ±90°; V3 confirms |
-| R10 | Landing gear | Below the lowest part (battery, about 95 mm), clear of R9 | `bicopter.json` `gear_pos_m` 100 mm |
+| R10 | Landing gear | Below the lowest part (battery, about 95 mm), clear of R9 | Gear stand-in in `params.py` |
 | R11 | Boom | Stiff in torsion and in bending about x | Differential tilt twists it; pod gyroscopic torques bend it |
 | R12 | Access | Battery swap, Pi SD card and USB, antenna placement without disassembly | |
 | R13 | Compass | Away from battery and motor current | Navio2's onboard compass sits in the current path |
@@ -43,7 +43,7 @@ The balloon later carries most of the weight (see Balloon craft); until then eve
 
 ## Loads
 
-Estimates from `bicopter.json`: rotor inertia 7 × 10⁻⁶ kg·m², hover speed about 1790 rad/s, so rotor angular momentum H is about 0.0125 N·m·s.
+Estimates from `FLIGHT` in `params.py`: rotor inertia 7 × 10⁻⁶ kg·m², hover speed about 1790 rad/s, so rotor angular momentum H is about 0.0125 N·m·s.
 
 | Load | Axis | Size | Carried by |
 |------|------|------|-----------|
@@ -56,7 +56,29 @@ Estimates from `bicopter.json`: rotor inertia 7 × 10⁻⁶ kg·m², hover speed
 | Crash | any | Unknown | Pod boss and axle (V5); the pod duct is expendable |
 | Thrust in powered landing after balloon loss | z | About two-thirds of maximum per rotor, sustained | Axle and bearings; ESCs and power module carry about 27 A total (Electrical) |
 
-R5's 3 kg·cm is a margin over the known servo loads, held until V7 measures the duct moment.
+R5's 3 kg·cm is a margin over the known servo loads, held until V7 measures the duct moment. A rough estimate of the total on one servo is 1.1 kg·cm in a 5 m/s wind and 1.6 kg·cm at 10 m/s: the two loads above, 0.2 kg·cm to bring the pod to 600°/s in 20 ms, and the duct's momentum drag acting 35–50 mm from the axis.
+
+## Servo choice
+
+Chosen for the bench test: **KST X08 Plus series**, two at 8.2 V ([datasheet](https://cdn.shopify.com/s/files/1/0759/8009/files/KST_X08_20210614.pdf)). No light servo found meets R0, R4, R5 and ±90° travel together, so ±90° waits for the balloon craft.
+
+| Property | Datasheet | Consequence |
+|----------|-----------|-------------|
+| Mass | 9 g | 12 g under the former budget for the pair |
+| Stall torque | 4.8 kg·cm at 7.4 V, 5.3 at 8.4 V; about 5.2 at 8.2 V | Estimated load is 20% of stall at 5 m/s wind and 31% at 10 m/s |
+| Continuous load | Up to about 1.3 kg·cm (read from the 7.4 V chart); above that, under 10 s at a time | Steady 10 m/s wind is above it. V7 decides whether that matters |
+| Speed | 0.09 s/60° at 8.4 V, 0.12 s/60° at 7.4 V | About 500–435°/s under the estimated load at 8.2 V (interpolated), about 390–330°/s at 7.4 V |
+| Travel | ±60° at 1000–2000 µs | Limit to R2's ±40° with `SERVO3_MIN`, `SERVO4_MIN` about 1167 and `_MAX` about 1833 |
+| Current | Just under 1 A near stall at 7.4 V (read from the chart) | Two servos draw about 2 A at worst; a 3 A BEC is enough |
+| Signal | High 3.3–5 V | The wiki lists the Navio2's outputs as 5 V; measure in V8 |
+| Size | Case 23.5 × 8 × 16.8 mm; 27.1 mm along the shaft with the motor; shaft 6.1 mm from the case's end | Stand-in in `params.py` |
+| Spline | 15 teeth, 3.9 mm | The clamping horn must be a KST 15T one |
+
+Three versions share these figures and differ in their mounts: the X08H Plus has two side lugs whose screws run across the shaft, the X08 Plus a flange with four screws parallel to the shaft, and the X08N Plus none. The joint screws the servo to the bulkhead's face, which suits the X08 Plus; the X08H Plus needs a bracket.
+
+Speed is settled by the SITL sweep in `bicopter/airframe/7` (R4). The simulated servo has no torque limit, play or delay, so order one and run V7 (play, speed under load, current and temperature) before ordering the second. If V7 shows too little torque, the fallback is the KST X12-508 (20 g, 6.2 kg·cm, 0.07 s/60°), which takes the stand-in mass from 578 g to 600 g, R0's limit.
+
+For ±90° later, a gear pair of 1.6:1 turns ±60° into ±96°. It divides torque by 1.6, to about 3.3 kg·cm at stall, and adds play (R6).
 
 ## Parts carried over
 
@@ -98,7 +120,7 @@ At axle height the v3 duct's inboard wall is at y = 133 − 55 ≈ 78 mm; the li
 - A boss on the inboard duct wall takes the axle; the duct wall alone is 1 mm thick.
 - The axle is fixed to the pod with a clamp in the boss on a flat.
 - The axle is at beam height, about 15 mm below the pod's centre of mass.
-- Mechanical stops at ±95° (R3), on the joint block, striking the boss.
+- Mechanical stops at ±95° (R3), on the joint block, striking the boss. Only the balloon craft's gear pair can reach them.
 
 ### 2. Tilt joint (one per side)
 
@@ -113,8 +135,8 @@ servo ─ spline ─ aluminium clamping horn ═bolts═ beam coupling ─ axle 
 | Axle | 4 mm hardened, ground, chrome-plated linear shaft (h6). Cut with an abrasive wheel; grind flats for the clamps. |
 | Bearings | Two F684ZZ flanged ball bearings (4 × 9 × 4 mm, flange 10.3 × 0.6 mm), at least 12 mm apart, pressed into the printed block. Less play than sintered bushings and dimensions known before purchase. |
 | Axial location | Collar on the axle against a bearing flange; small gap between coupling and bearing so the servo carries no end load. |
-| Servo to axle | Aluminium clamping horn on the servo spline, bolted to the hub of a 4 mm aluminium beam coupling. The coupling takes the misalignment between the servo's own bearings and the two printed-in bearings; a rigid coupling across three supports would bind. Blue threadlocker on clamp screws. |
-| Block | Servo pocket and both bearing bores in one printed block on a shared axis; clamps to the boom; carries the ±95° stops. |
+| Servo to axle | Aluminium clamping horn on the servo's 15T spline, bolted to the hub of a 4 mm aluminium beam coupling. The coupling takes the misalignment between the servo's own bearings and the two printed-in bearings; a rigid coupling across three supports would bind. Blue threadlocker on clamp screws. |
+| Block | Servo pocket and both bearing bores in one printed block on a shared axis; clamps to the boom; carries the ±95° stops and leaves room for a 1.6:1 gear pair (Servo choice). |
 | Load paths | Bearings carry thrust, weight, crash and gyroscopic loads. The servo only turns the pod. |
 | Motor wires | Three short phase wires from the boom-mounted ESC, in a service loop around the axle with room for ±95° without rubbing. |
 
@@ -154,8 +176,8 @@ servo ─ spline ─ aluminium clamping horn ═bolts═ beam coupling ─ axle 
  4S 1550 ─ XT60 ─ power module ─┬─ 5.3 V ─ Navio2 + Pi
                                 ├─ 16 AWG pair along boom ─ cap ─ ESC R ─ 3 phase wires ─ motor R
                                 ├─ 16 AWG pair along boom ─ cap ─ ESC L ─ 3 phase wires ─ motor L
-                                └─ servo BEC (6–7.4 V) ─ servo R, servo L power
- Navio2 rail: ESC signals (ch 1, 2), servo signals and ground (ch 3, 4); no BEC on the rail
+                                └─ servo BEC (8.2 V) ─ servo R, servo L power and ground
+ Navio2 rail: ESC signals (ch 1, 2), servo signals and ground (ch 3, 4); no BEC on the rail, its + pins unused
  Navio2 serial: external GPS on the boom pad
 ```
 
@@ -165,11 +187,23 @@ servo ─ spline ─ aluminium clamping horn ═bolts═ beam coupling ─ axle 
 | ESCs | Two single 35 A BLHeli_32 or AM32 ESCs, PWM protocol | Navio2 outputs analog PWM only. Single ESCs sit beside each joint so only three short phase wires cross the tilt axis and their heat stays out of the tray. The test-bench ESC model is unrecorded; check whether it qualifies |
 | ESC capacitor | One low-ESR capacitor (about 470 µF, 35 V) at each ESC | Battery leads are about 150 mm long |
 | Wire | 16 AWG battery leads, 18 AWG phase wires, silicone insulation | Flexes in the tilt service loop |
-| Servo supply | Dedicated BEC, 5 A or more, set to the servo's rated voltage (6–7.4 V), wired to the servo power pins directly | The Navio2 servo rail must stay at 5.3 V or below; fast servos reach their rated speed only at 6–7.4 V; keeps servo current spikes off the Pi |
+| Servo supply | Dedicated adjustable switching BEC: 4S input (16.8 V full), 3 A continuous or more, about 10 g, set to 8.2 V. See Servo wiring | The servo's maximum is 8.4 V, so 8.2 V leaves room for error; 7.4 V would still meet R4 but with less torque and speed to spare. A separate supply keeps servo current spikes off the Pi |
 | Compass | Navio2's onboard compass, the flight controller hung below the battery, away from the servos and ESCs; GPS adhesive-mounted on the boom-top pad | R13. The onboard compass sits about 30 mm from 10–60 A of battery current |
 | Receiver | In the tray, antennas out the sides clear of the ducts | |
 | First power-up | Through a smoke stopper, props off | |
 | Low-battery failsafe | ArduPilot battery failsafe set to keep the R16 reserve | Set from the no-balloon power, not the balloon cruise power |
+
+### Servo wiring
+
+| Servo wire (KST colours) | Connects to |
+|--------------------------|-------------|
+| Orange, signal | Navio2 signal pin, channel 3 (right) or 4 (left) |
+| Red, power | BEC +, never the Navio2 |
+| Brown, ground | BEC − and a Navio2 ground pin; the signal needs the shared ground |
+
+The + pins of the Navio2's servo rail are joined and can feed the Navio2 and the Pi, which take 4.8–5.3 V ([Emlid](https://docs.emlid.com/navio2/hardware-setup)); 8.2 V there could destroy both. Take the red pin out of every servo plug that goes into the Navio2.
+
+Before a servo is connected, power the BEC alone from the battery and check its voltage and polarity with a meter. Then, with the servo plugs in the Navio2, check that the rail's + pins do not carry the BEC's voltage.
 
 ## Mass budget
 
@@ -179,7 +213,7 @@ servo ─ spline ─ aluminium clamping horn ═bolts═ beam coupling ─ axle 
 | Motors (2) | 66 g | XILO Stealth 2207 2450 kV, 33 g each est. Weigh them |
 | Props (2) | 11 g | Gemfan D4-5, 5.5 g each, retailer |
 | Tilt joints: axle, 2 bearings, coupling, horn, block (2) | 30 g | Estimate |
-| Servos (2) | 30 g | Estimate until chosen |
+| Servos (2) | 18 g | KST X08 Plus series, 9 g each, datasheet. Second one after V7 |
 | Boom and clamps | 25 g | 10 mm carbon tube about 13 g |
 | Tray with soft mounts | 25 g | Estimate |
 | Raspberry Pi 3B and Navio2 | 69 g | Estimate. Weigh them |
@@ -188,9 +222,9 @@ servo ─ spline ─ aluminium clamping horn ═bolts═ beam coupling ─ axle 
 | Power module, servo BEC, XT60, leads | 35 g | Estimate |
 | Battery 4S 1550 | 180 g | Estimate. Weigh it |
 | Landing gear | 15 g | Estimate |
-| **Total** | **577 g** | R0: 600 g or less for now (580 g target) |
+| **Total** | **565 g** | R0: 600 g or less for now (580 g target) |
 
-`sim/bicopter/bicopter.json` carries these items at their planned positions. Each weighed value replaces its estimate there.
+`STANDINS` in `params.py` carries these items at their positions, or the designed part where there is one, and both the layout check and the simulator (through `craft.py`) use them. Each weighed value replaces its estimate there and narrows its range in `estimates.json`.
 
 ## Balloon craft
 
@@ -244,21 +278,21 @@ In `CAD/bicopter/params.py`:
 
 | Step | Check | Pass |
 |------|-------|------|
-| V1 | Weigh the parts on hand; update `bicopter.json`; run `sim/bicopter/check.py` | R0 projected; thrust-to-weight at least 2; all tests pass |
-| V2 | Thrust-stand one motor and prop with the v3 duct, then with an open prop on the same motor: thrust and current over the throttle range, on a full pack and at the reserve voltage; set `max_thrust_N` | Same as V1 with measured thrust; record the duct's power saving at equal thrust against the CFD lower bound (5%); record full-throttle thrust at reserve voltage for R15 |
+| V1 | Weigh the parts on hand; update `params.py` and `estimates.json`; run `craft.py` and `sim/bicopter/check.py` | R0 projected; thrust-to-weight at least 2; all tests pass |
+| V2 | Thrust-stand one motor and prop with the v3 duct, then with an open prop on the same motor: thrust and current over the throttle range, on a full pack and at the reserve voltage; set `FLIGHT.max_thrust_N` in `params.py` | Same as V1 with measured thrust; record the duct's power saving at equal thrust against the CFD lower bound (5%); record full-throttle thrust at reserve voltage for R15 |
 | V3 | CAD clearance sweep in SolidCraft: assembly at −95°, −45°, 0°, +45°, +95° tilt | Intersection of each pod with the rest has zero volume |
-| V4 | Mass properties of the CAD assembly (scaled to weighed masses) into `bicopter.json` | CoM 30–50 mm below the axis |
+| V4 | Mass properties of the CAD assembly (with weighed masses) into the simulator, which `craft.py` does | CoM 30–50 mm below the axis |
 | V5 | FEM: pod boss, axle and joint block under 8 N thrust plus 0.13 N·m gyroscopic torque, and a crash load | Stress within material limits; pod deflection keeps the 1 mm tip gap |
 | V6 | SITL: `sim/bicopter/sitl.sh` with the updated parameters | Hover and move errors comparable to the no-balloon run (under 0.1 m) |
-| V7 | Bench: one joint on its block with the rotor spinning, servo commanded through ±90°; then at hover throttle with a box fan blowing edgewise across the duct. Log servo current | No binding; play not felt by hand; servo current below a third of its stall current; servo not hot |
-| V8 | Bench electrical, props off, through a smoke stopper: power module voltage and current readings, servo BEC voltage, ESC direction, compass interference (ArduPilot `compassmot`) | Readings match a meter; compass interference under 30% at full throttle |
-| V9 | Bench: bifilar pendulum for inertia; update `bicopter.json` | Re-run V6 |
+| V7 | Bench: one joint on its block with the rotor spinning, servo commanded through ±60°; then at hover throttle with a box fan blowing edgewise across the duct. Log servo current and tilt speed | No binding; play not felt by hand; servo current below a third of its stall current and, with the fan, within its continuous load; R4 met; servo not hot |
+| V8 | Bench electrical, props off, through a smoke stopper: power module voltage and current readings, servo BEC voltage and polarity before a servo is connected, no BEC voltage on the Navio2 rail, servo signal level, ESC direction, compass interference (ArduPilot `compassmot`) | Readings match a meter; servo supply 8.2 V and never above 8.4 V; signal high 3.3–5 V; compass interference under 30% at full throttle |
+| V9 | Bench: bifilar pendulum for inertia; compare with `craft.json` | Re-run V6 |
 | V10 | Tethered hover | Stable in stock ArduCopter `FRAME_CLASS` 10 |
 | V11 | Later, balloon craft. SITL: release the balloon partway through a flight, with payload attached and thrust at the reserve voltage from V2. Repeat with heavier payloads | The craft detects the loss, holds attitude and lands. The heaviest payload that passes is the payload rating; R15's ratio follows from it |
 
 ## Build order
 
-1. Choose the servo and ESCs (open questions 1 and 2); the servo must reach ±90°. Order axle stock, F684ZZ bearings, beam couplings, horns, carbon tube and servo BEC.
+1. Choose the ESCs (open question 2). Order one servo (X08 Plus, the flange version), axle stock, F684ZZ bearings, beam couplings, horns, carbon tube and servo BEC.
 2. V1, V2.
 3. `params.py`.
 4. Tilt pod and joint block; print one side; V7. This is the riskiest part.
@@ -271,7 +305,7 @@ In `CAD/bicopter/params.py`:
 
 ## Open questions
 
-1. **Servo.** Metal gear, at least 3 kg·cm, 600°/s or faster at its supply voltage, low gear play, 15 g or less, and at least 180° of travel (±90°; many servos give about ±60° at 1000–2000 µs and need a wider pulse range). Its spline sets the horn; its size sets the block.
+1. **Servo.** KST X08 Plus series, fast enough in SITL. Open: its torque, play and temperature in wind (V7), and whether the flange version fits the block (`bicopter/airframe/8`).
 2. **ESCs.** Whether the test-bench ESCs are single units that accept PWM; otherwise two 35 A BLHeli_32 or AM32 singles.
 3. **Printed masses.** Infill and material of the pods, joint blocks and tray.
 4. **Thrust.** The simulation's 8 N per rotor for the 2207 with the 4″ five-blade prop in the duct is an estimate; V2 measures it.

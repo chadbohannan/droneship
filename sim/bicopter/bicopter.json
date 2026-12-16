@@ -1,75 +1,36 @@
 {
-  "_note": "Body frame is FRD (x forward, y right, z down), origin at the midpoint of the rotor tilt axis. Masses marked est are rough estimates; replace them with weighed values.",
-
+  "_note": "What surrounds the craft: air, wind, balloon and load. The craft itself, with its masses, rotors and servos, is CAD/bicopter/craft.json, written by CAD/bicopter/craft.py from the same parts that the layout check weighs. Body frame is FRD (x forward, y right, z down), origin at the midpoint of the rotor tilt axis.",
+  "craft": "../../CAD/bicopter/craft.json",
   "air_density_kg_m3": 1.225,
   "gravity_m_s2": 9.80665,
-
-  "components": [
-    {"name": "navio2",          "mass_kg": 0.023, "pos_m": [0.0, 0.0, 0.030], "size_m": [0.065, 0.055, 0.010], "source": "est"},
-    {"name": "raspberry_pi",    "mass_kg": 0.046, "pos_m": [0.0, 0.0, 0.045], "size_m": [0.085, 0.056, 0.017], "source": "est"},
-    {"name": "battery_4s_1550", "mass_kg": 0.180, "pos_m": [0.0, 0.0, 0.080], "size_m": [0.075, 0.035, 0.030], "source": "est"},
-    {"name": "boom_and_clamps", "mass_kg": 0.025, "pos_m": [0.0, 0.0, -0.010], "size_m": [0.012, 0.300, 0.012], "source": "est: 10 mm carbon tube about 13 g plus clamps"},
-    {"name": "tray",            "mass_kg": 0.025, "pos_m": [0.0, 0.0, 0.045], "size_m": [0.090, 0.070, 0.070], "source": "est: printed, with soft mounts"},
-    {"name": "power_wiring",    "mass_kg": 0.035, "pos_m": [0.0, 0.0, 0.035], "size_m": [0.060, 0.120, 0.030], "source": "est: power module, servo BEC, XT60, leads"},
-    {"name": "receiver",        "mass_kg": 0.005, "pos_m": [0.0, 0.0, 0.040], "size_m": [0.020, 0.015, 0.005], "source": "est"},
-    {"name": "gps_compass_mast", "mass_kg": 0.020, "pos_m": [0.0, 0.0, -0.070], "size_m": [0.030, 0.030, 0.080], "source": "est"},
-    {"name": "landing_gear",    "mass_kg": 0.015, "pos_m": [0.0, 0.0, 0.095], "size_m": [0.120, 0.150, 0.010], "source": "est"},
-    {"name": "esc_right",       "mass_kg": 0.008, "pos_m": [0.0, 0.050, -0.015], "size_m": [0.030, 0.015, 0.005], "source": "est: single 35 A BLHeli_32 or AM32"},
-    {"name": "esc_left",        "mass_kg": 0.008, "pos_m": [0.0, -0.050, -0.015], "size_m": [0.030, 0.015, 0.005], "source": "est: single 35 A BLHeli_32 or AM32"},
-    {"name": "tilt_joint_right", "mass_kg": 0.015, "pos_m": [0.0, 0.062, 0.000], "size_m": [0.020, 0.020, 0.025], "source": "est: axle, two F684ZZ, beam coupling, horn, block"},
-    {"name": "tilt_joint_left",  "mass_kg": 0.015, "pos_m": [0.0, -0.062, 0.000], "size_m": [0.020, 0.020, 0.025], "source": "est: axle, two F684ZZ, beam coupling, horn, block"},
-    {"name": "tilt_servo_right", "mass_kg": 0.015, "pos_m": [0.0, 0.038, 0.000], "size_m": [0.023, 0.029, 0.012], "source": "est until chosen; position follows the joint layout"},
-    {"name": "tilt_servo_left",  "mass_kg": 0.015, "pos_m": [0.0, -0.038, 0.000], "size_m": [0.023, 0.029, 0.012], "source": "est until chosen; position follows the joint layout"},
-    {"name": "rotor_pod_right", "mass_kg": 0.0635, "pos_m": [0.0, 0.133, 0.000], "size_m": [0.106, 0.106, 0.044], "source": "est: motor 33 g + prop 5.5 g (retailer) + shroud and mount 25 g"},
-    {"name": "rotor_pod_left",  "mass_kg": 0.0635, "pos_m": [0.0, -0.133, 0.000], "size_m": [0.106, 0.106, 0.044], "source": "est: motor 33 g + prop 5.5 g (retailer) + shroud and mount 25 g"}
-  ],
-
-  "imu_pos_m": [0.0, 0.0, 0.030],
-  "gear_pos_m": [0.0, 0.0, 0.100],
-
-  "rotors": {
-    "_note": "Right rotor on SERVO1/SERVO3, left on SERVO2/SERVO4, as in ArduCopter FRAME_CLASS 10. spin +1 is clockwise seen from above.",
-    "right": {"pos_m": [0.0, 0.133, 0.0], "spin": 1,  "throttle_ch": 1, "tilt_ch": 3},
-    "left":  {"pos_m": [0.0, -0.133, 0.0], "spin": -1, "throttle_ch": 2, "tilt_ch": 4},
-    "max_thrust_N": 8.0,
-    "max_omega_rad_s": 3040.0,
-    "torque_to_thrust_m": 0.010,
-    "motor_time_constant_s": 0.03,
-    "rotor_inertia_kg_m2": 7.0e-6,
-    "_source": "est: max thrust is a guess for a 2207 2450 KV motor with a Gemfan D4-5 on 4S; omega is 80% of no-load RPM at 14.8 V. Replace with thrust-stand data."
-  },
-
-  "tilt": {
-    "max_deg": 40.0,
-    "rate_deg_s": 600.0,
-    "sign": 1,
-    "_note": "PWM 1500 is vertical; PWM 2000 tilts the rotor max_deg aft when sign is 1. Aft tilt above the CoM pitches the nose up."
-  },
-
   "drag": {
-    "body_CdA_m2": 0.010,
     "load_CdA_m2": 0.005
   },
-
   "load": {
     "mass_kg": 0.0,
-    "hang_m": 0.30,
+    "hang_m": 0.3,
     "_note": "Rigid point mass hung hang_m below the tilt axis. Set mass_kg > 0 to enable."
   },
-
   "balloon": {
     "diameter_m": 0.0,
-    "envelope_mass_kg": 0.030,
+    "envelope_mass_kg": 0.03,
     "gas_density_kg_m3": 0.169,
     "mount_gap_m": 0.15,
     "Cd": 0.47,
     "added_mass_coeff": 0.5,
     "_note": "Rigid sphere; its bottom sits mount_gap_m above the tilt axis. diameter_m 0 disables it. Helium at about 15 C. Envelope mass est."
   },
-
   "wind": {
-    "ned_m_s": [0.0, 0.0, 0.0],
-    "gust_ned_m_s": [0.0, 0.0, 0.0],
+    "ned_m_s": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "gust_ned_m_s": [
+      0.0,
+      0.0,
+      0.0
+    ],
     "gust_start_s": 0.0,
     "gust_duration_s": 0.0
   }

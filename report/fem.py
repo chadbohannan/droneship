@@ -161,15 +161,27 @@ def boundary_faces(elems):
 # ---------------------------------------------------------------- loads and constraints
 
 def select(nodes, spec):
-    """Node indices for a selector: {"cylinder": [x, y, r], "z": [z0, z1]} (axis along z)."""
+    """Node indices for a selector: {"cylinder": [x, y, r], "z": [z0, z1]}, axis along z; "r_min" leaves out the
+    inside. With "axis": "x" or "y", the centre is given in the other two coordinates, in order, and "along"
+    replaces "z"."""
+    k = "xyz".index(spec.get("axis", "z"))
+    a, b = (i for i in range(3) if i != k)
     x, y, r = spec["cylinder"]
-    z0, z1 = spec.get("z", [-1e9, 1e9])
-    d = np.hypot(nodes[:, 0] - x, nodes[:, 1] - y)
-    return np.nonzero((d <= r) & (nodes[:, 2] >= z0 - 1e-6) & (nodes[:, 2] <= z1 + 1e-6))[0]
+    z0, z1 = spec.get("along", spec.get("z", [-1e9, 1e9]))
+    d = np.hypot(nodes[:, a] - x, nodes[:, b] - y)
+    return np.nonzero((d <= r) & (d >= spec.get("r_min", 0)) & (nodes[:, k] >= z0 - 1e-6) & (nodes[:, k] <= z1 + 1e-6))[0]
 
 
 def nodal_loads(nodes, load):
-    """Spread a force and a torque about a z axis evenly over the selected nodes."""
+    """Spread a force and a torque about a z axis evenly over the selected nodes. A list of loads is summed."""
+    if isinstance(load, list):
+        parts = [nodal_loads(nodes, one) for one in load]
+        if any(not len(i) for i, _ in parts):
+            raise ValueError("a load in the list matched no nodes")
+        idx, inv = np.unique(np.concatenate([i for i, _ in parts]), return_inverse=True)
+        f = np.zeros((len(idx), 3))
+        np.add.at(f, inv, np.concatenate([x for _, x in parts]))
+        return idx, f
     idx = np.unique(np.concatenate([select(nodes, s) for s in load["nodes"]]))
     f = np.zeros((len(idx), 3))
     f[:] = np.array(load.get("force_N", [0, 0, 0])) / len(idx)

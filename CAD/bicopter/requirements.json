@@ -1,0 +1,245 @@
+{
+ "about": "What every iteration of the bicopter is held to, whichever part it designs. New iterations start with these criteria, and locking needs each one tested or given a reason (report/README.md, Craft requirements).",
+ "check": [
+  "python3 CAD/bicopter/tilt-pod/pod.py",
+  "python3 CAD/bicopter/tilt-joint/joint.py",
+  "python3 CAD/bicopter/gen_standins.py",
+  "python3 CAD/bicopter/craft.py",
+  "python3 CAD/bicopter/airframe/check.py layout --out {iter}/results/layout.json --figures {iter}/results/layout",
+  "python3 sim/bicopter/flights.py --out {iter}/results/flights.json"
+ ],
+ "requirements": [
+  {
+   "id": "craft-mass",
+   "text": "All-up mass of the craft",
+   "value": "results/layout.json:mass_g",
+   "op": "<=",
+   "limit": 600,
+   "limit_text": "≤ 600 g",
+   "unit": "g",
+   "fmt": ".1f",
+   "basis": "R0"
+  },
+  {
+   "id": "craft-com",
+   "text": "Centre of mass below the tilt axis",
+   "value": "results/layout.json:com_below_axis_mm",
+   "op": "between",
+   "limit": [
+    30,
+    50
+   ],
+   "limit_text": "30–50 mm",
+   "unit": "mm",
+   "fmt": ".1f",
+   "basis": "R7"
+  },
+  {
+   "id": "craft-sweep",
+   "text": "Pod overlap with other parts, worst over the ±95° sweep",
+   "value": "results/layout.json:overlap_max_mm3",
+   "op": "<=",
+   "limit": 1,
+   "limit_text": "≤ 1 mm³",
+   "unit": "mm³",
+   "fmt": ".2f",
+   "basis": "R9, V3: zero volume; 1 mm³ allows for numerical noise"
+  },
+  {
+   "id": "craft-gap",
+   "text": "Smallest gap from a pod to other parts over ±95°, other than bodies that work against the joint",
+   "value": "results/layout.json:gap_min_mm",
+   "op": ">=",
+   "limit": 1,
+   "limit_text": "≥ 1 mm",
+   "unit": "mm",
+   "fmt": ".2f",
+   "basis": "R9: no contact. The 1 mm is a chosen allowance for printing, not a plan figure"
+  },
+  {
+   "id": "craft-clash",
+   "text": "Overlap between fixed bodies, other than a body and its carrier",
+   "value": "results/layout.json:clash_mm3",
+   "op": "<=",
+   "limit": 1,
+   "limit_text": "≤ 1 mm³",
+   "unit": "mm³",
+   "fmt": ".2f",
+   "basis": "Parts must fit together; 1 mm³ allows for numerical noise"
+  },
+  {
+   "id": "craft-undeclared",
+   "text": "Overlap between any two bodies, within a part too, beyond what params.OVERLAP_ALLOWED declares",
+   "value": "results/layout.json:undeclared_overlap_mm3",
+   "op": "<=",
+   "limit": 1,
+   "limit_text": "≤ 1 mm³",
+   "unit": "mm³",
+   "fmt": ".2f",
+   "basis": "Iterations 6 to 8 had the motor's beam through the motor, excused because the beam carries it"
+  },
+  {
+   "id": "craft-support",
+   "text": "Largest gap between a body and what carries it",
+   "value": "results/layout.json:attach_gap_max_mm",
+   "op": "<=",
+   "limit": 0.1,
+   "limit_text": "≤ 0.1 mm",
+   "unit": "mm",
+   "fmt": ".2f",
+   "basis": "Every body must be supported; check.py params.ATTACH"
+  },
+  {
+   "id": "craft-wash",
+   "text": "Volume of fixed parts in the ducts' downwash",
+   "value": "results/layout.json:wash_overlap_max_mm3",
+   "op": "<=",
+   "limit": 1,
+   "limit_text": "≤ 1 mm³",
+   "unit": "mm³",
+   "fmt": ".2f",
+   "basis": "check.py keep-out, two exit diameters long; not a plan requirement"
+  },
+  {
+   "id": "craft-sky",
+   "text": "Highest obstruction around the GPS",
+   "value": "results/layout.json:sky.max_deg",
+   "op": "<=",
+   "limit": 30,
+   "limit_text": "≤ 30°",
+   "unit": "°",
+   "fmt": ".1f",
+   "basis": "params.SKY_MASK_LIMIT; not a plan requirement"
+  },
+  {
+   "id": "craft-thrust",
+   "text": "Thrust of both rotors over the weight",
+   "value": "results/flights.json:thrust_to_weight",
+   "op": ">=",
+   "limit": 2,
+   "limit_text": "≥ 2",
+   "unit": "",
+   "fmt": ".2f",
+   "basis": "PLAN.md, V1"
+  },
+  {
+   "id": "craft-flies",
+   "text": "Simulated flights that failed, of three: no landing, or tipped past 60°",
+   "value": "results/flights.json:failed",
+   "op": "<=",
+   "limit": 0,
+   "limit_text": "0",
+   "unit": "",
+   "basis": "V6. Stock ArduCopter in SITL: hover, 5 m out and back, land, in calm air"
+  },
+  {
+   "id": "craft-holds",
+   "text": "Largest position error once settled, worst of the simulated flights",
+   "value": "results/flights.json:settled_m_worst",
+   "op": "<=",
+   "limit": 0.1,
+   "limit_text": "≤ 0.1 m",
+   "unit": "m",
+   "fmt": ".3f",
+   "basis": "V6"
+  }
+ ],
+ "faults": [
+  {
+   "name": "battery 20 g heavier",
+   "set": {
+    "STANDINS.battery-rail.battery": "(200.0, [0, 0, -80], [75, 35, 30])"
+   },
+   "must_fail": [
+    "craft-mass"
+   ],
+   "steps": [
+    "gen_standins.py",
+    "airframe/check.py layout"
+   ]
+  },
+  {
+   "name": "battery 30 mm higher, among the electronics",
+   "set": {
+    "STANDINS.battery-rail.battery": "(180.0, [0, 0, -50], [75, 35, 30])"
+   },
+   "must_fail": [
+    "craft-com",
+    "craft-clash",
+    "craft-undeclared"
+   ],
+   "steps": [
+    "gen_standins.py",
+    "airframe/check.py layout"
+   ]
+  },
+  {
+   "name": "rotors 4 mm closer, the parts unchanged",
+   "set": {
+    "rotor_span": "258.0"
+   },
+   "must_fail": [
+    "craft-gap",
+    "craft-sweep"
+   ],
+   "steps": [
+    "gen_standins.py",
+    "airframe/check.py layout"
+   ]
+  },
+  {
+   "name": "GPS 10 mm lower",
+   "set": {
+    "STANDINS.tray.gps": "(17.0, [40, 0, -8.5], [25, 25, 7])"
+   },
+   "must_fail": [
+    "craft-sky"
+   ],
+   "steps": [
+    "gen_standins.py",
+    "airframe/check.py layout"
+   ]
+  },
+  {
+   "name": "a skid moved out under the duct",
+   "set": {
+    "STANDINS.gear.skid_r": "(3.2, [0, 110, -108], [160, 8, 4])"
+   },
+   "must_fail": [
+    "craft-wash",
+    "craft-support"
+   ],
+   "steps": [
+    "gen_standins.py",
+    "airframe/check.py layout"
+   ]
+  },
+  {
+   "name": "servos at 15°/s",
+   "set": {
+    "FLIGHT.servo_rate_deg_s": "15.0"
+   },
+   "must_fail": [
+    "craft-flies",
+    "craft-holds"
+   ],
+   "steps": [
+    "craft.py",
+    "flights.py"
+   ]
+  },
+  {
+   "name": "rotors give 5.5 N",
+   "set": {
+    "FLIGHT.max_thrust_N": "5.5"
+   },
+   "must_fail": [
+    "craft-thrust"
+   ],
+   "steps": [
+    "craft.py",
+    "flights.py"
+   ]
+  }
+ ]
+}

@@ -38,3 +38,8 @@ table.critdef td:nth-child(2) { width: 30%; }
 table.critdef td:nth-child(3) { width: 15%; }
 .src { margin-top: 3px; } .src code { font-size: 7.5pt; word-break: break-all; }
 figure img { max-height: 98mm; }
+.was { color: var(--muted); font-size: 8pt; } .better { color: var(--ok); } .worse { color: var(--bad); }
+table.params { break-inside: auto; } table.params tr { break-inside: avoid; } table.params td:first-child { width: 34%; }
+table.params code { word-break: break-word; }
+table.ranges td:nth-child(2) { white-space: nowrap; } table.ranges td:first-child { width: 30%; } table.ranges tr { break-inside: avoid; }
+table.faults td:nth-child(n+3), table.allow td:nth-child(2), table.allow td:nth-child(3) { white-space: nowrap; }

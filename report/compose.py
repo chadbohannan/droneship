@@ -76,8 +76,31 @@ def judge(c, v):
             "between": lim[0] <= v <= lim[1] if isinstance(lim, list) else None}[c["op"]]
 
 
+def margin(c, v):
+    """Distance from value v to criterion c's limit, positive when it passes; for `between`, to the nearer end."""
+    lim = c["limit"]
+    if c["op"] == "between":
+        return min(v - lim[0], lim[1] - v)
+    return lim - v if c["op"] == "<=" else v - lim
+
+
+def margin_pct(c, v):
+    """margin() as a percentage of the limit (of the range, for `between`); None when that is zero."""
+    lim = c["limit"]
+    size = abs(lim[1] - lim[0] if c["op"] == "between" else lim)
+    return 100 * margin(c, v) / size if size else None
+
+
+def relaxed(new, old):
+    """True when criterion `new` admits values that `old`, on the same quantity, did not."""
+    if new["op"] != old["op"]:
+        return False
+    a, b = new["limit"], old["limit"]
+    return a[0] < b[0] or a[1] > b[1] if new["op"] == "between" else a > b if new["op"] == "<=" else a < b
+
+
 def verdict(rows):
-    if any(r["result"] == "not run" for r in rows):
+    if not rows or any(r["result"] in ("not run", "out of date") for r in rows):
         return "inconclusive"
     return "supported" if all(r["result"] == "pass" for r in rows) else "refuted"
 
@@ -156,6 +179,11 @@ class Doc:
         s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
         return re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
 
+    def plain(self, s):
+        """inline() for text whose references are already replaced, or belong to another iteration."""
+        s = re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(str(s)))
+        return re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
+
     def rich(self, s):
         """Paragraphs separated by blank lines; lines starting '- ' form a list."""
         out = []
@@ -196,8 +224,8 @@ class Doc:
 
 
 def badge(word):
-    cls = {"pass": "ok", "supported": "ok", "measured": "ok", "fail": "bad", "refuted": "bad",
-           "current": "ok", "accept": "ok", "stale": "bad"}.get(word, "na")
+    cls = {"pass": "ok", "supported": "ok", "measured": "ok", "fail": "bad", "refuted": "bad", "overturned": "bad",
+           "current": "ok", "accept": "ok", "yes": "ok", "no": "bad", "stale": "bad", "out of date": "bad"}.get(word, "na")
     return f'<b class="badge {cls}">{html.escape(word)}</b>'
 
 
@@ -241,13 +269,172 @@ def render_html(it_dir):
     return page, rows, verdict(rows)
 
 
-def render(d, rep, crit, lock_data, rows, review, prov, rebuild, review_where, anchors=False, parts=()):
+def signed(v, fmt=None):
+    return format(v, "+" + fmt if (fmt or "").startswith((".", "0", ",")) else "+.3g")
+
+
+def compare_table(d, rows, cmp):
+    """The criteria table with each value against the parent iteration's and against its limit."""
+    out, n = [], cmp["base"].rsplit("/", 1)[1]
+    for r, m in zip(rows, cmp["metrics"]):
+        unit = f" {r['unit']}" if r.get("unit") else ""
+        val = lambda v: "—" if v is None else html.escape(format_value(v, r.get("fmt")) + unit)  # noqa: E731, B023
+        limit = d.inline(r["limit_text"])
+        if m["base_limit"]:
+            limit += f'<div class="was">was {d.inline(m["base_limit"])}{" " + badge("relaxed") if m["relaxed"] else ""}</div>'
+        change = "—" if m["change"] is None else \
+            f'<span class="{m["trend"]}">{signed(m["change"], r.get("fmt"))}{"" if m["trend"] == "same" else " " + m["trend"]}</span>'
+        out.append([f"<b>{r['id']}</b> {d.inline(r['text'])}", limit, val(r["measured"]), val(m["base"]), change,
+                    "—" if m["margin_pct"] is None else f"{m['margin_pct']:+.1f}%", badge(r["result"])])
+    d.table(["Criterion", "Limit", "Measured", f"Iteration {n}", "Change", "Margin", "Result"], out, cls="criteria")
+
+
+SHOWN = 25  # parameter changes listed in a report
+
+
+def changes(d, cmp, carried):
+    """What the parent iteration asked for, and what this one changed."""
+    P, n = d.parts.append, cmp["base"].rsplit("/", 1)[1]
+    esc = lambda s: html.escape(str(s))  # noqa: E731
+    d.heading(f"Carried from iteration {n}")
+    items = []
+    for r in carried["reviews"]:
+        who = "Review" if r["kind"] == "human" else "Agent review"
+        said = " ".join(esc(r[k]) for k in ("changes", "criteria_comment") if r.get(k))
+        items.append(f"{who}: <b>{esc(r['decision'])}</b>{'. ' + said if said else ''}")
+    if not any(r["kind"] == "human" for r in carried["reviews"]):
+        items.append("No person has reviewed it.")
+    items += [f"Not met: <b>{esc(c['id'])}</b> {esc(c['text'])}: {esc(c['shown'] or c['result'])}, limit {esc(c['limit'])}"
+              for c in carried["unmet_criteria"]]
+    if carried["open_estimates"]:
+        items.append("Still estimates: " + "; ".join(esc(a["quantity"]) for a in carried["open_estimates"]))
+    P("<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>")
+    d.heading(f"Changed since iteration {n}")
+    if cmp["dropped_criteria"]:
+        P(f"<p>Criteria of iteration {n} no longer checked:</p><ul>" + "".join(
+            f"<li><b>{esc(c['id'])}</b> {esc(c['text'])} ({esc(c['limit'])}): {esc(c['reason'] or 'no reason given')}"
+            f"{' (reason given after the criteria were locked)' if c['late'] else ''}</li>" for c in cmp["dropped_criteria"]) + "</ul>")
+    if cmp["no_snapshot"]:
+        P(f"<p>The sources cannot be compared: no source snapshot of {esc(' or '.join(cmp['no_snapshot']))}.</p>")
+        return
+    if not cmp["source_files"]:
+        P("<p>The source files are the same.</p>")
+        return
+    rank = lambda p: (p["old"] is None, p["new"] is None)  # noqa: E731  (changed, then removed, then added)
+    ps = sorted(cmp["parameters"], key=rank)
+    many = len({p["file"] for p in ps}) > 1
+    cell = lambda v: "—" if v is None else f"<code>{esc(v)}</code>"  # noqa: E731
+    if ps:
+        d.table(["Parameter", "Was", "Now"],
+                [[f"<code>{esc(p['name'])}</code>" + (f'<div class="src">{esc(p["file"])}</div>' if many else ""),
+                  cell(p["old"]), cell(p["new"])] for p in ps[:SHOWN]], cls="params")
+    if len(ps) > SHOWN:
+        P(f"<p>{len(ps) - SHOWN} more: <code>tool compare {esc(cmp['iteration'])} {esc(cmp['base'])}</code>.</p>")
+    P("<p>Source files: " + ", ".join(
+        f"<code>{esc(f['path'])}</code> " + (f"(+{f['lines_added']} −{f['lines_removed']})" if f["change"] == "modified"
+                                             else f["change"]) for f in cmp["source_files"]) + ".</p>")
+
+
+def runs_table(d, runs):
+    """Criteria that failed on the way, or whose result moved when the check changed: their runs since the lock."""
+    esc = lambda s: html.escape(str(s))  # noqa: E731
+    d.heading("Runs since the criteria were locked")
+    d.parts.append("<p>Criteria that failed at least once, or whose result moved when the check was changed. Runs that repeat the value before them are left out.</p>")
+    rows = []
+    for h in runs:
+        for i, r in enumerate(h["runs"]):
+            said = "not recorded" if r["checks"] is None else "<br>".join(esc(c) for c in r["checks"]) or "—"
+            rows.append([f"<b>{esc(h['id'])}</b> {d.inline(h['text'])}" if not i else "", esc(r["created"][:16].replace("T", " ")),
+                         esc(r["shown"]), badge(r["result"]), said])
+    d.table(["Criterion", "Run", "Value", "Result", "Check changed since the run before"], rows, cls="runs")
+
+
+def trials_table(d, trials):
+    """Variants tried beside the design, with the criteria that came out differently. `trials` is web.trial_summary()."""
+    esc = lambda s: html.escape(str(s))  # noqa: E731
+    d.heading("Design trials")
+    d.parts.append("<p>Variants run on a copy of the design. They are not evidence for the criteria. “Differs by” compares each with the design as it "
+                   "is now; criteria that every variant left alone are not shown.</p>")
+    cell = lambda r: "—" if r is None or r["shown"] is None else esc(r["shown"]) + (f" {badge('fail')}" if r["result"] == "fail" else "")  # noqa: E731
+    rows = [["<b>This design</b>", "—", *(cell(r) for r in trials["now"])]]
+    for t in trials["rows"]:
+        said = f"<b>{esc(t['name'])}</b>" + (f'<div class="src">{esc(t["note"])}</div>' if t["note"] else "")
+        rows.append([said, "<br>".join(t["differs"]) or "nothing", *(cell(r) for r in t["cells"])]
+                    if not t["failed"] else [said, "<br>".join(t["differs"]) + f"<br>stopped at <code>{esc(t['failed'])}</code>", *(cell(r) for r in t["cells"])])
+    d.table(["Variant", "Differs by", *(f"{r['id']} {r['text']} ({r['limit_text']})" for r in trials["now"])], rows, cls="trials")
+
+
+def ranges_tables(d, fx):
+    """Estimates at the ends of their ranges, what to settle first on top. `fx` is estimates.effects()."""
+    import estimates
+    esc = lambda s: html.escape(str(s))  # noqa: E731
+    d.heading("Estimates at the ends of their ranges")
+    d.parts.append("<p>The checks were run again on copies of the design with the estimates at the ends of their ranges. Where an end was left out, calculated or run together with others, the row says so. The list is in the order to settle "
+                   "them: first those that overturn a result, then by the share of a criterion's margin that they use up, where 100% reaches the limit.</p>")
+    rows = []
+    for e in fx["estimates"]:
+        worst = e["effects"][:max(1, sum(x["flips"] for x in e["effects"]))]
+        share = "—" if not worst else "over" if e["used"] > 20 else f"{100 * e['used']:.0f}%"
+        state = estimates.how(e)
+        state += [f"not tested against {', '.join(e['untested'])}"] if e["untested"] else []
+        what = "<br>".join(f"<b>{esc(x['criterion'])}</b> {esc(x['now'])} → {esc(x['shown'])} {esc(x['unit'])} at {esc(x['at_end'])} (limit {esc(x['limit'])})"
+                           + (f", reached at about {esc(x['at'])}" if x["at"] else "") + (" " + badge("overturned") if x["flips"] else "") for x in worst) or "no effect on any criterion"
+        rows.append([f"<b>{esc(e['quantity'])}</b><div class=\"src\">{esc(e['basis'])}</div>", f"{esc(estimates.amount(e, e['value']))}<br>{esc(estimates.amount(e, e['low']))} to {esc(estimates.amount(e, e['high']))}",
+                     share, what + (f"<div class=\"src\">{esc('; '.join(state))}</div>" if state else ""), esc(e["settle"])])
+    d.table(["Estimate and what its range rests on", "Used, and range", "Margin used", "Largest effect", "To settle it"], rows, cls="ranges")
+    if fx["criteria"]:
+        mark = lambda v, bad: "—" if v is None else esc(v) + (" " + badge("fail") if bad else "")  # noqa: E731
+        d.table(["Criterion", "Limit", "Design", "Added up", "Root sum of squares", "Run"],
+                [[f"<b>{esc(c['id'])}</b> {d.plain(c['text'])}", esc(c["limit"]), esc(c["now"]), mark(c["sum"], c["sum_fails"]), mark(c["root"], c["root_fails"]), mark(c["run"], c["run_fails"])]
+                 for c in fx["criteria"]], "All estimates at once, each at its worse end. Added up is the worst case; root sum of squares is closer to what independent errors give. "
+                "A run is made where only several together could overturn the result, and to confirm calculated ranges.", cls="faults")
+
+
+def trust(d, x):
+    """What stands behind the results: fault tests, what the checks let pass, how they changed, and what is still open."""
+    esc, P = (lambda s: html.escape(str(s))), d.parts.append
+    d.section("Behind the results")
+    if x["ranges"]["estimates"]:
+        ranges_tables(d, x["ranges"])
+    if x["faults"]:
+        d.heading("Deliberate faults")
+        P("<p>Each fault was put into a copy of the design, and the criterion named had to fail.</p>")
+        d.table(["Fault", "Criterion", "Limit", "Design", "With the fault", "Caught"],
+                [[esc(f["name"]), f"<b>{esc(f['criterion'])}</b> {d.inline(f['text'])}", esc(f["limit"]), esc(f["now"] or "—"), esc(f["shown"] or "no result"),
+                  badge("yes" if f["caught"] else "no") + (" " + badge("other check") if f["stale"] else "")] for f in x["faults"]], cls="faults")
+    if x["allowances"]:
+        d.heading("What the checks let pass")
+        d.table(["Allowed", "Limit", "Found", "Why"], [[esc(a["what"]), esc(a["limit"]), esc(a["found"]), esc(a["why"])] for a in x["allowances"]], cls="allow")
+    for base, changes in x["rules"]:
+        d.heading(f"Checks changed since {base}")
+        val = lambda v: "—" if v is None else f"<code>{esc(v if len(v) < 160 else v[:157] + '...')}</code>"  # noqa: E731
+        named = [c for c in changes if c["old"] is not None or c["new"] is not None]
+        code = {}
+        for c in changes:
+            if c not in named:
+                code.setdefault(c["file"], []).append(c["name"])
+        if named:
+            d.table(["Rule", "Was", "Now"], [[f"<code>{esc(c['name'])}</code><div class=\"src\">{esc(c['file'])}</div>", val(c["old"]), val(c["new"])] for c in named], cls="params")
+        if code:
+            P("<p>Functions changed: " + "; ".join(f"<code>{esc(f)}</code> ({esc(', '.join(n))})" for f, n in code.items()) + ".</p>")
+    if x["estimates"]:
+        d.heading("Estimates in the parts used")
+        P("<p>Still estimates there, and not settled here.</p>")
+        d.table(["Quantity", "Value", "Source", "From"], [[d.plain(e[k]) for k in ("quantity", "value", "source", "from")] for e in x["estimates"]], cls="params")
+
+
+def render(d, rep, crit, lock_data, rows, review, prov, rebuild, review_where, anchors=False, parts=(), compare=None,
+           carried=None, advice=None, runs=(), notes=(), trials=None, behind=None):
     """The report page. `d` is a Doc (it resolves references and figures); `prov(used)` gives the provenance
     rows; `anchors` adds ids to blocks (their `key`), criteria rows and the criteria and review sections;
-    `parts` are the "Parts used" rows (role, iteration HTML, hypothesis, review, current)."""
+    `parts` are the "Parts used" rows (role, iteration HTML, hypothesis, review, current); `compare` and
+    `carried` are store.compare() and store.carried() with the parent iteration; `advice` is an agent's review;
+    `runs` is store.notable(), `notes` store.warnings(), `trials` web.trial_summary() and `behind` web.behind()."""
     v = verdict(rows)
     head, dirty = git_commit()
     P = d.parts.append
+    open_ = [e for e in (behind or {}).get("ranges", {}).get("estimates", ()) if any(x["flips"] for x in e["effects"])]
+    hint = f"{len(open_)} estimate{'s' * (len(open_) > 1)} could overturn it" if open_ and v == "supported" else ""
 
     P(f"""<header><div class="kicker">Design iteration report · {d.inline(rep['subject'])}</div>
 <h1>{html.escape(rep['id'])}: {d.inline(rep['title'])}</h1>
@@ -256,7 +443,7 @@ def render(d, rep, crit, lock_data, rows, review, prov, rebuild, review_where, a
 <td><span>Commit</span><code>{head}</code>{' (CAD modified)' if dirty else ''}</td>
 <td><span>Prepared by</span>{d.inline(rep['prepared_by'])}</td>
 <td><span>Previous</span>{d.inline(rep.get('previous') or 'none')}</td>
-<td><span>Hypothesis</span>{badge(v)}</td>
+<td><span>Hypothesis</span>{badge(v)}{f'<div class="src">{hint}</div>' if hint else ''}</td>
 <td><span>Review</span>{badge(review.get('decision') or 'pending')}</td>
 </tr></table></header>""")
 
@@ -266,21 +453,33 @@ def render(d, rep, crit, lock_data, rows, review, prov, rebuild, review_where, a
 
     d.section("Summary")
     P(d.rich(rep["summary"]))
-    d.table(["Criterion", "Limit", "Measured", "Result"],
-            [[f"<b>{r['id']}</b> {d.inline(r['text'])}", d.inline(r["limit_text"]), crit_value(r), badge(r["result"])]
-             for r in rows], cls="criteria")
+    if compare:
+        compare_table(d, rows, compare)
+        changes(d, compare, carried)
+    else:
+        d.table(["Criterion", "Limit", "Measured", "Result"],
+                [[f"<b>{r['id']}</b> {d.inline(r['text'])}", d.inline(r["limit_text"]), crit_value(r),
+                  badge(r["result"])] for r in rows], cls="criteria")
+    if notes:
+        d.heading("Before you decide")
+        P("<ul>" + "".join(f"<li>{d.plain(n)}</li>" for n in notes) + "</ul>")
+    if runs:
+        runs_table(d, runs)
+    if trials:
+        trials_table(d, trials)
 
     d.section("Intent and hypothesis")
     d.heading("Intent")
-    P(d.rich(crit["intent"]))
+    P(d.rich(crit["intent"] or "Not written yet."))
     d.heading("Hypothesis")
-    P(f"<blockquote>{d.rich(crit['hypothesis'])}</blockquote>")
+    P(f"<blockquote>{d.rich(crit['hypothesis'] or 'Not written yet.')}</blockquote>")
     if anchors:
         P('<a id="criteria"></a>')
     d.heading("Acceptance criteria")
-    P(f"<p>The hypothesis is supported only if every criterion passes. The criteria were locked at "
-      f"{html.escape(lock_data['locked_at'])}, before the results they test were produced "
-      f"(criteria.json sha256 <code>{lock_data['sha256'][:12]}</code>).</p>")
+    P("<p>The hypothesis is supported only if every criterion passes. " + (
+        f"The criteria were locked at {html.escape(lock_data['locked_at'])}, before the results they test were "
+        f"produced (criteria.json sha256 <code>{lock_data['sha256'][:12]}</code>)." if lock_data["locked_at"]
+        else "These criteria are a draft: they are not locked yet.") + "</p>")
     d.table(["ID", "Criterion", "Limit", "Basis and value source"],
             [[r["id"], d.inline(r["text"]), d.inline(r["limit_text"]),
               d.inline(r["basis"]) + f'<div class="src"><code>{html.escape(r["value"])}</code></div>']
@@ -310,11 +509,13 @@ def render(d, rep, crit, lock_data, rows, review, prov, rebuild, review_where, a
         elif t == "assumptions":
             d.heading(b.get("heading", "Assumptions and estimates"))
             d.table(["Quantity", "Value", "Status", "Source"],
-                    [[d.inline(a["quantity"]), d.inline(a["value"]), badge(a["status"]), d.inline(a["source"])]
+                    [[d.inline(a["quantity"]), d.inline(a["value"]) + (f'<div class="src">tested {html.escape(a["tested"])}</div>' if a.get("tested") else ""), badge(a["status"]), d.inline(a["source"])]
                      for a in b["items"]])
         if anchors:
             d.parts[start:] = [f'<div id="{html.escape(b["key"])}">' + "".join(d.parts[start:]) + "</div>"]
 
+    if behind and any(behind["ranges"]["estimates"] if k == "ranges" else x for k, x in behind.items()):
+        trust(d, behind)
     if anchors:
         P('<a id="review"></a>')
     d.section("Reviewer decision", page_break=True)
@@ -328,6 +529,10 @@ def render(d, rep, crit, lock_data, rows, review, prov, rebuild, review_where, a
       f"<tr><th>Changes requested</th><td>{html.escape(review.get('changes', '')) or line * 3}</td></tr>"
       f"<tr><th>Reviewer</th><td>{html.escape(review.get('reviewer', '')) or line}</td></tr>"
       f"<tr><th>Date</th><td>{html.escape(review.get('date', '')) or line}</td></tr></table>")
+
+    if advice:
+        said = " ".join(html.escape(advice[k]) for k in ("changes", "criteria_comment") if advice.get(k))
+        P(f"<p>An agent reviewed this iteration, which does not decide it: <b>{html.escape(advice['decision'])}</b>. {said}</p>")
 
     # criteria sources count as used
     for c in crit["criteria"]:

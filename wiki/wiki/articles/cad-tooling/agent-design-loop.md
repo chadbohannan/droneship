@@ -97,6 +97,7 @@ Also found but not opened: MDO Agent (arXiv 2511.17511), Physics-in-the-Loop (ar
 - [CFD Tooling](cfd-tooling.md) — OpenFOAM, agent systems and result extraction
 - [FEM Solvers](fem-solvers.md) — CalculiX and alternatives
 - [Design Iteration Reports](design-iteration-reports.md) — the project's report tools and how to run an iteration
+- [Design Iteration Store](design-iteration-store.md) — how the bicopter's parts are iterated, with tests of the checks and of the estimates
 - [Visualization and Reporting](visualization-reporting.md) — headless renders for human review
 - [Fabrication Tooling](fabrication-tooling.md) — the manufacturing phase after design freeze, and material data
 - [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md) — the existing CFD pipeline

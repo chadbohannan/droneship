@@ -7,13 +7,23 @@ The state is integrated about the inertial centre, which includes the balloon's 
 import copy
 import json
 import math
+import os
 
 import numpy as np
 
 
+CRAFT = ("components", "imu_pos_m", "gear_pos_m", "rotors", "tilt", "drag")
+
+
 def load_params(path, overrides=()):
+    """Parameters from `path`, with the craft from the file it names as "craft" (made by CAD/bicopter/craft.py)."""
     with open(path) as f:
         params = json.load(f)
+    if "craft" in params:
+        with open(os.path.join(os.path.dirname(os.path.abspath(path)), params["craft"])) as f:
+            craft = json.load(f)
+        for key in CRAFT:
+            params[key] = {**params.get(key, {}), **craft[key]} if isinstance(craft[key], dict) else craft[key]
     for item in overrides:
         key, value = item.split("=", 1)
         node = params
@@ -86,8 +96,8 @@ class Bicopter:
         # real masses: (mass, position, own inertia)
         masses = []
         for c in p["components"]:
-            size = c.get("size_m", [0, 0, 0])
-            masses.append((c["mass_kg"], np.array(c["pos_m"], float), box_inertia(c["mass_kg"], size)))
+            own = np.array(c["inertia_kg_m2"], float) if "inertia_kg_m2" in c else box_inertia(c["mass_kg"], c.get("size_m", [0, 0, 0]))
+            masses.append((c["mass_kg"], np.array(c["pos_m"], float), own))
 
         load = p["load"]
         self.load_pos = np.array([0.0, 0.0, load["hang_m"]])

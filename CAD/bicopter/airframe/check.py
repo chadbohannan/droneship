@@ -1,70 +1,41 @@
 """Checks of the bicopter stand-in parts and their assembly, with SolidCraft. Writes result JSON in the
-report tools' form (tool, inputs with sha256, created).
+report tools' form (tool, inputs with sha256, created) and, for --out in an iteration's workspace, records the run.
 
   airframe/check.py part SCRIPT --out JSON
       mass and centre of mass of one part
-  airframe/check.py layout --part NAME=SCRIPT ... --out JSON
-      places the parts (params.PLACEMENTS), and at each tilt of the sweep: total mass, centre of
+  airframe/check.py layout [--part NAME=SCRIPT ...] --out JSON
+      places the parts (params.PARTS, unless given with --part; params.PLACEMENTS), and at each tilt of the sweep: total mass, centre of
       mass, each pod's overlap with and distance to every other part (PLAN.md R0, R7, R9; V3, V4), and the
       distance from the compass body to each magnetic source (params.COMPASS, params.MAGNETIC; R13); the
       volume each duct's downwash keep-out (params.WASH_LENGTH) shares with any other part; and, pods
       level, the gap between each body and the body that carries it (params.ATTACH) and the volume any two
-      non-pod bodies share, other than a body and its carrier.
+      non-pod bodies share, other than a body and its carrier. undeclared_overlap_mm3 is what any two bodies of the
+      craft share, within a part too, beyond params.OVERLAP_ALLOWED; `allowances` lists what that and CLEARANCE_EXEMPT let pass.
       --figures DIR adds snapshots of the assembly (from the right, along x; and iso)
 """
 import argparse
-import datetime
-import hashlib
 import json
 import math
-import os
-import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[3] / "report"))
+import cadcheck as cad  # noqa: E402
+import evidence  # noqa: E402
 import params as P  # noqa: E402
-
-CLI = os.environ.get("SOLIDCRAFT_CLI") or shutil.which("solidcraft-cli")
-
-
-def run(args):
-    r = subprocess.run([CLI, *map(str, args)], capture_output=True, text=True)
-    if r.returncode:
-        sys.exit(f"solidcraft-cli {args[0]} failed:\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
-    return r
-
-
-def sha(f):
-    return hashlib.sha256(Path(f).read_bytes()).hexdigest()
-
-
-def stamp(tool, inputs, **values):
-    return {"tool": tool, "inputs": {str(k): sha(v) for k, v in inputs.items()},
-            "created": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), **values}
-
-
-def crop(png, pad=20):
-    """Trim a transparent snapshot to its contents, as report/tool's render does."""
-    import matplotlib.image as mpimg
-    import numpy as np
-    img = mpimg.imread(png)
-    ys, xs = np.nonzero(img[..., 3] > 0.02)
-    mpimg.imsave(png, img[max(ys.min() - pad, 0):ys.max() + pad, max(xs.min() - pad, 0):xs.max() + pad])
 
 
 def cmd_part(a):
     with tempfile.TemporaryDirectory() as t:
         out = Path(t) / "eval.json"
-        run(["eval", a.script, "--json-out", out, "--quiet"])
+        cad.solidcraft("eval", a.script, "--json-out", out, "--quiet")
         d = json.loads(out.read_text())
     m = sum(b["mass_g"] for b in d["bodies"])
     com = [sum(b["mass_g"] * b["center_of_mass"][i] for b in d["bodies"]) / m for i in range(3)]
-    res = stamp("CAD/bicopter/airframe/check.py part (solidcraft-cli eval)", {"script": a.script}, mass_g=m, com_mm=com,
-                bodies={b["name"]: {"mass_g": b["mass_g"], "volume_mm3": b["volume_mm3"]} for b in d["bodies"]})
-    Path(a.out).write_text(json.dumps(res, indent=1) + "\n")
+    evidence.write(a.out, "CAD/bicopter/airframe/check.py part (solidcraft-cli eval)", [a.script], mass_g=m, com_mm=com,
+                   bodies={b["name"]: {"mass_g": b["mass_g"], "volume_mm3": b["volume_mm3"]} for b in d["bodies"]})
 
 
 def renamed(script, prefix):
@@ -75,8 +46,9 @@ def renamed(script, prefix):
         for k in ("body_name", "name", "material") if c["command"].startswith(("solid.", "material.")) else ():
             if k in p and not (c["command"] == "solid.revolve" and k == "name"):
                 p[k] = f"{prefix}.{p[k]}"
-        if "bodies" in p:
-            p["bodies"] = f"{prefix}.{p['bodies']}"
+        for k in ("bodies", "targets"):
+            if k in p:
+                p[k] = f"{prefix}.{p[k]}" if isinstance(p[k], str) else [f"{prefix}.{b}" for b in p[k]]
         out.append(dict(c, params=p))
     return out
 
@@ -86,8 +58,19 @@ def wash_commands(name):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "quad/ducted-motor-mount"))
     from gen_ducted_mount import V3, v2_geometry
     r_exit = v2_geometry(V3)[5]
-    return [{"command": "solid.cylinder", "params": {"base": [0, 0, -P.duct_h / 2 - P.WASH_LENGTH], "axis": "Z",
+    return [{"command": "solid.cylinder", "params": {"base": [0, 0, P.duct_z - P.duct_h / 2 - P.WASH_LENGTH], "axis": "Z",
                                                      "radius": r_exit, "height": P.WASH_LENGTH, "body_name": f"{name}.wash"}}]
+
+
+def part_files(given=None):
+    """{part: its SolidCraft script}: params.PARTS, with `given` ones in their place."""
+    here = Path(P.__file__).parent
+    return {n: Path((given or {}).get(n) or here / f) for n, f in P.PARTS.items()}
+
+
+def made_from(files):
+    """The part scripts and the Python files beside them that write them, so that an edited generator shows too."""
+    return [x for f in files.values() for x in (f, *sorted(f.parent.glob("*.py")))]
 
 
 def carriers(bodies):
@@ -105,6 +88,23 @@ def carriers(bodies):
                          for x in xs if x.split(".")[1] == parent]
                 pairs.append((b, (here or there)[0]))
     return pairs
+
+
+def declared_overlaps(interferences):
+    """(undeclared, allowances) among the overlaps of the whole craft, pods level: the pairs beyond params.OVERLAP_ALLOWED, and
+    each allowed pair with the most it shares."""
+    twin = lambda b: b.split(".")[1][:-2] + "_r" if b.endswith("_l") else b.split(".")[1]  # noqa: E731
+    found, undeclared = dict.fromkeys(P.OVERLAP_ALLOWED, 0.0), []
+    for i in interferences:
+        key = "+".join(sorted((twin(i["a"]), twin(i["b"]))))
+        if key in found:
+            found[key] = max(found[key], i["volume_mm3"])
+        if i["volume_mm3"] > P.OVERLAP_ALLOWED.get(key, (0,))[0]:
+            undeclared.append(i)
+    said = [{"what": f"overlap of {k.replace('+', ' and ')}", "limit": f"{most} mm³", "found": f"{found[k]:.0f} mm³", "why": why}
+            for k, (most, why) in P.OVERLAP_ALLOWED.items()]
+    return undeclared, said + [{"what": f"{b} left out of the pod's smallest gap", "limit": "", "found": "", "why": why}
+                               for b, why in P.CLEARANCE_EXEMPT.items()]
 
 
 def sky_mask(step=5.0):
@@ -127,7 +127,7 @@ def sky_mask(step=5.0):
                 pts += [(x0 + (i / n - 0.5) * s[0], y0 + (j / n - 0.5) * s[1], top)
                         for i in range(n + 1) for j in range(n + 1)]
             if part == "tilt-pod":
-                pts += [(62 * math.cos(math.radians(a)), dy + 62 * math.sin(math.radians(a)), P.duct_h / 2)
+                pts += [(62 * math.cos(math.radians(a)), dy + 62 * math.sin(math.radians(a)), P.duct_z + P.duct_h / 2)
                         for a in range(0, 360, 3)]
     m, c, s = P.STANDINS["tray"][P.GPS]
     g = (c[0], c[1], c[2] + s[2] / 2)
@@ -154,25 +154,26 @@ def placement(name, zrot, tilt):
 
 
 def cmd_layout(a):
-    parts = dict(s.split("=", 1) for s in a.part)
-    missing = set(P.PLACEMENTS) - set(parts)
-    if missing:
-        sys.exit(f"missing --part for {sorted(missing)}")
+    given = dict(s.split("=", 1) for s in a.part)
+    if set(given) - set(P.PLACEMENTS):
+        sys.exit(f"unknown parts {sorted(set(given) - set(P.PLACEMENTS))}")
+    files = part_files(given)
+    parts = {n: evidence.rel(f) for n, f in files.items()}
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         bodies = {}  # placement -> its body names
         for part, places in P.PLACEMENTS.items():
             for name, _ in places:
-                cmds = renamed(parts[part], name)
+                cmds = renamed(files[part], name)
                 bodies[name] = [c["params"]["body_name"] for c in cmds if "body_name" in c["params"]]
                 (t / f"{name}.json").write_text(json.dumps(cmds))
-                run(["run", t / f"{name}.json", "--save", t / f"{name}.sc", "--quiet"])
+                cad.solidcraft("run", t / f"{name}.json", "--save", t / f"{name}.sc", "--quiet")
         pods = [b for n in bodies if n.startswith("pod") for b in bodies[n]]
         pods_clear = [b for b in pods if b.split(".")[1] not in P.CLEARANCE_EXEMPT]
         for n, _ in P.PLACEMENTS["tilt-pod"]:
             w = f"wash{n[3:]}"
             (t / f"{w}.json").write_text(json.dumps(wash_commands(w)))
-            run(["run", t / f"{w}.json", "--save", t / f"{w}.sc", "--quiet"])
+            cad.solidcraft("run", t / f"{w}.json", "--save", t / f"{w}.sc", "--quiet")
         pairs = carriers(bodies)
         rest = [b for n in bodies if not n.startswith("pod") for b in bodies[n]]
         compass = [b for bs in bodies.values() for b in bs if b.split(".")[1] == P.COMPASS]
@@ -189,10 +190,8 @@ def cmd_layout(a):
                 (t / "place.json").write_text(json.dumps(script))
                 for view in ("right", "iso"):
                     png = Path(a.figures) / f"layout_tilt{tilt:+.0f}_{view}.png"
-                    png.parent.mkdir(parents=True, exist_ok=True)
-                    run(["snapshot", t / "place.json", "--out", png, "--width", 1400, "--height", 900, "--view", view,
-                         "--transparent", "--no-grid", "--no-axes"])
-                    crop(png)
+                    cad.snapshot(png, t / "place.json", view, (1400, 900))
+                    evidence.write(f"{png}.json", "CAD/bicopter/airframe/check.py layout", made_from(files), view=view, tilt_deg=tilt)
             script += washes + [{"command": "assembly.mass_properties", "params": {}},
                        {"command": "inspect.interference", "params": {"bodies": pods, "against": rest}},
                        {"command": "inspect.clearance", "params": {"bodies": pods_clear, "against": rest,
@@ -204,11 +203,15 @@ def cmd_layout(a):
             if tilt == 0:
                 script += [{"command": "inspect.clearance", "params": {"bodies": [b], "against": [p], "nearest": 1}}
                            for b, p in pairs] + [{"command": "inspect.interference", "params": {"bodies": rest,
-                                                                                                "against": rest}}]
+                                                                                                "against": rest}},
+                    cad.overlap_query(pods + rest)]
             (t / "layout.json").write_text(json.dumps(script))
-            res = json.loads(run(["run", t / "layout.json", "--results", "--quiet"]).stdout)
+            res = json.loads(cad.solidcraft("run", t / "layout.json", "--results", "--quiet"))
             if tilt == 0:
-                carried = {frozenset(x) for x in pairs}
+                carried, whole, res = {frozenset(x) for x in pairs}, res[-1], res[:-1]
+                if whole.get("unchecked") or res[-1].get("unchecked"):
+                    sys.exit("some pairs of bodies were not checked")
+                undeclared, allowed = declared_overlaps(cad.pairs(whole))
                 clash = [{"a": i["a"], "b": i["b"], "volume_mm3": i["volume_mm3"]} for i in res[-1]["interferences"]
                          if i["a"] != i["b"] and frozenset((i["a"], i["b"])) not in carried]
                 clash = list({frozenset((x["a"], x["b"])): x for x in clash}.values())
@@ -238,20 +241,18 @@ def cmd_layout(a):
                                       for n in mag["nearest"][compass[0]]}})
     zero = next(s for s in sweep if s["tilt_deg"] == 0)
     sky = sky_mask() if getattr(P, "GPS", None) else None
-    res = stamp("CAD/bicopter/airframe/check.py layout (solidcraft-cli run)", {p: s for p, s in parts.items()},
+    evidence.write(a.out, "CAD/bicopter/airframe/check.py layout (solidcraft-cli run)", made_from(files), parts=parts,
                 mass_g=zero["mass_g"], com_below_axis_mm=zero["com_below_axis_mm"],
                 overlap_max_mm3=max(s["overlap_mm3"] for s in sweep),
                 gap_min_mm=min(s["nearest"]["gap_mm"] for s in sweep),
                 wash_overlap_max_mm3=max(s["wash_overlap_mm3"] for s in sweep),
                 attach_gap_max_mm=max(x["gap_mm"] for x in attach), attach=attach,
                 clash_mm3=sum(x["volume_mm3"] for x in clash), clashes=clash, sky=sky,
+                undeclared_overlap_mm3=cad.total(undeclared), undeclared_overlaps=undeclared, allowances=allowed,
                 compass_mm={k: min(s["compass"][k] for s in sweep) for k in sweep[0]["compass"]}, sweep=sweep)
-    Path(a.out).write_text(json.dumps(res, indent=1) + "\n")
 
 
 def main():
-    if not CLI:
-        sys.exit("SolidCraft CLI not found: set SOLIDCRAFT_CLI or put solidcraft-cli on PATH")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("part")
@@ -259,7 +260,7 @@ def main():
     p.add_argument("--out", required=True)
     p.set_defaults(fn=cmd_part)
     p = sub.add_parser("layout")
-    p.add_argument("--part", action="append", default=[], help="NAME=SCRIPT, NAME as in params.PLACEMENTS")
+    p.add_argument("--part", action="append", default=[], help="NAME=SCRIPT instead of params.PARTS's")
     p.add_argument("--out", required=True)
     p.add_argument("--figures", help="folder for right and iso snapshots at 0° and 45° tilt")
     p.set_defaults(fn=cmd_layout)

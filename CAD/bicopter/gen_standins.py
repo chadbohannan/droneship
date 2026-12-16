@@ -36,15 +36,15 @@ DUCT_VOLUME = 15501.903  # mm³, solidcraft-cli eval of ducted_motor_mount_v3_du
 
 def pod():
     duct = duct_commands(V3)
-    duct[0]["params"]["plane"]["origin"] = [0, 0, -P.duct_h / 2]  # duct axis on the part origin
+    duct[0]["params"]["plane"]["origin"] = [0, 0, P.duct_z - P.duct_h / 2]  # part origin on the tilt axis
     assert duct[-1]["command"] == "solid.revolve"
     cmds = duct[:-1] + body("shroud", P.DUCT_MASS, dict(duct[-1], params=dict(duct[-1]["params"], body_name="shroud")),
                             DUCT_VOLUME)
     m, c, _ = P.STANDINS["tilt-pod"]["motor_prop"]
-    cmds += cyl("motor_prop", m, [0, 0, -15], "Z", P.motor_d / 2, 30)
+    cmds += cyl("motor_prop", m, [0, 0, c[2] - 11.5], "Z", P.motor_d / 2, 23)
     for b, (m, c, s) in P.STANDINS["tilt-pod"].items():
         if b == "axle":
-            cmds += cyl(b, m, [0, -62, 0], "Y", P.axle_d / 2, 12)
+            cmds += cyl(b, m, [0, P.JOINT["axle_end"] - P.rotor_span / 2, 0], "Y", P.axle_d / 2, 2 * (c[1] + P.rotor_span / 2 - P.JOINT["axle_end"]))
         elif b != "motor_prop":
             cmds += box(b, m, c, s)
     return cmds

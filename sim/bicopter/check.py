@@ -55,7 +55,7 @@ def report(craft):
         print(f"  {'balloon (gas+skin)':<20} {(craft.mass - sum(c['mass_kg'] for c in p['components']) - p['load']['mass_kg']) * 1000:7.1f} g  diameter {b['diameter_m']:.2f} m")
     print(f"  total {craft.mass * 1000:.1f} g, weight {craft.weight_N():.2f} N, buoyancy {craft.buoyancy_N:.2f} N, "
           f"net weight {craft.net_weight_N():.2f} N")
-    print(f"  CoM {craft.cog[2] * 1000:.1f} mm below tilt axis; inertia diag "
+    print(f"  CoM {craft.cog[2] * 1000:.1f} mm below tilt axis, {craft.cog[0] * 1000:+.1f} mm forward of it; inertia diag "
           f"{np.diag(craft.inertia)[0]:.5f} {np.diag(craft.inertia)[1]:.5f} {np.diag(craft.inertia)[2]:.5f} kg m^2")
 
     rot = p["rotors"]
@@ -111,10 +111,10 @@ def main():
 
     hover = craft.hover_throttle()
     if craft.net_weight_N() > 0:
-        # 2. hover trim
+        # 2. hover trim; short, because nothing steers here and a centre of mass off the rotors' line tips the craft over
         c = airborne(params)
-        run(c, pwm_for(c, hover, hover), 1.0)
-        check("hover trim holds altitude", abs(c.vel[2]) < 0.05, f"vertical speed {c.vel[2]:+.3f} m/s after 1 s")
+        run(c, pwm_for(c, hover, hover), 0.1)
+        check("hover trim holds altitude", abs(c.vel[2]) < 0.005, f"vertical speed {c.vel[2]:+.4f} m/s after 0.1 s")
 
         # 3. pitch: aft tilt pitches the nose up when the rotation centre is below the rotors, down when above
         c = airborne(params)

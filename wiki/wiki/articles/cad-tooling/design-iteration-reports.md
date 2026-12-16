@@ -10,6 +10,8 @@ The tooling lives in [`report/`](../../../../report/README.md) as one command, `
 
 Everything runs headless on Linux. A full iteration of four structural solves and one CFD run took 519 s on a Ryzen 7 5700G; a rerun with unchanged inputs took 107 s because the solves came from cache.
 
+This article describes the folder workflow of the quad iterations. The bicopter's iterations use the document store instead, which adds craft-wide requirements, recorded design trials, deliberate-fault tests of the checks, runs at the ends of each estimate's range, and blocking of results and figures that no longer match the design. See [Design Iteration Store](design-iteration-store.md) for that process and what it changed.
+
 ## Workflow
 
 An iteration is a folder under `report/iterations/`. Work through it in this order:
@@ -318,6 +320,7 @@ OpenSCAD, CalculiX (`ccx`), Gmsh and SolidCraft (for tetrahedral meshes), OpenFO
 
 ## Related Concepts
 
+- [Design Iteration Store](design-iteration-store.md) — the bicopter's process, which replaced the folder workflow
 - [OpenSCAD and SolidCraft for Agents](openscad-vs-solidcraft.md) — which CAD source to use for analysed parts
 - [Agent Design Loop](agent-design-loop.md) — where the report sits in the development phase
 - [Visualization and Reporting](visualization-reporting.md) — other headless rendering routes

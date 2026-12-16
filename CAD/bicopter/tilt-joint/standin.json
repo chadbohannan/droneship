@@ -3,13 +3,13 @@
   "command": "solid.box",
   "params": {
    "center": [
-    0,
-    56,
-    -3
+    -4.75,
+    53,
+    0
    ],
-   "length": 20,
-   "width": 30,
-   "height": 18,
+   "length": 39.5,
+   "width": 40.7,
+   "height": 28,
    "body_name": "joint_block"
   }
  },
@@ -17,7 +17,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_joint_block",
-   "density_g_cm3": 1.3888888888888888
+   "density_g_cm3": 0.2554749390192428
   }
  },
  {
@@ -32,12 +32,96 @@
   "params": {
    "center": [
     0,
-    47,
+    60,
     0
    ],
-   "length": 12,
-   "width": 18,
-   "height": 12,
+   "length": 10.3,
+   "width": 4,
+   "height": 10.3,
+   "body_name": "bearing_in"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_bearing_in",
+   "density_g_cm3": 2.3564897728343857
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "bearing_in",
+   "material": "standin_bearing_in"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    72,
+    0
+   ],
+   "length": 10.3,
+   "width": 4,
+   "height": 10.3,
+   "body_name": "bearing_out"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_bearing_out",
+   "density_g_cm3": 2.3564897728343857
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "bearing_out",
+   "material": "standin_bearing_out"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    67.5,
+    0
+   ],
+   "length": 8,
+   "width": 5,
+   "height": 8,
+   "body_name": "collar"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_collar",
+   "density_g_cm3": 4.6875
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "collar",
+   "material": "standin_collar"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    47.85,
+    0
+   ],
+   "length": 12.7,
+   "width": 19.1,
+   "height": 12.7,
    "body_name": "coupling"
   }
  },
@@ -45,7 +129,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_coupling",
-   "density_g_cm3": 0.7716049382716049
+   "density_g_cm3": 1.6230398952944505
   }
  },
  {
@@ -59,13 +143,13 @@
   "command": "solid.box",
   "params": {
    "center": [
-    0,
-    25.5,
+    -5.65,
+    29.6,
     0
    ],
-   "length": 23,
-   "width": 25,
-   "height": 12,
+   "length": 23.5,
+   "width": 16.8,
+   "height": 8,
    "body_name": "servo"
   }
  },
@@ -73,7 +157,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_servo",
-   "density_g_cm3": 2.1739130434782608
+   "density_g_cm3": 1.899696048632219
   }
  },
  {
@@ -81,6 +165,34 @@
   "params": {
    "bodies": "servo",
    "material": "standin_servo"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    -13.2,
+    16.05,
+    0
+   ],
+   "length": 7.5,
+   "width": 10.3,
+   "height": 7.5,
+   "body_name": "servo_motor"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_servo_motor",
+   "density_g_cm3": 5.17799352750809
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "servo_motor",
+   "material": "standin_servo_motor"
   }
  }
 ]

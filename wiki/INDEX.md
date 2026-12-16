@@ -16,6 +16,7 @@
 - [ParaView](wiki/articles/cad-tooling/paraview.md) — Open-source 3D visualization of FEM results; CalculiX conversion, headless rendering, and its MCP server
 - [OpenSCAD and SolidCraft for Agents](wiki/articles/cad-tooling/openscad-vs-solidcraft.md) — Which geometry source suits an agent's analysis loop, from modelling the shroud mount in both
 - [Design Iteration Reports](wiki/articles/cad-tooling/design-iteration-reports.md) — The project's report tools: locked criteria, FEM and CFD runs, figures, and a PDF for human review; how to run an iteration
+- [Design Iteration Store](wiki/articles/cad-tooling/design-iteration-store.md) — The bicopter's part-development process: carried-over criteria, evidence checks, recorded trials, fault tests and estimate ranges; what changed and a rough view of its effect
 - [Visualization and Reporting](wiki/articles/cad-tooling/visualization-reporting.md) — Headless stress and flow renders with ccx2paraview and PyVista, `.frd` readers, and report format
 - [Fabrication Tooling](wiki/articles/cad-tooling/fabrication-tooling.md) — The manufacturing phase after design freeze: slicer CLIs, printer MCP servers and their safety limits, printability checks; plus FDM and carbon-plate material data
 
