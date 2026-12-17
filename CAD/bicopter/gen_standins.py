@@ -62,6 +62,8 @@ def part(name):
 
 def main():
     for name in P.STANDINS:
+        if name == "boom":      # boom/bulkhead.py writes the whole part
+            continue
         out = HERE / name / "standin.json"
         out.write_text(json.dumps(part(name), indent=1) + "\n")
         print(out.relative_to(HERE))

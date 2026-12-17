@@ -72,6 +72,7 @@ Thrust-to-weight ratio cannot be calculated without all-up weight and thrust dat
 
 ## Related Concepts
 
+- [Bicopter Airframe](bicopter-airframe.md) — reuses this propulsion and electronics
 - [Fan Shroud Simulation Investigation](shroud-simulation.md)
 - [Propulsion System Design](../propulsion/propulsion-system-design.md)
 - [Brushless Motors](../propulsion/motors.md)

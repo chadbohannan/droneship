@@ -32,7 +32,7 @@ where `σ` is exit area divided by prop disk area. The ratio is 1.26 for a strai
 
 ## Why Ducted
 
-The build uses the ducted Gemfan D4-5 (4 in, 5 blades) instead of a larger open 2-blade prop, on the quad and on the planned balloon-assisted tilt-rotor bicopter. The reasons were chosen by intuition; this section records how each holds up against general rotor principles and the simulations on this page. None of them has been measured on this build.
+The build uses the ducted Gemfan D4-5 (4 in, 5 blades) instead of a larger open 2-blade prop, on the quad and on the planned balloon-assisted tilt-rotor [bicopter](bicopter-airframe.md). The reasons were chosen by intuition; this section records how each holds up against general rotor principles and the simulations on this page. None of them has been measured on this build.
 
 | Reason | Holds? | Basis |
 |--------|--------|-------|

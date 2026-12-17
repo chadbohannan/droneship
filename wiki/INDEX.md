@@ -3,6 +3,7 @@
 ## Builds
 - [Droneship Test-Bench Build](wiki/articles/builds/droneship-test-bench.md) — As-built Navio2 Quad X hardware, prop and shroud data, derived values, and open tasks
 - [Fan Shroud Simulation Investigation](wiki/articles/builds/shroud-simulation.md) — Shroud analysis, why the build uses ducted props, simulation pipeline and its validation against Pereira (2008), duct comparisons and length sweep
+- [Bicopter Airframe](wiki/articles/builds/bicopter-airframe.md) — Why the two-rotor tilting craft is laid out as it is: mass, frame, tilt servo, duct weight, rejected options, open questions
 
 ## CAD Tooling
 - [Agent Design Loop](wiki/articles/cad-tooling/agent-design-loop.md) — Start here: the iterative development phase (geometry → mesh → CFD/FEM → report), design freeze, then manufacturing; feedback design, optimizers, and published work
@@ -31,6 +32,7 @@
 ## Airframes
 - [Airframes](wiki/articles/airframes/airframes.md) — Frame classes, materials, construction types, and size conventions
 - [Rotor Configurations](wiki/articles/airframes/rotor-configurations.md) — Motor count, quadcopter geometry layouts, spin direction, and tradeoffs
+- [Bicopter Design](wiki/articles/airframes/bicopter-design.md) — Hover power against mass, tilt-axis height, gyroscopic joint loads, servo selection, and adding a balloon
 
 ## Propulsion
 - [Brushless Motors](wiki/articles/propulsion/motors.md) — KV rating, stator sizing, frame-to-motor matching, construction details, selection workflow

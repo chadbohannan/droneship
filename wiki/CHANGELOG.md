@@ -1,9 +1,40 @@
 # Changelog
 
+## 2026-12-16 — Relaxed requirements in the checks
+
+- Bicopter Airframe: corrected the claim that ±40° of tilt holds an empty craft in an indoor draught; added that accuracy depends on the draught's side, and the rule of ±40° below 2 m with its reason.
+- Bicopter Airframe: added a comparison of PETG and ABS from UltiMaker's data, with sources; the owner then chose ABS for all printed parts.
+- Bicopter Airframe: added the bulkheads' design, the variants compared and why the truss was chosen.
+- Design Iteration Store: added lessons from the first part made from start to finish with the tools.
+
+## 2026-12-16 — Evidence rebuilt on a second machine
+
+- Bicopter Airframe: added the pod's and joint's strength and stiffness, and that the tip gap, not stress, sizes the pod.
+- Design Iteration Store: added lessons from rebuilding the pod, joint and airframe iterations where the store did not have them.
+
+## 2026-12-16 — Balloon controller and sensor errors
+
+- Bicopter Airframe: replaced the controller's results with those of the version that steers by a predicted speed, and added what the position sensor must do.
+- Bicopter Design: added predicted speed and delay handling, and the correction for pitch.
+- Bicopter Airframe and Bicopter Design: the balloon is now sized for the craft alone, by the owner's decision; added the buoyancy sweep.
+- Bicopter Airframe and Bicopter Design: added noticing a balloon burst and landing after it, with the balance it needs and what is not covered.
+- Bicopter Airframe: noted payload on a line as a suggestion for future investigation, not simulated.
+
+## 2026-12-15 — Bicopter design knowledge
+
+- Created airframes/bicopter-design.md (hover power and mass, tilt-axis height, joint loads, servo selection, balloon) and builds/bicopter-airframe.md (the project's choices, reasons and rejected options), from the bicopter plan, which is now a short specification.
+- Bicopter Airframe: added the emergency landing as the sizing case, payload after balloon loss, and holding position indoors, from the owner's mission.
+- Bicopter Airframe: recorded the relaxed tilt range and servo torque, and the dropped GPS, for indoor flight.
+- Bicopter Airframe and Bicopter Design: added the simulated balloon loss, the thrust-to-weight it needs, the yaw gain that payload requires, and why ArduCopter fails near neutral buoyancy.
+- Bicopter Airframe and Bicopter Design: added the balloon flight controller, its results, and what made it work.
+- Design Iteration Store: added lessons from developing the controller.
+- Linked from Rotor Configurations, Droneship Test-Bench Build, Fan Shroud Simulation Investigation and Design Iteration Store.
+
 ## 2026-12-16 — Design iteration store
 
 - Created cad-tooling/design-iteration-store.md: the five rounds of changes to the bicopter's iteration tools (continuity, evidence, design quality, one craft definition with estimate ranges, fewer runs), the process for a part, what each tool caught, and a rough judgement of the effect on part development with its confidence and open questions.
 - Design Iteration Reports and Agent Design Loop: linked the new article.
+- Design Iteration Store: replaced the rule that preferred measurement with virtual-first development; measurement waits for a selected candidate airframe.
 - Agentic CAD Tooling: corrected the SolidCraft entry, which listed x86_64 builds only; the v0.53.0 command-line tool also comes for aarch64.
 
 ## 2026-12-02 — Gmsh crash with wall layers

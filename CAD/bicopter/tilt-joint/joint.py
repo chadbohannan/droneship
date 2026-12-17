@@ -20,9 +20,9 @@ import params as P  # noqa: E402
 from cadcheck import box, cmd, pin, rod  # noqa: E402
 from params import JOINT as J  # noqa: E402
 
-CHECK_RULES = ("PETG", "bulkhead", "check", "fasteners", "pod", "steps")  # what tests the joint; the rest is its design
+CHECK_RULES = ("PRINT", "bulkhead", "check", "fasteners", "pod", "steps")  # what tests the joint; the rest is its design
 
-PETG = P.PETG["density_g_cm3"]
+PRINT = P.PRINT["density_g_cm3"]
 
 
 # positions along the axis
@@ -121,11 +121,11 @@ def bulkhead():
 
 
 def weighed(cmds, masses):
-    """Give each body the density that makes its mass; the block, PETG's."""
+    """Give each body the density that makes its mass; the block, the print's."""
     vol = cad.volumes(cmds)
     out = list(cmds)
     for b, v in vol.items():
-        rho = PETG if b == "joint_block" else masses[b] / v * 1000
+        rho = PRINT if b == "joint_block" else masses[b] / v * 1000
         out += [cmd("material.create", name=f"mat_{b}", density_g_cm3=rho), cmd("material.assign", bodies=b, material=f"mat_{b}")]
     return out
 
@@ -171,7 +171,7 @@ def check(out):
     over = cad.overlaps(every, cad.names(own) + ["axle"])
     st = cad.access(every, steps())
     v = cad.volumes(block(), ["joint_block"])["joint_block"]
-    d = {"block_volume_mm3": v, "block_mass_g": v * PETG / 1000, "bearing_spacing_mm": (sum(OUT) - sum(IN)) / 2,
+    d = {"block_volume_mm3": v, "block_mass_g": v * PRINT / 1000, "bearing_spacing_mm": (sum(OUT) - sum(IN)) / 2,
          "assembly_overlap_mm3": cad.total(over), "overlaps": over,
          "coupling_gap_min_mm": cad.gaps(every, ["coupling"], ["joint_block", "bulkhead", "tube"])["coupling"],
          "blocked_steps": cad.blocked(st), "steps": st,

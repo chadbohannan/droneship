@@ -763,7 +763,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_shroud",
-   "density_g_cm3": 1.2699999999999998
+   "density_g_cm3": 1.1
   }
  },
  {
@@ -777,7 +777,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_boss",
-   "density_g_cm3": 1.2699999999999998
+   "density_g_cm3": 1.1
   }
  },
  {
@@ -833,7 +833,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_beam",
-   "density_g_cm3": 2.014230904486127
+   "density_g_cm3": 1.8484136467828993
   }
  },
  {

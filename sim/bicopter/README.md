@@ -16,6 +16,10 @@ The propulsion comes from the [test-bench build](../../wiki/wiki/articles/builds
 | `bicopter.parm` | ArduCopter parameters for the bicopter frame |
 | `sitl.sh` | One scripted flight: backend, ArduCopter and `fly.py`, then cleanup |
 | `fly.py` | MAVLink flight script: GUIDED, arm, take off, hover, 5 m north and back, land; writes CSV |
+| `mission.py` | Flies a set of cases (`mission.json`) with the balloon, bursts it, and lands on the rotors, over payload, thrust and wind |
+| `balloon_control.py` | A controller for flight under the balloon, with its tests; physics model only, no ArduPilot |
+| `balloon_loss.py` | Notices a balloon burst, changes to a landing controller and lands, with its tests; physics model only |
+| `balloon_flights.py` | The craft-wide check of both controllers on the CAD's craft: holding in a draught from four sides, and landing after a burst. About 1 min |
 | `summarize.py` | Per-phase position error, altitude, attitude and throttle from a `fly.py` CSV |
 
 ## Check a configuration
@@ -52,6 +56,39 @@ INSTANCE=0 ./sitl.sh /path/to/run_dir [key=json overrides...]
 ```
 
 `sitl.sh` takes `ARDUPILOT`, `PYTHON`, `INSTANCE` (shifts ports to 5760+10N and 9002+10N, for runs in parallel; SITL ignores SIGTERM, so the script force-kills it on exit), `EXTRA_PARM` and `SPEEDUP`. ArduPilot's own log is in `run_dir/logs/`.
+
+`fly.py` keeps simulated time, so `SPEEDUP=5` gives the same flight sooner: the physics takes about a quarter of a core per flight in real time.
+
+### Fly the mission with balloon loss
+
+```
+./mission.py mission.json --out results/mission
+```
+
+The 82 flights take under 10 minutes on 16 cores. `fly.py --release-ch 9` raises output 9, and the backend then bursts the balloon (`balloon.release_ch`): gas, lift and drag go, the envelope stays. The balloon carries 90% of the craft without payload; the published results are from before 2026-12-16, when it was sized for the payload too. The cases use half the default yaw gain, without which the craft tumbles when it carries payload. Results: [Bicopter Airframe](../../wiki/wiki/articles/builds/bicopter-airframe.md#simulated-balloon-loss).
+
+### Fly the balloon controller
+
+```
+./balloon_control.py                          # nine cases in still air, about 20 s; exits 1 if any fails
+./balloon_control.py --wind 0 1.3 --tilt 60   # with a draught and the relaxed tilt range
+./balloon_control.py --sensors small --seeds 5   # with sensor errors, five random sets per case; or --sensors large
+./balloon_control.py --sensors small --error position=0.04 --told-delay 0.1   # one error changed, and a delay told wrongly
+./balloon_control.py --gain stray=0           # with another value for a gain, here without the rule that avoids small turns
+```
+
+Results: [Bicopter Airframe](../../wiki/wiki/articles/builds/bicopter-airframe.md#balloon-flight-controller).
+
+### Lose the balloon under that controller
+
+```
+./balloon_loss.py                             # 72 bursts at 10 m and 60 flights without one, about 1 min; exits 1 if any fails
+./balloon_loss.py --height 10 1 0.5 --wind 0 1.3 --tilt 60 --sensors small   # other heights, a draught and sensor errors
+./balloon_loss.py --height 1 --off 2 2        # centre of mass 2 mm ahead and right of where the controllers are told
+./balloon_loss.py --height 1 --react 0.5      # change over 0.5 s after the burst instead of by the detector
+```
+
+Results: [Bicopter Airframe](../../wiki/wiki/articles/builds/bicopter-airframe.md#losing-the-balloon).
 
 The bicopter reports `MAV_TYPE_VTOL_DUOROTOR`, so pymavlink guesses Plane mode numbers; `fly.py` uses Copter's numbers (GUIDED 4, LAND 9) directly.
 
@@ -97,4 +134,4 @@ Findings:
 3. **Flipping the tilt outputs is wrong.** It reversed the direction of the horizontal force from tilt, which dominates the weak pitch moment, so the position loop diverged. In that run, ArduCopter also saturated differential thrust fighting the balloon's roll righting moment; one motor alone then exceeded the net weight, and the craft climbed while collective throttle read zero.
 4. **Moving the rotation centre to the tilt axis did not help ArduCopter**; position control behaved the same as with the light load.
 
-Next: lower ArduCopter's position-controller gains for the balloon cases, or move to a force-commanding controller (ArduPilot's Blimp vehicle with a tilt-twin frame).
+Lower position-controller gains did not fix the balloon cases. `balloon_control.py` is the force-commanding controller that replaces them in simulation.

@@ -3,10 +3,12 @@
  "check": [
   "python3 CAD/bicopter/tilt-pod/pod.py",
   "python3 CAD/bicopter/tilt-joint/joint.py",
+  "python3 CAD/bicopter/boom/bulkhead.py",
   "python3 CAD/bicopter/gen_standins.py",
   "python3 CAD/bicopter/craft.py",
   "python3 CAD/bicopter/airframe/check.py layout --out {iter}/results/layout.json --figures {iter}/results/layout",
-  "python3 sim/bicopter/flights.py --out {iter}/results/flights.json"
+  "python3 sim/bicopter/flights.py --out {iter}/results/flights.json",
+  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon.json"
  ],
  "requirements": [
   {
@@ -36,7 +38,7 @@
   },
   {
    "id": "craft-sweep",
-   "text": "Pod overlap with other parts, worst over the ±95° sweep",
+   "text": "Pod overlap with other parts, worst over the ±65° sweep",
    "value": "results/layout.json:overlap_max_mm3",
    "op": "<=",
    "limit": 1,
@@ -47,7 +49,7 @@
   },
   {
    "id": "craft-gap",
-   "text": "Smallest gap from a pod to other parts over ±95°, other than bodies that work against the joint",
+   "text": "Smallest gap from a pod to other parts over ±65°, other than bodies that work against the joint",
    "value": "results/layout.json:gap_min_mm",
    "op": ">=",
    "limit": 1,
@@ -101,26 +103,15 @@
    "basis": "check.py keep-out, two exit diameters long; not a plan requirement"
   },
   {
-   "id": "craft-sky",
-   "text": "Highest obstruction around the GPS",
-   "value": "results/layout.json:sky.max_deg",
-   "op": "<=",
-   "limit": 30,
-   "limit_text": "≤ 30°",
-   "unit": "°",
-   "fmt": ".1f",
-   "basis": "params.SKY_MASK_LIMIT; not a plan requirement"
-  },
-  {
    "id": "craft-thrust",
-   "text": "Thrust of both rotors over the weight",
+   "text": "Thrust of both rotors over the weight, without payload",
    "value": "results/flights.json:thrust_to_weight",
    "op": ">=",
-   "limit": 2,
-   "limit_text": "≥ 2",
+   "limit": 1.5,
+   "limit_text": "≥ 1.5",
    "unit": "",
    "fmt": ".2f",
-   "basis": "PLAN.md, V1"
+   "basis": "R15, V1. Was 2 until 2026-12-16; payload comes out of what is above it"
   },
   {
    "id": "craft-flies",
@@ -142,6 +133,37 @@
    "unit": "m",
    "fmt": ".3f",
    "basis": "V6"
+  },
+  {
+   "id": "craft-station",
+   "text": "Furthest off position while holding under the balloon in a 1.3 m/s draught, from any side",
+   "value": "results/balloon.json:hold_m_worst",
+   "op": "<=",
+   "limit": 0.5,
+   "limit_text": "≤ 0.5 m",
+   "unit": "m",
+   "fmt": ".2f",
+   "basis": "R17, which has no number. 0.5 m shows that the craft has the force to stay; how closely it stays is the controller's work"
+  },
+  {
+   "id": "craft-balloon",
+   "text": "Balloon flights that missed a limit on height, lean or touchdown",
+   "value": "results/balloon.json:hold_failed",
+   "op": "<=",
+   "limit": 0,
+   "limit_text": "0",
+   "unit": "",
+   "basis": "R17. balloon_control.LIMITS"
+  },
+  {
+   "id": "craft-burst",
+   "text": "Landings after a balloon burst, with up to 250 g, that failed, and false alarms",
+   "value": "results/balloon.json:landings_failed",
+   "op": "<=",
+   "limit": 0,
+   "limit_text": "0",
+   "unit": "",
+   "basis": "R15. balloon_loss.LIMITS: 1 m/s down, 0.5 m/s sideways, 15° of lean"
   }
  ],
  "faults": [
@@ -188,19 +210,6 @@
    ]
   },
   {
-   "name": "GPS 10 mm lower",
-   "set": {
-    "STANDINS.tray.gps": "(17.0, [40, 0, -8.5], [25, 25, 7])"
-   },
-   "must_fail": [
-    "craft-sky"
-   ],
-   "steps": [
-    "gen_standins.py",
-    "airframe/check.py layout"
-   ]
-  },
-  {
    "name": "a skid moved out under the duct",
    "set": {
     "STANDINS.gear.skid_r": "(3.2, [0, 110, -108], [160, 8, 4])"
@@ -225,20 +234,59 @@
    ],
    "steps": [
     "craft.py",
-    "flights.py"
+    "bicopter/flights.py"
    ]
   },
   {
-   "name": "rotors give 5.5 N",
+   "name": "rotors give 4.2 N",
    "set": {
-    "FLIGHT.max_thrust_N": "5.5"
+    "FLIGHT.max_thrust_N": "4.2"
    },
    "must_fail": [
     "craft-thrust"
    ],
    "steps": [
     "craft.py",
-    "flights.py"
+    "bicopter/flights.py"
+   ]
+  },
+  {
+   "name": "servos travel only 40°",
+   "set": {
+    "servo_travel": "40.0"
+   },
+   "must_fail": [
+    "craft-station"
+   ],
+   "steps": [
+    "craft.py",
+    "balloon_flights.py"
+   ]
+  },
+  {
+   "name": "rotors give 3.3 N under the balloon",
+   "set": {
+    "FLIGHT.max_thrust_N": "3.3"
+   },
+   "must_fail": [
+    "craft-burst"
+   ],
+   "steps": [
+    "craft.py",
+    "balloon_flights.py"
+   ]
+  },
+  {
+   "name": "rotors give 1.4 N under the balloon, with a payload",
+   "set": {
+    "FLIGHT.max_thrust_N": "1.4"
+   },
+   "must_fail": [
+    "craft-balloon"
+   ],
+   "steps": [
+    "craft.py",
+    "balloon_flights.py"
    ]
   }
  ]

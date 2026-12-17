@@ -42,7 +42,7 @@ Run the steps in this order. The worked sequence of commands is in the README.
 - **Match breadth to the question.** Ten mass estimates gave one finding: the craft has 6 g of margin. Listing an estimate is free; a full run for each end is not.
 - **Repeat faults when a check changes, and once before a review.** A fault tests the check, not the design.
 - **Test a fix on its own before crediting it.** Flares added beside the motor seat to stiffen it turned out to do almost nothing: 0.24 mm of tip gap lost with them nearly removed, 0.23 mm with them.
-- **Prefer one measurement to another round of analysis** when an estimate decides the result.
+- **When an estimate decides the result, work on it virtually.** Find a better source, narrow its range, or make the design pass across the whole range. Measurement waits until a complete candidate airframe is selected to build.
 
 ## What the Tools Caught
 
@@ -56,7 +56,7 @@ Run the steps in this order. The worked sequence of commands is in the README.
 | Single craft definition | The simulator's self-test showed the centre of mass 1.5 mm ahead of the rotor line, which the hand-typed model did not show |
 | Estimate ranges | Seven estimates can each overturn a pass: six through the mass limit, and the propeller radius through the pod's clearance |
 
-The ranges are incomplete. On 2026-12-16 five of the 19 estimates (motor lag, servo speed, drag, rotor torque and the duct's share of thrust) had not been tested, nor had the combined worst cases been run in full.
+All 19 estimates were tested on 2026-12-16 (`bicopter/airframe/7` on the second machine). The same seven can each overturn a pass. The structure not designed yet does so if it comes out 8% heavier than its budget. With every mass at its heavy end the craft weighs 691 g, so the 600 g limit depends on the remaining parts. Motor lag, servo speed, drag and rotor torque hardly change the simulated flights.
 
 ## Impact on Part Development
 
@@ -76,15 +76,45 @@ The main gain is in how far a result can be believed, more than in how fast part
 
 The largest remaining weakness is outside the tools. The masses and motor figures are still estimates, and the craft passes its mass limit by 1%. Better tools make that visible; only weighing parts and a thrust-stand test resolve it.
 
+### Lessons from Developing a Controller
+
+From the [balloon flight controller](../builds/bicopter-airframe.md#balloon-flight-controller), 2026-12-15:
+
+- **When a parameter search stalls, trace one failure.** Several searches over gains found no setting that passed every case, because the cause was in the structure. One flight logged at full rate showed it: the controller was reacting to the craft's own swing.
+- **Sample a trace faster than the motion.** At one sample a second the same log suggested an unknown torque. At ten a second it showed a one-second oscillation.
+- **Retest a rejected idea once a confounding fault is fixed.** Leaning sideways failed at first and later proved essential.
+- **Remove each part in turn to see whether it is needed, under realistic conditions.** A rule that made no difference with ideal sensors raised passes from 0 to 17 of 45 with sensor errors. Repeat such comparisons over several random sets; one set gave a misleading count.
+- **Passing every limit can mean a limit is missing.** The first version passed while spinning. Add the limit; do not excuse the behaviour.
+
+### Lessons from Rebuilding a Store
+
+On 2026-12-16 the pod, joint and airframe evidence was rebuilt on a machine whose store lacked them (`bicopter/tilt-joint/4`, `tilt-pod/6`, `airframe/7`).
+
+- **Keep plans and check scripts in git.** The CAD, craft checks and flights reran unchanged. The test plans and the strength scripts existed only in the other store and had to be written again, with limits that may differ. They now sit in each part's folder, as `plan.json` and `strength.py`.
+- **An estimate can have a different worse end for each check.** Low thrust is worse for flight and high thrust for strength, but `estimates.json` allows one `worse`. The range test therefore tried 6 N only and missed that 10 N, with the other loads and the stiffness at their bad ends, uses the pod's whole allowance for lost tip gap.
+- **Size a fault from the load's parts.** The gyroscopic moment does not grow with thrust, so stress is not proportional to it. Faults sized in proportion fell short and were reported as missed.
+- **Finish a part before linking it.** A part used by another iteration is frozen. A fault corrected after that runs, but the report ignores it.
+- **Solve a deciding case twice.** One FEM run gave 380 MPa at a single point where every repeat gave 9.5 MPa. Neither the solver (40 repeats) nor the mesher (24) reproduced it, and the cause is unknown. `CAD/bicopter/fea.py` now solves each case twice and stops if they differ.
+
+### Lessons from the Bulkhead
+
+The bulkhead (`bicopter/boom/6`, 2026-12-16) was the first part taken from start to finish with these tools.
+
+- **Explore outside the iteration.** A scratch copy of the repository and a short parameter scan compared about 20 variants at under a minute each, while other iterations ran on the untouched files. Only the variants that mattered were repeated with `tool try`.
+- **Small faults found two broken checks.** The new fit check compared the bulkhead only with itself, so a plate pushed 0.1 mm into the joint gave no overlap. The balloon check stopped with an error, instead of failing, when the craft could not stay up. Neither would have shown on a passing design.
+- **Look at the stress picture before locking.** It showed slender legs in compression, which led to a buckling check that the numbers alone had not asked for.
+- **Most of the waiting is the craft-wide check and its faults:** about 4 minutes for one run and 15 for the faults, against 1 minute for the bulkhead's own checks. They run again for every part although most of the faults test the craft, not the part.
+
 ### Open Questions
 
-- No part has gone from start to finish with the tools of rounds 3 to 5. The bulkhead is the next part and their first real test.
-- For the bulkhead, compare at least two concepts before locking the criteria, and size faults just past the limit. One fault gave 72,412 mm³ of overlap against a 1 mm³ limit, which shows that the check works but not that it would notice a small error.
+- `tool ranges` stops when an estimate names a step that the part's plan lacks, such as the pod's checks in the bulkhead's plan, and leaves the later estimates untested. It should skip that estimate and say so. `--only` takes one name at a time, so the rest had to be run one by one.
+- One old fault gave 72,412 mm³ of overlap against a 1 mm³ limit, which shows that the check works but not that it would notice a small error. Size faults just past the limit.
 - Compare a grouped flight with separate ones on the real craft. Two effects that cancel each other would stay hidden in a group.
 - The tools cannot tell whether a limit is the right one, or whether the reason given for an exception is good. That remains the reviewer's work.
 
 ## Related Concepts
 
+- [Bicopter Airframe](../builds/bicopter-airframe.md) — the craft these parts belong to, and why it is laid out as it is
 - [Design Iteration Reports](design-iteration-reports.md) — the folder workflow, load cases and analysis commands
 - [Agent Design Loop](agent-design-loop.md) — where iterations sit between requirements and manufacturing
 - [FEM Solvers](fem-solvers.md) — CalculiX, used for the joint and pod stress checks
@@ -97,4 +127,4 @@ The largest remaining weakness is outside the tools. The masses and motor figure
 - Project tools `report/store.py`, `trials.py`, `estimates.py`, `evidence.py` and `cadcheck.py` — 2026-12-16
 - Craft files `CAD/bicopter/requirements.json`, `estimates.json`, `craft.py` and `masses.py` — 2026-12-16
 - Store iterations `bicopter/airframe/6` to `8` and `bicopter/tilt-pod/1` (local database, not in git) — 2026-12-16
-- [Bicopter plan](../../../../CAD/bicopter/PLAN.md) — 2026-12-16
+- [Bicopter airframe specification](../../../../CAD/bicopter/PLAN.md) — 2026-12-16

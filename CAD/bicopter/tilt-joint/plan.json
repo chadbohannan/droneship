@@ -1,0 +1,71 @@
+{
+ "steps": [
+  "python3 CAD/bicopter/tilt-pod/pod.py",
+  "python3 CAD/bicopter/tilt-joint/joint.py",
+  "python3 CAD/bicopter/gen_standins.py",
+  "python3 CAD/bicopter/tilt-joint/joint.py check {iter}/results/fit.json",
+  "python3 CAD/bicopter/tilt-joint/strength.py {iter}/results/strength.json --figures {iter}/results/fig"
+ ],
+ "faults": [
+  {
+   "name": "coupling 0.2 mm larger in radius",
+   "set": {
+    "JOINT.coupling_r": "6.55"
+   },
+   "must_fail": [
+    "J2"
+   ],
+   "steps": [
+    "joint.py check"
+   ]
+  },
+  {
+   "name": "servo screws 1 mm nearer the middle, into the coupling",
+   "set": {
+    "JOINT.flange_holes_x": "(6.6, -18.9)"
+   },
+   "must_fail": [
+    "J3"
+   ],
+   "steps": [
+    "joint.py check"
+   ]
+  },
+  {
+   "name": "bearing bore 0.2 mm too small for the collar and bearings",
+   "set": {
+    "JOINT.collar_r": "4.6"
+   },
+   "must_fail": [
+    "J1"
+   ],
+   "steps": [
+    "joint.py check"
+   ]
+  },
+  {
+   "name": "thrust of 20 N",
+   "set": {
+    "FLIGHT.max_thrust_N": "20.0"
+   },
+   "must_fail": [
+    "J5"
+   ],
+   "steps": [
+    "joint/strength.py"
+   ]
+  },
+  {
+   "name": "thrust of 43 N",
+   "set": {
+    "FLIGHT.max_thrust_N": "43.0"
+   },
+   "must_fail": [
+    "J4"
+   ],
+   "steps": [
+    "joint/strength.py"
+   ]
+  }
+ ]
+}

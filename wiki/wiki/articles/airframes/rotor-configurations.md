@@ -12,7 +12,7 @@ Motor spin directions follow a standard pattern: adjacent motors spin opposite d
 
 ### Bicopter (2 motors)
 
-Two motors with servo-controlled tilt for pitch, roll, and yaw. Mechanically the simplest possible powered-lift design but the hardest to stabilize. No commercial hobby ecosystem; niche experimental builds only.
+Two motors with servo-controlled tilt for pitch, roll, and yaw. Mechanically the simplest possible powered-lift design but the hardest to stabilize. No commercial hobby ecosystem; niche experimental builds only. See [Bicopter Design](bicopter-design.md) for sizing, joint loads and servo choice.
 
 ### Tricopter (3 motors)
 
@@ -117,6 +117,7 @@ Betaflight and ArduPilot number motors differently; consult the firmware motor o
 
 - [Droneship Test-Bench Build](../builds/droneship-test-bench.md)
 - [Airframes](airframes.md)
+- [Bicopter Design](bicopter-design.md)
 - [ESC](../propulsion/esc.md)
 - [Flight Controllers](../flight-controller-software/ardupilot.md)
 - [Vibration, Filtering, and Tuning](../flight-controller-software/vibration-filtering-and-tuning.md)

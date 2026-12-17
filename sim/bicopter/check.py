@@ -142,6 +142,22 @@ def main():
         else:
             check("no righting without balloon", abs(roll_acc) < 5, f"roll acceleration {roll_acc:+.1f} deg/s^2 at +10 deg")
 
+    if craft.has_balloon:
+        # 7. losing the balloon: no jump in motion, and the rotors then carry the craft, load and envelope
+        c = airborne(params)
+        c.vel, c.omega = np.array([0.3, -0.2, 0.1]), np.array([0.2, -0.1, 0.3])
+        before = c.imu_state()
+        c.lose_balloon()
+        jump = max(np.abs(a - b).max() for a, b in zip(before, c.imu_state()))
+        left = sum(x["mass_kg"] for x in params["components"]) + params["load"]["mass_kg"] + params["balloon"]["envelope_mass_kg"]
+        check("balloon loss leaves the motion unchanged", jump < 1e-9, f"largest change {jump:.1e}")
+        check("balloon loss leaves craft, load and envelope", abs(c.net_weight_N() - left * c.g) < 1e-9, f"net weight {c.net_weight_N():.2f} N")
+        c = airborne(params)
+        c.lose_balloon()
+        c.rotor_omega = {n: 0.0 for n in c.rotor_names}
+        run(c, pwm_for(c, 0, 0), 0.5)
+        check("falls without thrust", abs(c.vel[2] - 0.5 * c.g) < 0.1, f"{c.vel[2]:.2f} m/s after 0.5 s")
+
     sys.exit(1 if failures else 0)
 
 

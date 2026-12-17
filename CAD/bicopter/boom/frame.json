@@ -1,0 +1,1777 @@
+[
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     41.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -28.0,
+     -16.5
+    ],
+    [
+     18.5,
+     -16.5
+    ],
+    [
+     18.5,
+     14.0
+    ],
+    [
+     10.5,
+     22.0
+    ],
+    [
+     -14.0,
+     22.0
+    ],
+    [
+     -28.0,
+     8.0
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 3.0,
+   "body_name": "bulkhead_r"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     41.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -45.0,
+     -102.0
+    ],
+    [
+     45.0,
+     -102.0
+    ],
+    [
+     45.0,
+     -50.0
+    ],
+    [
+     19.5,
+     -15.5
+    ],
+    [
+     -29.0,
+     -15.5
+    ],
+    [
+     -45.0,
+     -50.0
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 3.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -22.123084729995433,
+     -22.5
+    ],
+    [
+     12.623084729995437,
+     -22.5
+    ],
+    [
+     -4.7499999999999964,
+     -47.37997319357371
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -24.88972390376161,
+     -23.777953067705965
+    ],
+    [
+     -7.626915270004567,
+     -48.5
+    ],
+    [
+     -39.38195831234776,
+     -48.5
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     15.65689742186393,
+     -23.395334202275475
+    ],
+    [
+     38.59736789219841,
+     -48.5
+    ],
+    [
+     -1.8730847299954374,
+     -48.5
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -40.5,
+     -51.5
+    ],
+    [
+     -7.79342287866123,
+     -51.5
+    ],
+    [
+     -40.5,
+     -94.08440242644109
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -1.2207230676548313,
+     -51.50000000000001
+    ],
+    [
+     40.5,
+     -51.5
+    ],
+    [
+     40.5,
+     -94.78246136430502
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -4.621256501814818,
+     -52.29495167659298
+    ],
+    [
+     38.47072306765483,
+     -97.0
+    ],
+    [
+     -38.95657712133877,
+     -97.0
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -25.0,
+    38.0,
+    -21.0
+   ],
+   "axis": "Y",
+   "radius": 3.8,
+   "height": 3.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    15.5,
+    38.0,
+    -21.0
+   ],
+   "axis": "Y",
+   "radius": 3.8,
+   "height": 3.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -40.0,
+    38.0,
+    -47.0
+   ],
+   "axis": "Y",
+   "radius": 3.8,
+   "height": 3.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    40.0,
+    38.0,
+    -47.0
+   ],
+   "axis": "Y",
+   "radius": 3.8,
+   "height": 3.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    0,
+    32.0,
+    14.0
+   ],
+   "axis": "Y",
+   "radius": 7.5,
+   "height": 9.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    -40.0,
+    43.75,
+    -98.0
+   ],
+   "length": 7.0,
+   "width": 6.5,
+   "height": 8.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    40.0,
+    43.75,
+    -98.0
+   ],
+   "length": 7.0,
+   "width": 6.5,
+   "height": 8.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    -5.65,
+    39.5,
+    0.0
+   ],
+   "length": 33.900000000000006,
+   "width": 5.0,
+   "height": 9.4,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    0.0,
+    37.0,
+    0.0
+   ],
+   "axis": "Y",
+   "radius": 7.0,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    0,
+    31.0,
+    14.0
+   ],
+   "axis": "Y",
+   "radius": 5.1,
+   "height": 11.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    11.0,
+    37.0,
+    -10.5
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    11.0,
+    37.0,
+    10.5
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -20.5,
+    37.0,
+    -10.5
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -20.5,
+    37.0,
+    10.5
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -25.0,
+    37.0,
+    -21.0
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    15.5,
+    37.0,
+    -21.0
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -40.0,
+    37.0,
+    -47.0
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    40.0,
+    37.0,
+    -47.0
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -40.0,
+    44.0,
+    -103.0
+   ],
+   "axis": "Z",
+   "radius": 1.0,
+   "height": 7.5,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    40.0,
+    44.0,
+    -103.0
+   ],
+   "axis": "Z",
+   "radius": 1.0,
+   "height": 7.5,
+   "targets": [
+    "bulkhead_r"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     41.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -28.0,
+     -16.5
+    ],
+    [
+     18.5,
+     -16.5
+    ],
+    [
+     18.5,
+     14.0
+    ],
+    [
+     10.5,
+     22.0
+    ],
+    [
+     -14.0,
+     22.0
+    ],
+    [
+     -28.0,
+     8.0
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 3.0,
+   "body_name": "bulkhead_l"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     41.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -45.0,
+     -102.0
+    ],
+    [
+     45.0,
+     -102.0
+    ],
+    [
+     45.0,
+     -50.0
+    ],
+    [
+     19.5,
+     -15.5
+    ],
+    [
+     -29.0,
+     -15.5
+    ],
+    [
+     -45.0,
+     -50.0
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 3.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -22.123084729995433,
+     -22.5
+    ],
+    [
+     12.623084729995437,
+     -22.5
+    ],
+    [
+     -4.7499999999999964,
+     -47.37997319357371
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -24.88972390376161,
+     -23.777953067705965
+    ],
+    [
+     -7.626915270004567,
+     -48.5
+    ],
+    [
+     -39.38195831234776,
+     -48.5
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     15.65689742186393,
+     -23.395334202275475
+    ],
+    [
+     38.59736789219841,
+     -48.5
+    ],
+    [
+     -1.8730847299954374,
+     -48.5
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -40.5,
+     -51.5
+    ],
+    [
+     -7.79342287866123,
+     -51.5
+    ],
+    [
+     -40.5,
+     -94.08440242644109
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -1.2207230676548313,
+     -51.50000000000001
+    ],
+    [
+     40.5,
+     -51.5
+    ],
+    [
+     40.5,
+     -94.78246136430502
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     42.0,
+     0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -4.621256501814818,
+     -52.29495167659298
+    ],
+    [
+     38.47072306765483,
+     -97.0
+    ],
+    [
+     -38.95657712133877,
+     -97.0
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -25.0,
+    38.0,
+    -21.0
+   ],
+   "axis": "Y",
+   "radius": 3.8,
+   "height": 3.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    15.5,
+    38.0,
+    -21.0
+   ],
+   "axis": "Y",
+   "radius": 3.8,
+   "height": 3.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -40.0,
+    38.0,
+    -47.0
+   ],
+   "axis": "Y",
+   "radius": 3.8,
+   "height": 3.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    40.0,
+    38.0,
+    -47.0
+   ],
+   "axis": "Y",
+   "radius": 3.8,
+   "height": 3.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    0,
+    32.0,
+    14.0
+   ],
+   "axis": "Y",
+   "radius": 7.5,
+   "height": 9.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    -40.0,
+    43.75,
+    -98.0
+   ],
+   "length": 7.0,
+   "width": 6.5,
+   "height": 8.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    40.0,
+    43.75,
+    -98.0
+   ],
+   "length": 7.0,
+   "width": 6.5,
+   "height": 8.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "join"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    -5.65,
+    39.5,
+    0.0
+   ],
+   "length": 33.900000000000006,
+   "width": 5.0,
+   "height": 9.4,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    0.0,
+    37.0,
+    0.0
+   ],
+   "axis": "Y",
+   "radius": 7.0,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    0,
+    31.0,
+    14.0
+   ],
+   "axis": "Y",
+   "radius": 5.1,
+   "height": 11.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    11.0,
+    37.0,
+    -10.5
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    11.0,
+    37.0,
+    10.5
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -20.5,
+    37.0,
+    -10.5
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -20.5,
+    37.0,
+    10.5
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -25.0,
+    37.0,
+    -21.0
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    15.5,
+    37.0,
+    -21.0
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -40.0,
+    37.0,
+    -47.0
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    40.0,
+    37.0,
+    -47.0
+   ],
+   "axis": "Y",
+   "radius": 1.4,
+   "height": 5.0,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -40.0,
+    44.0,
+    -103.0
+   ],
+   "axis": "Z",
+   "radius": 1.0,
+   "height": 7.5,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    40.0,
+    44.0,
+    -103.0
+   ],
+   "axis": "Z",
+   "radius": 1.0,
+   "height": 7.5,
+   "targets": [
+    "bulkhead_l"
+   ],
+   "operation": "cut"
+  }
+ },
+ {
+  "command": "solid.move",
+  "params": {
+   "bodies": [
+    "bulkhead_l"
+   ],
+   "matrix": [
+    [
+     -1,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     -1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     1,
+     0
+    ]
+   ]
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    0,
+    -41.0,
+    14.0
+   ],
+   "axis": "Y",
+   "radius": 5.0,
+   "height": 82.0,
+   "body_name": "boom"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    0,
+    -42.0,
+    14.0
+   ],
+   "axis": "Y",
+   "radius": 4.0,
+   "height": 84.0,
+   "operation": "cut",
+   "targets": [
+    "boom"
+   ]
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0.0,
+    39.5,
+    -43.0
+   ],
+   "length": 90.0,
+   "width": 3.0,
+   "height": 20.0,
+   "body_name": "hardware_r"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0.0,
+    -39.5,
+    -43.0
+   ],
+   "length": 90.0,
+   "width": 3.0,
+   "height": 20.0,
+   "body_name": "hardware_l"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "mat_bulkhead_r",
+   "density_g_cm3": 1.1
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "bulkhead_r",
+   "material": "mat_bulkhead_r"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "mat_bulkhead_l",
+   "density_g_cm3": 1.1
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "bulkhead_l",
+   "material": "mat_bulkhead_l"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "mat_boom",
+   "density_g_cm3": 3.1485937251242153
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "boom",
+   "material": "mat_boom"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "mat_hardware_r",
+   "density_g_cm3": 0.5555555555555556
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "hardware_r",
+   "material": "mat_hardware_r"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "mat_hardware_l",
+   "density_g_cm3": 0.5555555555555556
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "hardware_l",
+   "material": "mat_hardware_l"
+  }
+ }
+]

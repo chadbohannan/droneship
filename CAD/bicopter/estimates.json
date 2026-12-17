@@ -19,7 +19,8 @@
     "gen_standins.py",
     "craft.py",
     "airframe/check.py layout",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "calc": [
     "pod.py$"
@@ -42,7 +43,8 @@
     "gen_standins.py",
     "craft.py",
     "airframe/check.py layout",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "calc": [
     "gen_standins.py"
@@ -65,7 +67,8 @@
     "gen_standins.py",
     "craft.py",
     "airframe/check.py layout",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "calc": [
     "gen_standins.py"
@@ -88,7 +91,8 @@
     "gen_standins.py",
     "craft.py",
     "airframe/check.py layout",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "calc": [
     "pod.py$"
@@ -111,35 +115,60 @@
     "gen_standins.py",
     "craft.py",
     "airframe/check.py layout",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "calc": [
     "gen_standins.py"
    ]
   },
   {
-   "id": "gps-receiver-mass",
-   "quantity": "GPS and receiver mass",
+   "id": "receiver-mass",
+   "quantity": "Receiver mass",
    "times": true,
    "low": 0.6,
    "high": 1.3,
    "sets": [
-    "STANDINS.tray.gps.0",
     "STANDINS.tray.receiver.0"
    ],
-   "basis": "A guess: 13 to 29 g for both; neither is chosen",
-   "settle": "Choose and weigh them",
+   "basis": "A guess: 3 to 7 g; not chosen",
+   "settle": "Choose it",
    "steps": [
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
     "craft.py",
     "airframe/check.py layout",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "calc": [
     "gen_standins.py"
    ]
+  },
+  {
+   "id": "position-sensor-mass",
+   "quantity": "Indoor position sensor mass",
+   "low": 2,
+   "high": 20,
+   "sets": [
+    "STANDINS.battery-rail.position_sensor.0"
+   ],
+   "basis": "A guess: not chosen. From a small optical-flow and range board to a camera module",
+   "settle": "Choose it",
+   "steps": [
+    "pod.py$",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
+    "airframe/check.py layout",
+    "bicopter/flights.py",
+    "balloon_flights.py"
+   ],
+   "calc": [
+    "gen_standins.py"
+   ],
+   "unit": "g"
   },
   {
    "id": "joint-parts-mass",
@@ -161,7 +190,8 @@
     "gen_standins.py",
     "craft.py",
     "airframe/check.py layout",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "calc": [
     "joint.py$"
@@ -185,7 +215,8 @@
     "gen_standins.py",
     "craft.py",
     "airframe/check.py layout",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "calc": [
     "joint.py$"
@@ -199,14 +230,9 @@
    "high": 1.5,
    "sets": [
     "STANDINS.boom.boom.0",
-    "STANDINS.boom.bulkhead_r.0",
-    "STANDINS.boom.upper_r.0",
-    "STANDINS.boom.bulkhead_l.0",
-    "STANDINS.boom.upper_l.0",
     "STANDINS.boom.hardware_r.0",
     "STANDINS.boom.hardware_l.0",
     "STANDINS.tray.tray.0",
-    "STANDINS.tray.gps_pedestal.0",
     "STANDINS.battery-rail.floor.0",
     "STANDINS.battery-rail.web_f.0",
     "STANDINS.battery-rail.web_a.0",
@@ -215,38 +241,42 @@
     "STANDINS.gear.skid_r.0",
     "STANDINS.gear.skid_l.0"
    ],
-   "basis": "First budgets have been off both ways: the joints with their axles came out at 50 g against 30 g, the printed pods at 46 g against 50 g",
-   "settle": "Design the bulkheads, tray, battery bay and gear",
+   "basis": "First budgets have been off both ways: the joints with their axles came out at 50 g against 30 g, the printed pods at 46 g against 50 g; the bulkheads came out at 15 g each against 13 g",
+   "settle": "Design the tray, battery bay and gear",
    "steps": [
     "pod.py$",
     "joint.py$",
+    "bulkhead.py$",
     "gen_standins.py",
     "craft.py",
     "airframe/check.py layout",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "calc": [
+    "bulkhead.py$",
     "gen_standins.py"
    ]
   },
   {
-   "id": "petg-density",
-   "quantity": "Density of printed PETG",
+   "id": "print-density",
+   "quantity": "Density of printed ABS",
    "unit": "g/cm³",
-   "low": 1.2,
-   "high": 1.29,
+   "low": 1.0,
+   "high": 1.1,
    "sets": [
-    "PETG.density_g_cm3"
+    "PRINT.density_g_cm3"
    ],
-   "basis": "1.27 for the solid material; a print has up to 5% of voids",
-   "settle": "Weigh a printed pod",
+   "basis": "1.10 on UltiMaker's ABS sheet and 1.04 for generic ABS; a print has up to 5% of voids",
+   "settle": "Weigh a printed part",
    "steps": [
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
     "craft.py",
     "airframe/check.py layout",
-    "flights.py",
+    "bicopter/flights.py",
+    "balloon_flights.py",
     "pod.py check"
    ],
    "calc": [
@@ -256,15 +286,15 @@
    ]
   },
   {
-   "id": "petg-stiffness",
-   "quantity": "Stiffness of printed PETG",
+   "id": "print-stiffness",
+   "quantity": "Stiffness of printed ABS",
    "unit": "MPa",
-   "low": 1600,
-   "high": 2100,
+   "low": 1550,
+   "high": 2050,
    "sets": [
-    "PETG.E_MPa"
+    "PRINT.E_MPa"
    ],
-   "basis": "Ultimaker's datasheet: 1939 MPa flat, 1711 MPa across the layers; a little more each way for the printer",
+   "basis": "UltiMaker's ABS sheet: 1962 MPa flat, 1699 MPa upright; a little more each way for the printer",
    "settle": "Bend a printed bar",
    "steps": [
     "strength.py"
@@ -286,10 +316,9 @@
    "steps": [
     "strength.py",
     "craft.py",
-    "flights.py"
-   ],
-   "worse": "low",
-   "why": "less thrust leaves less to fly with; the pod's stress grows with thrust, in proportion"
+    "bicopter/flights.py",
+    "balloon_flights.py"
+   ]
   },
   {
    "id": "rotor-inertia",
@@ -306,7 +335,8 @@
    "steps": [
     "strength.py",
     "craft.py",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "worse": "high",
    "why": "it loads the pod more and the rotor answers later"
@@ -325,7 +355,8 @@
    "steps": [
     "strength.py",
     "craft.py",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "worse": "high",
    "why": "it loads the pod more and turns the craft more"
@@ -343,7 +374,8 @@
    "settle": "Thrust stand, throttle step (V2)",
    "steps": [
     "craft.py",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "worse": "high",
    "why": "the rotor answers later",
@@ -362,7 +394,8 @@
    "settle": "Bench test (V7)",
    "steps": [
     "craft.py",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "worse": "low",
    "why": "the servo answers later",
@@ -414,11 +447,46 @@
    "settle": "Compare a tethered flight with the simulation",
    "steps": [
     "craft.py",
-    "flights.py"
+    "bicopter/flights.py",
+    "balloon_flights.py"
    ],
    "worse": "high",
    "why": "moving air pushes the craft more",
    "group": "slow flight"
+  },
+  {
+   "id": "tube-stiffness",
+   "quantity": "Stiffness of the glass-fibre tie tube",
+   "unit": "MPa",
+   "low": 15000,
+   "high": 38000,
+   "sets": [
+    "TUBE_E_MPa"
+   ],
+   "basis": "Wound tube is softer along its length than pultruded tube, which is usually given as 35 to 40 GPa; the tube is not chosen",
+   "settle": "Choose the tube, or bend one",
+   "steps": [
+    "boom/strength.py"
+   ],
+   "worse": "low",
+   "why": "it lets the bulkheads lean more"
+  },
+  {
+   "id": "landing-stop",
+   "quantity": "Distance over which the feet stop the craft on landing",
+   "unit": "mm",
+   "low": 3,
+   "high": 10,
+   "sets": [
+    "LOADS.stop_mm"
+   ],
+   "basis": "A guess: the gear is not designed. PLAN.md gives no landing load",
+   "settle": "Design the gear, then simulate it",
+   "steps": [
+    "boom/strength.py"
+   ],
+   "worse": "low",
+   "why": "a shorter stop needs more force"
   }
  ]
 }

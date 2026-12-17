@@ -107,41 +107,6 @@ def declared_overlaps(interferences):
                                for b, why in P.CLEARANCE_EXEMPT.items()]
 
 
-def sky_mask(step=5.0):
-    """Worst elevation (deg) the craft blocks above the GPS's top face, per azimuth bin, pods level. From
-    params.STANDINS boxes (tubes and cylinders as their bounding boxes) and each duct's lip ring; analytic."""
-    pts = []
-    for part, places in P.PLACEMENTS.items():
-        for name, zrot in places:
-            sx = -1 if zrot == 180 else 1
-            dy = (P.rotor_span / 2) * sx if part == "tilt-pod" else 0
-            for b, (m, c, s) in P.STANDINS[part].items():
-                if b == P.GPS:
-                    continue
-                if s is None:
-                    s = {"boom": [P.boom_od, P.BOOM_LENGTH, P.boom_od]}.get(b)
-                    if s is None:
-                        continue
-                x0, y0, top = sx * c[0], sx * c[1] + dy, c[2] + s[2] / 2
-                n = 8
-                pts += [(x0 + (i / n - 0.5) * s[0], y0 + (j / n - 0.5) * s[1], top)
-                        for i in range(n + 1) for j in range(n + 1)]
-            if part == "tilt-pod":
-                pts += [(62 * math.cos(math.radians(a)), dy + 62 * math.sin(math.radians(a)), P.duct_z + P.duct_h / 2)
-                        for a in range(0, 360, 3)]
-    m, c, s = P.STANDINS["tray"][P.GPS]
-    g = (c[0], c[1], c[2] + s[2] / 2)
-    bins = [0.0] * int(360 / step)
-    for x, y, z in pts:
-        h = math.hypot(x - g[0], y - g[1])
-        if z <= g[2] or h < 1e-6:
-            continue
-        k = int((math.degrees(math.atan2(y - g[1], x - g[0])) % 360) // step)
-        bins[k] = max(bins[k], math.degrees(math.atan2(z - g[2], h)))
-    return {"step_deg": step, "max_deg": max(bins), "mean_deg": sum(bins) / len(bins),
-            "by_azimuth_deg": [round(v, 1) for v in bins]}
-
-
 def placement(name, zrot, tilt):
     """Row-major 3x4: turn about z (left side), tilt about y, then move a pod out to its rotor centre."""
     cz, sz = math.cos(math.radians(zrot)), math.sin(math.radians(zrot))
@@ -240,14 +205,13 @@ def cmd_layout(a):
                                                                   if x["body"].split(".")[1] == n["body"].split(".")[1])
                                       for n in mag["nearest"][compass[0]]}})
     zero = next(s for s in sweep if s["tilt_deg"] == 0)
-    sky = sky_mask() if getattr(P, "GPS", None) else None
     evidence.write(a.out, "CAD/bicopter/airframe/check.py layout (solidcraft-cli run)", made_from(files), parts=parts,
                 mass_g=zero["mass_g"], com_below_axis_mm=zero["com_below_axis_mm"],
                 overlap_max_mm3=max(s["overlap_mm3"] for s in sweep),
                 gap_min_mm=min(s["nearest"]["gap_mm"] for s in sweep),
                 wash_overlap_max_mm3=max(s["wash_overlap_mm3"] for s in sweep),
                 attach_gap_max_mm=max(x["gap_mm"] for x in attach), attach=attach,
-                clash_mm3=sum(x["volume_mm3"] for x in clash), clashes=clash, sky=sky,
+                clash_mm3=sum(x["volume_mm3"] for x in clash), clashes=clash,
                 undeclared_overlap_mm3=cad.total(undeclared), undeclared_overlaps=undeclared, allowances=allowed,
                 compass_mm={k: min(s["compass"][k] for s in sweep) for k in sweep[0]["compass"]}, sweep=sweep)
 

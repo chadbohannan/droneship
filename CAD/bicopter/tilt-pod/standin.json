@@ -123,7 +123,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_shroud",
-   "density_g_cm3": 1.0192297036047768
+   "density_g_cm3": 0.8827303331726434
   }
  },
  {
@@ -179,7 +179,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_beam",
-   "density_g_cm3": 2.346041055718475
+   "density_g_cm3": 2.126099706744868
   }
  },
  {

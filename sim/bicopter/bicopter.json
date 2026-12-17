@@ -18,7 +18,8 @@
     "mount_gap_m": 0.15,
     "Cd": 0.47,
     "added_mass_coeff": 0.5,
-    "_note": "Rigid sphere; its bottom sits mount_gap_m above the tilt axis. diameter_m 0 disables it. Helium at about 15 C. Envelope mass est."
+    "release_ch": 9,
+    "_note": "Rigid sphere; its bottom sits mount_gap_m above the tilt axis. diameter_m 0 disables it. Helium at about 15 C. Envelope mass est. Above 1700 us on output release_ch the balloon bursts: gas and lift are lost, the envelope stays."
   },
   "wind": {
     "ned_m_s": [

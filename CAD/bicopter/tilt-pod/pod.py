@@ -22,10 +22,10 @@ import joint as K  # noqa: E402
 import params as P  # noqa: E402
 from gen_ducted_mount import V3, duct_commands  # noqa: E402
 from cadcheck import box, cmd, pin, prism, rod  # noqa: E402
-from joint import PETG  # noqa: E402
+from joint import PRINT  # noqa: E402
 from params import POD as D  # noqa: E402
 
-CHECK_RULES = ("STEEL", "bought", "check", "mounted", "steps", "tilted")  # what tests the pod; the rest is its design
+CHECK_RULES = ("STEEL", "SWEPT", "bought", "check", "mounted", "steps", "tilted")  # what tests the pod; the rest is its design
 STEEL = 7.85
 HALF = P.rotor_span / 2
 TOP, BOTTOM = D["plate_top"], D["plate_top"] - D["plate_t"]
@@ -108,7 +108,7 @@ def masses():
     v = cad.volumes(printed() + bought())
     shank = len(BOLTS) * math.pi * 1.35 ** 2 * (D["bolt_l"] - D["plate_t"])  # the length in the motor
     steel = sum(x for b, x in v.items() if b.startswith(("bolt_", "nut_", "grub_"))) + shank
-    return v["pod"] * PETG / 1000, steel * STEEL / 1000, v["axle"] * STEEL / 1000
+    return v["pod"] * PRINT / 1000, steel * STEEL / 1000, v["axle"] * STEEL / 1000
 
 
 def assembly():
@@ -117,7 +117,7 @@ def assembly():
     c += [cmd("solid.cylinder", base=[0, 0, TOP], axis="Z", radius=P.motor_d / 2, height=30 - 7, body_name="motor_prop")]
     c += [x for x in bought() if "axle" in (x["params"].get("body_name"), *x["params"].get("targets", ())) or x["params"].get("body_name") == "esc"]
     v, (m_print, m_steel, m_axle) = cad.volumes(c), masses()
-    m = {"shroud": v["shroud"] * PETG / 1000, "boss": v["boss"] * PETG / 1000, "axle": m_axle,
+    m = {"shroud": v["shroud"] * PRINT / 1000, "boss": v["boss"] * PRINT / 1000, "axle": m_axle,
          "motor_prop": P.STANDINS["tilt-pod"]["motor_prop"][0], "esc": P.STANDINS["tilt-pod"]["esc"][0]}
     m["beam"] = m_print - m["shroud"] - m["boss"] + m_steel
     for b, g in m.items():
@@ -126,6 +126,8 @@ def assembly():
 
 
 # ---------------------------------------------------------------- checks
+
+SWEPT = 64.0    # deg each way that the pod must turn freely: the servo's travel and some (R3)
 
 def joint():
     return K.block() + K.bought() + K.fasteners()
@@ -168,10 +170,10 @@ def check(out):
     fixed = [b for b in cad.names(joint()) if b != "axle"]
     with cad.Moving(joint(), tilted) as m:
         sweep = []
-        for a in (-94, -90, -75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75, 90, 94):
+        for a in [s * x for s in (-1, 1) for x in (*range(0, int(P.servo_travel), 15), P.servo_travel, SWEPT)]:
             h = m.overlaps("pod", printed(), a, fixed)
             sweep.append({"tilt_deg": a, "overlap_mm3": cad.total(h), "with": sorted({x for i in h for x in (i["a"], i["b"])} - {"pod"})})
-        stops = {w: cad.first_contact(lambda a: cad.total(m.overlaps("boss", boss(), sign * a, ["joint_block"])), 80.0, 110.0)  # noqa: B023
+        stops = {w: cad.first_contact(lambda a: cad.total(m.overlaps("boss", boss(), sign * a, ["joint_block"])), SWEPT - 14, SWEPT + 16)  # noqa: B023
                  for w, sign in (("plus", 1), ("minus", -1))}
         # the pod goes onto the joint along the axis: its tab, spigot and axle, swept outboard from where they end
         on = (boss("slide") + [rod(D["spigot_r"], (SPIGOT, SPIGOT + 40), operation="join", targets=["slide"])]

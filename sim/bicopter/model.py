@@ -34,6 +34,12 @@ def load_params(path, overrides=()):
     return params
 
 
+def cross(a, b):
+    """np.cross of two 3-vectors, which spends most of a step's time on generality."""
+    (a0, a1, a2), (b0, b1, b2) = a.tolist(), b.tolist()
+    return np.array([a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0])
+
+
 # --- quaternion helpers (w, x, y, z), body to world ---
 
 def quat_to_dcm(q):
@@ -92,7 +98,23 @@ class Bicopter:
         p = self.p
         self.g = p["gravity_m_s2"]
         self.rho = p["air_density_kg_m3"]
+        self.load_pos = np.array([0.0, 0.0, p["load"]["hang_m"]])
+        self.balloon_lost = False
+        self.touchdown_m_s = None  # vertical speed at the latest contact with the ground
+        self.build_masses()
 
+        rot = p["rotors"]
+        self.k_thrust = rot["max_thrust_N"] / rot["max_omega_rad_s"] ** 2
+        self.rotor_names = ("right", "left")
+        self.imu_pos = np.array(p["imu_pos_m"], float)
+        self.gear_pos = np.array(p["gear_pos_m"], float)
+        if p["load"]["mass_kg"] > 0 and self.load_pos[2] > self.gear_pos[2]:
+            self.gear_pos = self.load_pos.copy()
+        self.reset()
+
+    def build_masses(self):
+        """Mass, centres, inertia and buoyancy, with the balloon as it is now."""
+        p = self.p
         # real masses: (mass, position, own inertia)
         masses = []
         for c in p["components"]:
@@ -100,12 +122,13 @@ class Bicopter:
             masses.append((c["mass_kg"], np.array(c["pos_m"], float), own))
 
         load = p["load"]
-        self.load_pos = np.array([0.0, 0.0, load["hang_m"]])
         if load["mass_kg"] > 0:
             masses.append((load["mass_kg"], self.load_pos, np.zeros((3, 3))))
 
         b = p["balloon"]
-        self.has_balloon = b["diameter_m"] > 0
+        self.has_balloon = b["diameter_m"] > 0 and not self.balloon_lost
+        if self.balloon_lost:  # the empty envelope hangs at its mount
+            masses.append((b["envelope_mass_kg"], np.array([0.0, 0.0, -b["mount_gap_m"]]), np.zeros((3, 3))))
         self.balloon_added_mass = 0.0
         self.buoyancy_N = 0.0
         if self.has_balloon:
@@ -135,14 +158,13 @@ class Bicopter:
         self.inertia = inertia
         self.inertia_inv = np.linalg.inv(inertia)
 
-        rot = p["rotors"]
-        self.k_thrust = rot["max_thrust_N"] / rot["max_omega_rad_s"] ** 2
-        self.rotor_names = ("right", "left")
-        self.imu_pos = np.array(p["imu_pos_m"], float)
-        self.gear_pos = np.array(p["gear_pos_m"], float)
-        if load["mass_kg"] > 0 and self.load_pos[2] > self.gear_pos[2]:
-            self.gear_pos = self.load_pos.copy()
-        self.reset()
+    def lose_balloon(self):
+        """The balloon bursts: its gas, lift, drag and added air mass go at once and the envelope stays. The motion carries on."""
+        dcm, old = quat_to_dcm(self.q), self.cin
+        self.balloon_lost = True
+        self.build_masses()
+        self.pos = self.pos + dcm @ (self.cin - old)
+        self.vel = self.vel + dcm @ cross(self.omega, self.cin - old)
 
     # --- derived figures ---
 
@@ -191,6 +213,9 @@ class Bicopter:
         p = self.p
         rot = p["rotors"]
         tilt_cfg = p["tilt"]
+        release = p["balloon"].get("release_ch")
+        if release and self.has_balloon and pwm[release - 1] > 1700:
+            self.lose_balloon()
         dcm = quat_to_dcm(self.q)
         dcm_t = dcm.T
 
@@ -200,7 +225,7 @@ class Bicopter:
         def apply(f_body, r_body):
             nonlocal force_body, torque_body
             force_body += f_body
-            torque_body += np.cross(r_body - self.cin, f_body)
+            torque_body += cross(r_body - self.cin, f_body)
 
         for name in self.rotor_names:
             r_cfg = rot[name]
@@ -229,12 +254,12 @@ class Bicopter:
             # gyroscopic torque from tilting and body rotation
             h_rotor = rot["rotor_inertia_kg_m2"] * omega_r * (-r_cfg["spin"]) * axis_up
             turn = self.omega + np.array([0.0, tilt_rate, 0.0])
-            torque_body += -np.cross(turn, h_rotor)
+            torque_body += -cross(turn, h_rotor)
 
         wind = self.wind()
 
         def drag(r_body, cda):
-            v_point = self.vel + dcm @ np.cross(self.omega, r_body - self.cin)
+            v_point = self.vel + dcm @ cross(self.omega, r_body - self.cin)
             v_rel = wind - v_point
             f_world = 0.5 * self.rho * cda * np.linalg.norm(v_rel) * v_rel
             apply(dcm_t @ f_world, r_body)
@@ -250,12 +275,14 @@ class Bicopter:
 
         force_world = dcm @ force_body
         accel = force_world / self.inertial_mass
-        omega_dot = self.inertia_inv @ (torque_body - np.cross(self.omega, self.inertia @ self.omega))
+        omega_dot = self.inertia_inv @ (torque_body - cross(self.omega, self.inertia @ self.omega))
 
         gear_down = self.point_world(self.gear_pos)[2]
         if self.on_ground or gear_down >= 0.0:
             if force_world[2] >= 0.0:
                 # resting on the ground: hold position, keep yaw, level the body
+                if not self.on_ground:
+                    self.touchdown_m_s = float(self.vel[2])
                 self.on_ground = True
                 _, _, yaw = quat_to_euler(self.q)
                 self.q = quat_from_euler(0.0, 0.0, yaw)
@@ -283,7 +310,7 @@ class Bicopter:
         """Gyro (rad/s) and specific force (m/s^2) at the IMU, body frame."""
         dcm = quat_to_dcm(self.q)
         r = self.imu_pos - self.cin
-        a_body = dcm.T @ self.accel_world + np.cross(self.omega_dot, r) + np.cross(self.omega, np.cross(self.omega, r))
+        a_body = dcm.T @ self.accel_world + cross(self.omega_dot, r) + cross(self.omega, cross(self.omega, r))
         g_body = dcm.T @ np.array([0.0, 0.0, self.g])
         return self.omega.copy(), a_body - g_body
 
@@ -292,5 +319,5 @@ class Bicopter:
         dcm = quat_to_dcm(self.q)
         r = self.imu_pos - self.cin
         pos = self.pos + dcm @ r
-        vel = self.vel + dcm @ np.cross(self.omega, r)
+        vel = self.vel + dcm @ cross(self.omega, r)
         return pos, vel

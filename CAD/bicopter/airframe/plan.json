@@ -1,0 +1,12 @@
+{
+ "steps": [
+  "python3 CAD/bicopter/tilt-pod/pod.py",
+  "python3 CAD/bicopter/tilt-joint/joint.py",
+  "python3 CAD/bicopter/gen_standins.py",
+  "python3 CAD/bicopter/tilt-pod/pod.py check {iter}/results/pod_fit.json",
+  "python3 CAD/bicopter/tilt-pod/strength.py {iter}/results/pod_strength.json",
+  "python3 CAD/bicopter/tilt-joint/strength.py {iter}/results/joint_strength.json",
+  "python3 CAD/bicopter/craft.py"
+ ],
+ "faults": []
+}

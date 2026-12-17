@@ -32,7 +32,7 @@ def main():
     sock.bind(("", args.port))
     print(f"waiting for SITL on UDP {args.port}")
 
-    last_frame = -1
+    last_frame, lost, landed = -1, False, None
     size = struct.calcsize(FORMAT_16)
     while True:
         data, address = sock.recvfrom(256)
@@ -50,6 +50,12 @@ def main():
             pass
         else:
             craft.step(pwm, 1.0 / frame_rate)
+            if craft.balloon_lost and not lost:
+                lost = True
+                print(f"balloon lost at {craft.time:.2f} s, {-craft.point_world(craft.gear_pos)[2]:.2f} m up; net weight {craft.net_weight_N():.2f} N, hover throttle {craft.hover_throttle():.3f}", flush=True)
+            if craft.touchdown_m_s is not None and craft.touchdown_m_s != landed:
+                landed = craft.touchdown_m_s
+                print(f"touchdown at {craft.time:.2f} s, {landed:.2f} m/s down", flush=True)
         last_frame = frame_count
 
         gyro, accel = craft.imu()

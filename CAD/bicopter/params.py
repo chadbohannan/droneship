@@ -4,12 +4,12 @@ CAD frame: origin at the midpoint of the tilt axes, x forward, y right, z UP (PL
 FRD, z down; "below the axis" here is negative z). Lengths in mm, masses in g.
 """
 # what airframe/check.py tests and how; every other value here is the design (report/README.md, Evidence)
-CHECK_RULES = ("ATTACH", "CLEARANCE_EXEMPT", "COMPASS", "GPS", "MAGNETIC", "OVERLAP_ALLOWED", "SKY_MASK_LIMIT", "WASH_LENGTH", "tilt_sweep")
+CHECK_RULES = ("ATTACH", "CLEARANCE_EXEMPT", "COMPASS", "MAGNETIC", "OVERLAP_ALLOWED", "WASH_LENGTH", "tilt_sweep")
 rotor_span = 266.0          # R1
-tilt_max, tilt_range, tilt_stop = 40.0, 90.0, 95.0  # deg: commanded; balloon craft's hardware and stops (R2, R3)
-servo_travel = 60.0         # deg each way at 1000-2000 us: KST X08H Plus / X08 Plus, provisional (PLAN.md, Servo choice)
+tilt_max, tilt_range, tilt_stop = 40.0, 60.0, 65.0  # deg: commanded without the balloon; hardware, which balloon flight uses in full; stops (R2, R3)
+servo_travel = 60.0         # deg each way at 1000-2000 us: KST X08H Plus / X08 Plus, provisional (wiki, Bicopter Airframe: Tilt Servo)
 servo_v = 8.2               # V, BEC setting; the servo's maximum is 8.4, and its speed at 7.4 is too low
-tilt_sweep = (-95.0, -45.0, 0.0, 45.0, 95.0)        # V3
+tilt_sweep = (-65.0, -45.0, 0.0, 45.0, 65.0)        # V3
 axle_d = 4.0
 bearing_d, bearing_w, bearing_flange_d, bearing_flange_w = 9.0, 4.0, 10.3, 0.6  # F684ZZ
 bearing_spacing = 12.0
@@ -25,8 +25,11 @@ FLIGHT = {
     "servo_rate_deg_s": 435.0,      # the KST X08 Plus under the estimated load at 8.2 V (airframe/7)
     "body_CdA_m2": 0.010,
 }
-LOADS = {"gyro_Nmm": 130.0, "lip_share": 0.56}  # gyroscopic moment of tilting at 600°/s at hover speed (PLAN.md, Loads); thrust on the duct's lip
-PETG = {"density_g_cm3": 1.27, "E_MPa": 2000.0, "poisson": 0.37}   # printed solid
+LOADS = {"gyro_Nmm": 130.0, "lip_share": 0.56, "touchdown_m_s": 1.0, "stop_mm": 5.0, "landing_kg": 0.88}  # gyroscopic moment of tilting at 600°/s at hover speed (wiki, Bicopter Design: Loads); thrust on the duct's lip
+# Every printed part is ABS (owner's decision, 2026-12-16). UltiMaker ABS, printed pieces: stiffness 1962 MPa flat, 1699 upright;
+# break 33.9 MPa along the layers, 19.0 across. Stress limits are half of those (wiki, Bicopter Airframe: PETG or ABS)
+PRINT = {"density_g_cm3": 1.10, "E_MPa": 1950.0, "poisson": 0.35}   # printed solid
+TUBE_E_MPa = 20000.0    # glass-fibre tube along its length; a low figure, as wound tube is softer than pultruded
 
 # Tilt joint (tilt-joint/joint.py), right side, in the CAD frame. Servo: KST X08 Plus datasheet, 2021/03.
 JOINT = {
@@ -62,23 +65,34 @@ POD = {
     "prop_r": 50.5, "prop_z": (21.0, 27.0), "bell_z": (8.0, 21.0), "base_r": 10.5,   # CAD/models/stealth_2207_2450kV.scad on the seat
 }
 
+# Bulkhead (boom/bulkhead.py), right side, in the CAD frame: one print, flat. Above z = low_top it is a solid plate round the joint;
+# below, members of width `w` and depth `t_low` between the nodes, with `skin` left in the bays (0: open)
+BULKHEAD = {
+    "in": 38.0, "t": 3.0, "t_low": 3.0, "w": 3.0, "skin": 0.0, "low_top": -15.5,
+    "low_x": 45.0, "bottom": -102.0, "up_x": (-28.0, 18.5), "up_top": 22.0,
+    "window_gap": 0.3, "coupling_gap": 0.65, "bolt_hole_r": 1.4,
+    "socket_r": 7.5, "socket_l": 6.0, "tube_gap": 0.1,       # the tie tube's socket, inboard, bonded
+    "rail_z": (-21.0, -50.0, -98.5), "side_x": 42.0, "top_x": (-25.0, 15.5), "mid_x": -4.75,
+    "tray_holes": ((-25.0, -21.0), (15.5, -21.0), (-40.0, -47.0), (40.0, -47.0)), "node_r": 3.8,   # the upper two right under the joint
+    "foot_x": 40.0, "foot": (7.0, 6.0, 8.0), "foot_hole_r": 1.0,   # bosses for the landing gear's screws, from below
+}
+
 # v3 duct (CAD/quad/ducted-motor-mount/gen_ducted_mount.V3)
 duct_h = 41.0
-# the duct's mid-height above the tilt axis: the axle runs at the motor beam's height (PLAN.md, Tilt pod), because at
+# the duct's mid-height above the tilt axis: the axle runs at the motor beam's height (wiki, Bicopter Airframe: Choices), because at
 # the duct's mid-height it could only end under the blades
 duct_z = 17.5
-mass_limit = 600.0              # R0 (580 g budget; 600 g allowed while the layout settles)
+mass_limit = 600.0              # R0 (580 g target; 600 g allowed while the layout settles)
 com_below_axis = (30.0, 50.0)   # R7
 
 # Stand-in bodies: name -> (mass g, centre [x, y, z], size [x, y, z]), right side for the paired parts.
-# Masses are PLAN.md's budget. The simulator flies these too: craft.py weighs the same parts as airframe/check.py layout.
+# Masses are estimates (estimates.json) or the designed parts'. The simulator flies these too: craft.py weighs the same parts as airframe/check.py layout.
 STANDINS = {
-    # airframe/6: no carbon or metal in the structure (GPS sky view and R13). Printed PETG bulkheads, framed; a
-    # glass-fibre tube ties the bulkhead tops; the enclosure lid is structural and carries the GPS. Each bulkhead's
-    # upper part is cut back from the front so the GPS sees past it. Axles and bearings stay steel.
+    # No carbon or metal in the structure (R13). A glass-fibre tube ties the bulkheads' tops, and the enclosure is structural.
+    # Axles and bearings stay steel.
     "tilt-pod": {"motor_prop": (38.5, [0, 0, 15.5], None),  # duct (DUCT_MASS) added by the generator
-                 # tilt-pod/pod.py's beam, seat, spokes and boss (7.0 g) with 4.1 g of M3 screws and nuts; a box round the beam
-                 "beam": (11.2, [0, -28, 0], [7, 62, 11]),
+                 # tilt-pod/pod.py's beam, seat, spokes and boss (5.5 cm³) with 4.1 g of M3 screws and nuts; a box round the beam
+                 "beam": (5.5 * PRINT["density_g_cm3"] + 4.1, [0, -28, 0], [7, 62, 11]),
                  "esc": (8.0, [3.1, 31, -0.5], [5, 30, 10]),  # on edge against the outboard spoke
                  "axle": (4.9, [0, -59.25, 0], None)},  # 4 mm steel, 51.5 mm: from the beam through both bearings into the coupling
     "tilt-joint": {"joint_block": (11.5, [-4.75, 53, 0], [39.5, 40.7, 28]),  # box round joint.py's block; standin.json only
@@ -91,22 +105,17 @@ STANDINS = {
                    # the left; in the build both can point aft, as the case is symmetrical in z.
                    "servo": (6.0, [-5.65, 29.6, 0], [23.5, 16.8, 8]),
                    "servo_motor": (3.0, [-13.2, 16.05, 0], [7.5, 10.3, 7.5])},
+    # the bulkheads themselves are boom/bulkhead.py's
     "boom": {"boom": (7.3, [0, 0, 14.0], None),  # glass-fibre tube 10 × 1 mm through the bulkhead tops, y ±41
-             # bulkhead: lower plate to the lid and below; upper plate only where the housing and servo need it
-             "bulkhead_r": (9.0, [0, 39.5, -58.5], [90, 3, 87]),   # z −15 to −102
-             "upper_r": (4.0, [-7.5, 39.5, -5.5], [45, 3, 49]),  # x −30 to 15, z −30 to 19, overlapping the lower plate
-             "bulkhead_l": (9.0, [0, -39.5, -58.5], [90, 3, 87]),
-             "upper_l": (4.0, [-7.5, -39.5, -5.5], [45, 3, 49]),
              # bolts and inserts (housings, servos, tray, floor, bars), about 16 M2–M2.5, spread on the bulkheads
              "hardware_r": (3.0, [0, 39.5, -43], [90, 3, 20]), "hardware_l": (3.0, [0, -39.5, -43], [90, 3, 20])},
     "tray": {"tray": (12.0, [0, 0, -32.5], [90, 76, 35]),  # lid (structural) and floor; the bulkheads are its sides
-             "gps_pedestal": (2.5, [40, 0, -8.5], [25, 25, 13]),  # printed, hollow; overhangs the lid's front edge 7.5 mm
-             "gps": (17.0, [40, 0, 1.5], [25, 25, 7]),   # on the pedestal, forward of the tube
              "pi_navio": (69.0, [0, 0, -29], [85, 56, 27]),  # Navio2 on top, near the tilt axis (R8)
              "power_wiring": (35.0, [0, 0, -47], [60, 60, 6]),
              "receiver": (5.0, [37.5, 0, -47.5], [15, 20, 5])},
-    "battery-rail": {"floor": (3.0, [0, 0, -96], [90, 76, 2]),  # battery slides out along x, strapped
-                     # PETG webs closing the bay fore and aft against racking; the aft one removable
+    "battery-rail": {"position_sensor": (8.0, [0, 0, -100], [30, 20, 6]),  # looks down from under the floor, for R17; not chosen, mass a guess
+                     "floor": (3.0, [0, 0, -96], [90, 76, 2]),  # battery slides out along x, strapped
+                     # ABS webs closing the bay fore and aft against racking; the aft one removable
                      "web_f": (2.0, [44, 0, -73], [2, 76, 46]), "web_a": (2.0, [-44, 0, -73], [2, 76, 46]),
                      "battery": (180.0, [0, 0, -80], [75, 35, 30])},
     "gear": {"bar_f": (3.0, [40, 0, -104], [8, 156, 4]), "bar_a": (3.0, [-40, 0, -104], [8, 156, 4]),
@@ -118,17 +127,14 @@ MAGNETIC = ("servo", "servo_motor", "esc", "motor_prop", "battery")  # current a
 # carrier in another part is found in the placement on the same side.
 ATTACH = {"beam": "shroud", "boss": "beam", "motor_prop": "beam", "esc": "beam", "axle": ("bearing_in", "bearing_out"), "bearing_in": "joint_block", "bearing_out": "joint_block",
           "collar": "bearing_out",
-          "joint_block": "upper_r", "servo": "upper_r", "servo_motor": "servo", "coupling": ("servo", "axle", "upper_r"),  # must clear joint_block; upper_r has no window yet
-
-          "upper_r": "bulkhead_r", "upper_l": "bulkhead_l", "boom": ("upper_r", "upper_l"),
-          "tray": ("bulkhead_r", "bulkhead_l"), "gps_pedestal": "tray", "gps": "gps_pedestal",
+          "joint_block": "bulkhead_r", "servo": "joint_block", "servo_motor": "servo", "coupling": ("servo", "axle"),  # must clear joint_block and the bulkhead
+          "boom": ("bulkhead_r", "bulkhead_l"),
+          "tray": ("bulkhead_r", "bulkhead_l"), "position_sensor": "floor",
           "web_f": ("floor", "bulkhead_r", "bulkhead_l"), "web_a": ("floor", "bulkhead_r", "bulkhead_l"), "pi_navio": "tray", "power_wiring": "tray",
           "receiver": "tray", "floor": ("bulkhead_r", "bulkhead_l"), "battery": "floor",
           "hardware_r": "bulkhead_r", "hardware_l": "bulkhead_l",
           "bar_f": ("bulkhead_r", "bulkhead_l"), "bar_a": ("bulkhead_r", "bulkhead_l"),
           "skid_r": ("bar_f", "bar_a"), "skid_l": ("bar_f", "bar_a")}
-GPS = "gps"
-SKY_MASK_LIMIT = 30.0  # deg: worst elevation the craft blocks around the GPS, pods level
 # pod bodies left out of the smallest gap (not of the overlap check), and why
 CLEARANCE_EXEMPT = {"axle": "it turns in the joint's bearings", "boss": "it bears on the joint and carries the stop; pod.py check sweeps it"}
 # Pairs of bodies that may share volume with the pods level: "a+b" in alphabetical order -> (most mm3, why). Any other
@@ -137,12 +143,7 @@ OVERLAP_ALLOWED = {
     "pi_navio+tray": (129000, "the tray is drawn as a solid box, without its cavity"),
     "power_wiring+tray": (21700, "the tray is drawn as a solid box, without its cavity"),
     "receiver+tray": (1510, "the tray is drawn as a solid box, without its cavity"),
-    "bulkhead_r+hardware_r": (5410, "a body that only spreads the bolts' mass over the bulkhead"),
-    "bulkhead_r+upper_r": (2030, "two plates of the same bulkhead"),
-    "coupling+upper_r": (309, "the bulkhead has no window for the joint yet"),
-    "joint_block+upper_r": (239, "the bulkhead has no window for the joint yet"),
-    "servo+upper_r": (36, "the bulkhead has no window for the joint yet"),
-    "boom+upper_r": (236, "the tube's hole is not drawn"),
+    "bulkhead_r+hardware_r": (1830, "a body that only spreads the bolts' mass over the bulkhead"),
     "floor+web_a": (153, "the web's foot in the floor; its joint is not designed yet"),
     "floor+web_f": (153, "the web's foot in the floor; its joint is not designed yet"),
     "beam+boss": (1000, "one printed part, split to weigh it"),
@@ -151,10 +152,10 @@ OVERLAP_ALLOWED = {
     "beam+motor_prop": (39, "the motor is drawn full width down to its seat; pod.py check uses its real steps"),
 }
 WASH_LENGTH = 2 * 108.0       # downwash keep-out: the duct exit circle carried two diameters downstream
-DUCT_MASS = 15.8  # the duct alone, 0.8 mm wall (tilt-pod/pod.py)
+DUCT_MASS = 12.44 * PRINT["density_g_cm3"]  # the duct alone: 12.44 cm³ with the 0.8 mm wall (tilt-pod/pod.py)
 BOOM_LENGTH = 2 * 41.0  # bulkhead outer face to outer face
 # the craft as designed so far: part -> its script, relative to this folder
-PARTS = {"tilt-pod": "tilt-pod/pod.json", "tilt-joint": "tilt-joint/joint.json", "boom": "boom/standin.json", "tray": "tray/standin.json",
+PARTS = {"tilt-pod": "tilt-pod/pod.json", "tilt-joint": "tilt-joint/joint.json", "boom": "boom/frame.json", "tray": "tray/standin.json",
          "battery-rail": "battery-rail/standin.json", "gear": "gear/standin.json"}
 # placements: part -> [(name, z-rotation deg)]; the right side is authored, the left is it turned 180° about z
 PLACEMENTS = {"tilt-pod": [("pod_r", 0), ("pod_l", 180)], "tilt-joint": [("joint_r", 0), ("joint_l", 180)],

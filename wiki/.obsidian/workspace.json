@@ -1,65 +1,56 @@
 {
   "main": {
-    "id": "bb6d99224e56d103",
+    "id": "e593f7abc26f26e8",
     "type": "split",
     "children": [
       {
-        "id": "0af8d87a8dee247f",
+        "id": "6ddc50b9741c714c",
         "type": "tabs",
         "children": [
           {
-            "id": "f4bd53ff08eebe56",
+            "id": "ba338c7030519383",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "wiki/articles/flight-controllers/ardupilot/hardware.md",
+                "file": "AGENTS.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "hardware"
-            }
-          },
-          {
-            "id": "b3870601e488469f",
-            "type": "leaf",
-            "state": {
-              "type": "graph",
-              "state": {},
-              "icon": "lucide-git-fork",
-              "title": "Graph view"
+              "title": "AGENTS"
             }
           }
-        ],
-        "currentTab": 1
+        ]
       }
     ],
     "direction": "vertical"
   },
   "left": {
-    "id": "1c4a973a79f916b5",
+    "id": "b518d74704e67110",
     "type": "split",
     "children": [
       {
-        "id": "2364be99c4b39a51",
+        "id": "5b09117756b962e5",
         "type": "tabs",
         "children": [
           {
-            "id": "a4dd1ddf95962175",
+            "id": "72462a1929500e76",
             "type": "leaf",
             "state": {
               "type": "file-explorer",
               "state": {
                 "sortOrder": "alphabetical",
-                "autoReveal": false
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
               },
               "icon": "lucide-folder-closed",
               "title": "Files"
             }
           },
           {
-            "id": "a6fad5bae1aa2677",
+            "id": "a30f37083e4040e8",
             "type": "leaf",
             "state": {
               "type": "search",
@@ -76,11 +67,14 @@
             }
           },
           {
-            "id": "7d3b1fa95f6c51ad",
+            "id": "545ab27a2686bfb8",
             "type": "leaf",
             "state": {
               "type": "bookmarks",
-              "state": {},
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
               "icon": "lucide-bookmark",
               "title": "Bookmarks"
             }
@@ -89,23 +83,23 @@
       }
     ],
     "direction": "horizontal",
-    "width": 230.5
+    "width": 300
   },
   "right": {
-    "id": "d6a29b0d0b17a8ae",
+    "id": "2b1feb71d11b36e7",
     "type": "split",
     "children": [
       {
-        "id": "3f6fdac98db031df",
+        "id": "efb304cf05f840ea",
         "type": "tabs",
         "children": [
           {
-            "id": "c73de7e02844de78",
+            "id": "db21a973a058634c",
             "type": "leaf",
             "state": {
               "type": "backlink",
               "state": {
-                "file": "wiki/articles/flight-controllers/navio2/gnss.md",
+                "file": "AGENTS.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -115,25 +109,25 @@
                 "unlinkedCollapsed": true
               },
               "icon": "links-coming-in",
-              "title": "Backlinks for gnss"
+              "title": "Backlinks"
             }
           },
           {
-            "id": "e15562f5a28072e1",
+            "id": "4ca510f538115066",
             "type": "leaf",
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "wiki/articles/flight-controllers/navio2/gnss.md",
+                "file": "AGENTS.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
               "icon": "links-going-out",
-              "title": "Outgoing links from gnss"
+              "title": "Outgoing links"
             }
           },
           {
-            "id": "70a6794c4fb4bbaa",
+            "id": "9451f65e9041797b",
             "type": "leaf",
             "state": {
               "type": "tag",
@@ -148,7 +142,7 @@
             }
           },
           {
-            "id": "b86615b90e761c63",
+            "id": "fb32866c816667b9",
             "type": "leaf",
             "state": {
               "type": "all-properties",
@@ -162,18 +156,18 @@
             }
           },
           {
-            "id": "21896c4edaefc6a3",
+            "id": "f4e0e96d55d832fc",
             "type": "leaf",
             "state": {
               "type": "outline",
               "state": {
-                "file": "wiki/articles/flight-controllers/navio2/gnss.md",
+                "file": "AGENTS.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
               },
               "icon": "lucide-list",
-              "title": "Outline of gnss"
+              "title": "Outline"
             }
           }
         ]
@@ -194,41 +188,28 @@
       "bases:Create new base": false
     }
   },
-  "active": "b3870601e488469f",
+  "active": "ba338c7030519383",
   "lastOpenFiles": [
-    "CHANGELOG.md.tmp.97625.c21d79abf70d",
-    "INDEX.md.tmp.97625.fa5399687fe9",
-    "wiki/articles/propulsion/propulsion-system-design.md",
-    "wiki/articles/propulsion/propulsion-system-design.md.tmp.97625.2dbbd85a5866",
-    "wiki/articles/propulsion/propellers.md",
-    "wiki/articles/propulsion/propellers.md.tmp.97625.92a5e1b78208",
-    "wiki/articles/propulsion/motors.md",
-    "wiki/articles/propulsion/motors.md.tmp.97625.97e86b73d4a1",
-    "wiki/articles/flight-controllers/navio2/gnss.md.tmp.97625.f6ffbc1e91d1",
-    "wiki/articles/flight-controllers/navio2/imu.md.tmp.97625.91d9884fd531",
-    "wiki/articles/flight-controllers/navio2/rc-input.md.tmp.97625.957f643b5b97",
-    "wiki/articles/flight-controllers/navio2/gnss.md.tmp.97625.6479a4b734e2",
-    "wiki/articles/programming/navio2-ros.md.tmp.97625.41e46e947b01",
-    "wiki/articles/flight-controllers/navio2/pwm-output.md.tmp.97625.480370960ae7",
-    "wiki/articles/flight-controllers/navio2/imu.md",
-    "wiki/articles/flight-controllers/ardupilot/gazebo-sitl.md",
-    "wiki/articles/flight-controllers/ardupilot/mavproxy.md",
-    "wiki/articles/flight-controllers/navio2/navio2-sitl.md",
-    "wiki/articles/flight-controllers/navio2/rcio.md",
-    "wiki/articles/flight-controllers/navio2/emlidtool.md",
-    "wiki/articles/programming/navio2-python.md",
-    "wiki/articles/programming/navio2-ros.md",
-    "wiki/articles/flight-controllers/navio2/raspbian-emlid.md",
-    "wiki/articles/flight-controllers/navio2/ardupilot-configuration.md",
-    "wiki/articles/flight-controllers/navio2/power-system.md",
-    "wiki/articles/flight-controllers/navio2/rc-input.md",
-    "wiki/articles/flight-controllers/navio2/pwm-output.md",
-    "wiki/articles/flight-controllers/navio2/barometer.md",
-    "wiki/articles/flight-controllers/navio2/gnss.md",
-    "wiki/articles/flight-controllers/navio2/hardware-setup.md",
-    "wiki/articles/flight-controllers/navio2/navio2.md",
-    "wiki/articles/flight-controllers/ardupilot/hardware.md",
-    "wiki/articles/flight-controllers/ardupilot.md",
-    "wiki/articles/flight-controllers/ardupilot/architecture.md"
+    "wiki/articles/builds/shroud-simulation.md.tmp.567161.c126d8f74c0d",
+    "CHANGELOG.md.tmp.567161.19c67dec7650",
+    "wiki/articles/builds/shroud-simulation.md.tmp.567161.5a1be6274fdc",
+    "wiki/articles/builds/shroud-simulation.md.tmp.567161.1342ad36a943",
+    "CHANGELOG.md.tmp.567161.bab03bae4d6e",
+    "wiki/articles/builds/shroud-simulation.md.tmp.567161.c1a958dc2aa0",
+    "wiki/articles/builds/shroud-simulation.md.tmp.567161.7488b81ad329",
+    "wiki/articles/builds/shroud-simulation.md.tmp.567161.2c055004308d",
+    "CHANGELOG.md.tmp.567161.7c1d43440d44",
+    "wiki/articles/builds/shroud-simulation.md.tmp.567161.b6f4244027bf",
+    "wiki/articles/builds/shroud-simulation.md.tmp.567161.d0d83cb72f3a",
+    "wiki/articles/cad-tooling/openscad-vs-solidcraft.md",
+    "wiki/articles/cad-tooling/design-iteration-reports.md",
+    "wiki/articles/flight-simulation/validation.md",
+    "wiki/articles/flight-simulation/simulators.md",
+    "wiki/articles/flight-simulation/aero-coefficients.md",
+    "wiki/articles/flight-simulation/actuator-power-models.md",
+    "wiki/articles/flight-simulation/vehicle-modeling.md",
+    "wiki/articles/flight-simulation/flight-simulation.md",
+    "wiki/articles/glossary/glossary.md",
+    "INDEX.md"
   ]
 }

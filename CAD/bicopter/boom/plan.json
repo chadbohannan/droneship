@@ -1,0 +1,86 @@
+{
+ "steps": [
+  "python3 CAD/bicopter/tilt-pod/pod.py",
+  "python3 CAD/bicopter/tilt-joint/joint.py",
+  "python3 CAD/bicopter/boom/bulkhead.py",
+  "python3 CAD/bicopter/gen_standins.py",
+  "python3 CAD/bicopter/boom/bulkhead.py check {iter}/results/fit.json",
+  "python3 CAD/bicopter/boom/strength.py {iter}/results/strength.json --figures {iter}/results/fig",
+  "python3 CAD/bicopter/boom/bulkhead.py figures {iter}/results/fig"
+ ],
+ "faults": [
+  {
+   "name": "coupling hole 0.2 mm smaller in radius",
+   "set": {
+    "BULKHEAD.coupling_gap": "0.45"
+   },
+   "must_fail": [
+    "B2"
+   ],
+   "steps": [
+    "bulkhead.py check"
+   ]
+  },
+  {
+   "name": "plate 0.1 mm too thick, into the joint",
+   "set": {
+    "BULKHEAD.t": "3.1"
+   },
+   "must_fail": [
+    "B1"
+   ],
+   "steps": [
+    "bulkhead.py check"
+   ]
+  },
+  {
+   "name": "window 0.1 mm smaller than the joint's ears",
+   "set": {
+    "BULKHEAD.window_gap": "-0.1"
+   },
+   "must_fail": [
+    "B3"
+   ],
+   "steps": [
+    "bulkhead.py check"
+   ]
+  },
+  {
+   "name": "feet stop in 3.3 mm",
+   "set": {
+    "LOADS.stop_mm": "3.3"
+   },
+   "must_fail": [
+    "B4",
+    "B7"
+   ],
+   "steps": [
+    "boom/strength.py"
+   ]
+  },
+  {
+   "name": "thrust of 22 N",
+   "set": {
+    "FLIGHT.max_thrust_N": "22.0"
+   },
+   "must_fail": [
+    "B5"
+   ],
+   "steps": [
+    "boom/strength.py"
+   ]
+  },
+  {
+   "name": "print at 40% of its stiffness",
+   "set": {
+    "PRINT.E_MPa": "800.0"
+   },
+   "must_fail": [
+    "B6"
+   ],
+   "steps": [
+    "boom/strength.py"
+   ]
+  }
+ ]
+}
