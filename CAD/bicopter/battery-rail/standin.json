@@ -61,11 +61,11 @@
    "center": [
     44,
     0,
-    -73
+    -73.5
    ],
    "length": 2,
    "width": 76,
-   "height": 46,
+   "height": 45,
    "body_name": "web_f"
   }
  },
@@ -73,7 +73,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_web_f",
-   "density_g_cm3": 0.28604118993135014
+   "density_g_cm3": 0.29239766081871343
   }
  },
  {
@@ -89,11 +89,11 @@
    "center": [
     -44,
     0,
-    -73
+    -73.5
    ],
    "length": 2,
    "width": 76,
-   "height": 46,
+   "height": 45,
    "body_name": "web_a"
   }
  },
@@ -101,7 +101,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_web_a",
-   "density_g_cm3": 0.28604118993135014
+   "density_g_cm3": 0.29239766081871343
   }
  },
  {

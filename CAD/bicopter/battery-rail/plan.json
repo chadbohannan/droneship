@@ -1,0 +1,103 @@
+{
+ "steps": [
+  "python3 CAD/bicopter/tilt-pod/pod.py",
+  "python3 CAD/bicopter/tilt-joint/joint.py",
+  "python3 CAD/bicopter/boom/bulkhead.py",
+  "python3 CAD/bicopter/gear/gear.py",
+  "python3 CAD/bicopter/tray/tray.py",
+  "python3 CAD/bicopter/battery-rail/bay.py",
+  "python3 CAD/bicopter/gen_standins.py",
+  "python3 CAD/bicopter/craft.py",
+  "python3 CAD/bicopter/battery-rail/bay.py check {iter}/results/fit.json",
+  "python3 CAD/bicopter/tray/tray.py check {iter}/results/tray_fit.json",
+  "python3 CAD/bicopter/battery-rail/strength.py {iter}/results/strength.json --figures {iter}/results/fig",
+  "python3 CAD/bicopter/battery-rail/bay.py figures {iter}/results/fig"
+ ],
+ "faults": [
+  {
+   "name": "fore web 3.3 mm aft, into the battery",
+   "set": {
+    "BAY.web_x": "38.2"
+   },
+   "must_fail": [
+    "F1"
+   ],
+   "steps": [
+    "bay.py$",
+    "bay.py check"
+   ]
+  },
+  {
+   "name": "end bars 0.3 mm above the battery's underside",
+   "set": {
+    "BAY.end_bar": "(3.0, 5.3)"
+   },
+   "must_fail": [
+    "F2"
+   ],
+   "steps": [
+    "bay.py$",
+    "bay.py check"
+   ]
+  },
+  {
+   "name": "touchdown at 1.2 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "1.2"
+   },
+   "must_fail": [
+    "F3"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "floor friction 0.65",
+   "set": {
+    "GEAR.floor_mu": "0.65"
+   },
+   "must_fail": [
+    "F7"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "print at 60% of its stiffness",
+   "set": {
+    "PRINT.E_MPa": "1150.0"
+   },
+   "must_fail": [
+    "F12"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "enclosure 0.1 mm into the Pi at each end",
+   "set": {
+    "TRAY.x": "(-43.4, 43.4)"
+   },
+   "must_fail": [
+    "F13"
+   ],
+   "steps": [
+    "tray.py$",
+    "tray.py check"
+   ]
+  }
+ ],
+ "views": [
+  {
+   "path": "results/fig/bay_filled.png",
+   "caption": "The bay with the battery and the position sensor, from above, fore and to one side"
+  },
+  {
+   "path": "results/fig/bay_filled_right.png",
+   "caption": "The bay, end-on along the fore-aft axis"
+  }
+ ]
+}

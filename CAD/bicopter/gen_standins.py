@@ -62,7 +62,7 @@ def part(name):
 
 def main():
     for name in P.STANDINS:
-        if name == "boom":      # boom/bulkhead.py writes the whole part
+        if name in ("boom", "gear", "tray", "battery-rail"):      # boom/bulkhead.py, gear/gear.py, tray/tray.py and battery-rail/bay.py write the whole part
             continue
         out = HERE / name / "standin.json"
         out.write_text(json.dumps(part(name), indent=1) + "\n")

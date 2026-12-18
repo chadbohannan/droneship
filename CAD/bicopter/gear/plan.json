@@ -1,0 +1,97 @@
+{
+ "steps": [
+  "python3 CAD/bicopter/tilt-pod/pod.py",
+  "python3 CAD/bicopter/tilt-joint/joint.py",
+  "python3 CAD/bicopter/boom/bulkhead.py",
+  "python3 CAD/bicopter/gear/gear.py",
+  "python3 CAD/bicopter/gen_standins.py",
+  "python3 CAD/bicopter/craft.py",
+  "python3 CAD/bicopter/gear/gear.py check {iter}/results/gear.json",
+  "python3 CAD/bicopter/gear/gear.py figures {iter}/results/fig"
+ ],
+ "faults": [
+  {
+   "name": "wire 22% weaker than the standard's least",
+   "set": {
+    "GEAR.Sut_MPa_2mm": "1530"
+   },
+   "must_fail": [
+    "G1"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  },
+  {
+   "name": "touchdown at 2.3 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "2.3"
+   },
+   "must_fail": [
+    "G2",
+    "G3"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  },
+  {
+   "name": "arc radius 36 mm",
+   "set": {
+    "GEAR.R": "36.0"
+   },
+   "must_fail": [
+    "G4"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  },
+  {
+   "name": "tips 0.4 mm further in",
+   "set": {
+    "GEAR.tip_y": "76.1"
+   },
+   "must_fail": [
+    "G5"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  },
+  {
+   "name": "legs 10.3 mm square",
+   "set": {
+    "BULKHEAD.foot": "(10.3, 10.3, 25.0)"
+   },
+   "must_fail": [
+    "G6"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  },
+  {
+   "name": "hole 1 mm shorter",
+   "set": {
+    "GEAR.socket_l": "20.0"
+   },
+   "must_fail": [
+    "G7"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  }
+ ],
+ "views": [
+  {
+   "path": "results/fig/gear.png",
+   "caption": "The gear on the frame, from the front"
+  },
+  {
+   "path": "results/fig/gear_iso.png",
+   "caption": "The gear on the frame, iso"
+  }
+ ]
+}

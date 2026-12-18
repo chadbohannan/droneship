@@ -17,6 +17,8 @@
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
+    "tray.py$",
+    "bay.py$",
     "craft.py",
     "airframe/check.py layout",
     "bicopter/flights.py",
@@ -41,13 +43,17 @@
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
+    "tray.py$",
+    "bay.py$",
     "craft.py",
     "airframe/check.py layout",
     "bicopter/flights.py",
     "balloon_flights.py"
    ],
    "calc": [
-    "gen_standins.py"
+    "gen_standins.py",
+    "tray.py$",
+    "bay.py$"
    ]
   },
   {
@@ -65,13 +71,17 @@
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
+    "tray.py$",
+    "bay.py$",
     "craft.py",
     "airframe/check.py layout",
     "bicopter/flights.py",
     "balloon_flights.py"
    ],
    "calc": [
-    "gen_standins.py"
+    "gen_standins.py",
+    "tray.py$",
+    "bay.py$"
    ]
   },
   {
@@ -89,6 +99,8 @@
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
+    "tray.py$",
+    "bay.py$",
     "craft.py",
     "airframe/check.py layout",
     "bicopter/flights.py",
@@ -113,13 +125,17 @@
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
+    "tray.py$",
+    "bay.py$",
     "craft.py",
     "airframe/check.py layout",
     "bicopter/flights.py",
     "balloon_flights.py"
    ],
    "calc": [
-    "gen_standins.py"
+    "gen_standins.py",
+    "tray.py$",
+    "bay.py$"
    ]
   },
   {
@@ -137,13 +153,17 @@
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
+    "tray.py$",
+    "bay.py$",
     "craft.py",
     "airframe/check.py layout",
     "bicopter/flights.py",
     "balloon_flights.py"
    ],
    "calc": [
-    "gen_standins.py"
+    "gen_standins.py",
+    "tray.py$",
+    "bay.py$"
    ]
   },
   {
@@ -160,13 +180,17 @@
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
+    "tray.py$",
+    "bay.py$",
     "craft.py",
     "airframe/check.py layout",
     "bicopter/flights.py",
     "balloon_flights.py"
    ],
    "calc": [
-    "gen_standins.py"
+    "gen_standins.py",
+    "tray.py$",
+    "bay.py$"
    ],
    "unit": "g"
   },
@@ -188,6 +212,8 @@
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
+    "tray.py$",
+    "bay.py$",
     "craft.py",
     "airframe/check.py layout",
     "bicopter/flights.py",
@@ -213,6 +239,8 @@
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
+    "tray.py$",
+    "bay.py$",
     "craft.py",
     "airframe/check.py layout",
     "bicopter/flights.py",
@@ -224,30 +252,25 @@
   },
   {
    "id": "structure-mass",
-   "quantity": "Mass of the structure not designed yet",
+   "quantity": "Mass of the structure not designed yet: the tie tube and the bolts",
    "times": true,
    "low": 0.8,
    "high": 1.5,
    "sets": [
     "STANDINS.boom.boom.0",
     "STANDINS.boom.hardware_r.0",
-    "STANDINS.boom.hardware_l.0",
-    "STANDINS.tray.tray.0",
-    "STANDINS.battery-rail.floor.0",
-    "STANDINS.battery-rail.web_f.0",
-    "STANDINS.battery-rail.web_a.0",
-    "STANDINS.gear.bar_f.0",
-    "STANDINS.gear.bar_a.0",
-    "STANDINS.gear.skid_r.0",
-    "STANDINS.gear.skid_l.0"
+    "STANDINS.boom.hardware_l.0"
    ],
-   "basis": "First budgets have been off both ways: the joints with their axles came out at 50 g against 30 g, the printed pods at 46 g against 50 g; the bulkheads came out at 15 g each against 13 g",
-   "settle": "Design the tray, battery bay and gear",
+   "basis": "First budgets have been off both ways: the joints with their axles came out at 50 g against 30 g, the printed pods at 46 g against 50 g; the bulkheads came out at 15 g each against 13 g. The enclosure (tray/6) and the battery bay (battery-rail/6) are designed and weighed by their CAD",
+   "settle": "Choose the tube and list the bolts and inserts",
    "steps": [
     "pod.py$",
     "joint.py$",
     "bulkhead.py$",
+    "gear.py$",
     "gen_standins.py",
+    "tray.py$",
+    "bay.py$",
     "craft.py",
     "airframe/check.py layout",
     "bicopter/flights.py",
@@ -255,7 +278,9 @@
    ],
    "calc": [
     "bulkhead.py$",
-    "gen_standins.py"
+    "gen_standins.py",
+    "tray.py$",
+    "bay.py$"
    ]
   },
   {
@@ -273,6 +298,8 @@
     "pod.py$",
     "joint.py$",
     "gen_standins.py",
+    "tray.py$",
+    "bay.py$",
     "craft.py",
     "airframe/check.py layout",
     "bicopter/flights.py",
@@ -472,21 +499,39 @@
    "why": "it lets the bulkheads lean more"
   },
   {
-   "id": "landing-stop",
-   "quantity": "Distance over which the feet stop the craft on landing",
-   "unit": "mm",
-   "low": 3,
-   "high": 10,
+   "id": "wire-strength",
+   "quantity": "Least tensile strength of the music wire at 2.0 mm",
+   "unit": "MPa",
+   "low": 1800,
+   "high": 2200,
    "sets": [
-    "LOADS.stop_mm"
+    "GEAR.Sut_MPa_2mm"
    ],
-   "basis": "A guess: the gear is not designed. PLAN.md gives no landing load",
-   "settle": "Design the gear, then simulate it",
+   "basis": "ASTM A228's range at 2.0 mm is 1950–2200 MPa (iteh.ai preview of the standard); the design takes 1950. The low end, about 8% under it, allows for wire sold as music wire but not certified to the standard",
+   "settle": "Buy wire certified to ASTM A228, or bend a sample until it sets",
    "steps": [
-    "boom/strength.py"
+    "gear.py check"
    ],
    "worse": "low",
-   "why": "a shorter stop needs more force"
+   "why": "weaker wire sets at a lower stress"
+  },
+  {
+   "id": "floor-friction",
+   "quantity": "Friction of a wire tip on the floor, sideways",
+   "unit": "",
+   "low": 0.2,
+   "high": 0.8,
+   "sets": [
+    "GEAR.floor_mu"
+   ],
+   "basis": "Dry steel on wood, concrete or vinyl is about 0.2–0.6 (handbook tables); a rubber cap on the tip would raise it towards 0.8",
+   "settle": "Drag a foot across the hangar floor with a spring scale",
+   "steps": [
+    "gear.py check",
+    "strength.py"
+   ],
+   "worse": "high",
+   "why": "more friction twists and bends the wire more at the leg"
   }
  ]
 }

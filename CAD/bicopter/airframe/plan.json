@@ -2,11 +2,367 @@
  "steps": [
   "python3 CAD/bicopter/tilt-pod/pod.py",
   "python3 CAD/bicopter/tilt-joint/joint.py",
+  "python3 CAD/bicopter/boom/bulkhead.py",
+  "python3 CAD/bicopter/gear/gear.py",
+  "python3 CAD/bicopter/tray/tray.py",
+  "python3 CAD/bicopter/battery-rail/bay.py",
   "python3 CAD/bicopter/gen_standins.py",
+  "python3 CAD/bicopter/craft.py",
   "python3 CAD/bicopter/tilt-pod/pod.py check {iter}/results/pod_fit.json",
-  "python3 CAD/bicopter/tilt-pod/strength.py {iter}/results/pod_strength.json",
-  "python3 CAD/bicopter/tilt-joint/strength.py {iter}/results/joint_strength.json",
-  "python3 CAD/bicopter/craft.py"
+  "python3 CAD/bicopter/tilt-joint/joint.py check {iter}/results/joint_fit.json",
+  "python3 CAD/bicopter/boom/bulkhead.py check {iter}/results/boom_fit.json",
+  "python3 CAD/bicopter/gear/gear.py check {iter}/results/gear.json",
+  "python3 CAD/bicopter/tray/tray.py check {iter}/results/tray_fit.json",
+  "python3 CAD/bicopter/battery-rail/bay.py check {iter}/results/bay_fit.json",
+  "python3 CAD/bicopter/tilt-pod/strength.py {iter}/results/pod_strength.json --figures {iter}/results/fig_pod",
+  "python3 CAD/bicopter/tilt-joint/strength.py {iter}/results/joint_strength.json --figures {iter}/results/fig_joint",
+  "python3 CAD/bicopter/battery-rail/strength.py {iter}/results/frame_strength.json --figures {iter}/results/fig_frame",
+  "python3 CAD/bicopter/battery-rail/bay.py figures {iter}/results/fig_frame",
+  "python3 CAD/bicopter/tray/tray.py figures {iter}/results/fig_tray"
  ],
- "faults": []
+ "faults": [
+  {
+   "name": "propeller 0.25 mm larger in radius",
+   "set": {
+    "POD.prop_r": "50.75"
+   },
+   "must_fail": [
+    "P1"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "stops 4\u00b0 early",
+   "set": {
+    "tilt_stop": "61.0"
+   },
+   "must_fail": [
+    "P4",
+    "P5"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "nut slots 0.3 mm too narrow",
+   "set": {
+    "POD.nut_slot": "(5.4, 2.0)"
+   },
+   "must_fail": [
+    "P3",
+    "P6"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "print 55% as stiff",
+   "set": {
+    "PRINT.E_MPa": "1100.0"
+   },
+   "must_fail": [
+    "P2"
+   ],
+   "steps": [
+    "pod/strength.py"
+   ]
+  },
+  {
+   "name": "thrust of 12.5 N",
+   "set": {
+    "FLIGHT.max_thrust_N": "12.5"
+   },
+   "must_fail": [
+    "P9"
+   ],
+   "steps": [
+    "pod/strength.py"
+   ]
+  },
+  {
+   "name": "thrust of 17.5 N",
+   "set": {
+    "FLIGHT.max_thrust_N": "17.5"
+   },
+   "must_fail": [
+    "P7"
+   ],
+   "steps": [
+    "pod/strength.py"
+   ]
+  },
+  {
+   "name": "thrust of 25 N",
+   "set": {
+    "FLIGHT.max_thrust_N": "25.0"
+   },
+   "must_fail": [
+    "P8"
+   ],
+   "steps": [
+    "pod/strength.py"
+   ]
+  },
+  {
+   "name": "coupling 0.2 mm larger in radius",
+   "set": {
+    "JOINT.coupling_r": "6.55"
+   },
+   "must_fail": [
+    "J2"
+   ],
+   "steps": [
+    "joint.py check"
+   ]
+  },
+  {
+   "name": "servo screws 1 mm nearer the middle, into the coupling",
+   "set": {
+    "JOINT.flange_holes_x": "(6.6, -18.9)"
+   },
+   "must_fail": [
+    "J3"
+   ],
+   "steps": [
+    "joint.py check"
+   ]
+  },
+  {
+   "name": "bearing bore 0.2 mm too small for the collar and bearings",
+   "set": {
+    "JOINT.collar_r": "4.6"
+   },
+   "must_fail": [
+    "J1"
+   ],
+   "steps": [
+    "joint.py check"
+   ]
+  },
+  {
+   "name": "thrust of 20 N",
+   "set": {
+    "FLIGHT.max_thrust_N": "20.0"
+   },
+   "must_fail": [
+    "J5"
+   ],
+   "steps": [
+    "joint/strength.py"
+   ]
+  },
+  {
+   "name": "thrust of 43 N",
+   "set": {
+    "FLIGHT.max_thrust_N": "43.0"
+   },
+   "must_fail": [
+    "J4"
+   ],
+   "steps": [
+    "joint/strength.py"
+   ]
+  },
+  {
+   "name": "coupling hole 0.2 mm smaller in radius",
+   "set": {
+    "BULKHEAD.coupling_gap": "0.45"
+   },
+   "must_fail": [
+    "B2"
+   ],
+   "steps": [
+    "bulkhead.py check"
+   ]
+  },
+  {
+   "name": "plate 0.1 mm too thick, into the joint",
+   "set": {
+    "BULKHEAD.t": "3.1"
+   },
+   "must_fail": [
+    "B1"
+   ],
+   "steps": [
+    "bulkhead.py check"
+   ]
+  },
+  {
+   "name": "window 0.1 mm smaller than the joint's ears",
+   "set": {
+    "BULKHEAD.window_gap": "-0.1"
+   },
+   "must_fail": [
+    "B3"
+   ],
+   "steps": [
+    "bulkhead.py check"
+   ]
+  },
+  {
+   "name": "wire 22% weaker than the standard's least",
+   "set": {
+    "GEAR.Sut_MPa_2mm": "1530"
+   },
+   "must_fail": [
+    "G1"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  },
+  {
+   "name": "touchdown at 2.3 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "2.3"
+   },
+   "must_fail": [
+    "G2",
+    "G3"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  },
+  {
+   "name": "arc radius 36 mm",
+   "set": {
+    "GEAR.R": "36.0"
+   },
+   "must_fail": [
+    "G4"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  },
+  {
+   "name": "tips 0.4 mm further in",
+   "set": {
+    "GEAR.tip_y": "76.1"
+   },
+   "must_fail": [
+    "G5"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  },
+  {
+   "name": "legs 10.3 mm square",
+   "set": {
+    "BULKHEAD.foot": "(10.3, 10.3, 25.0)"
+   },
+   "must_fail": [
+    "G6"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  },
+  {
+   "name": "hole 1 mm shorter",
+   "set": {
+    "GEAR.socket_l": "20.0"
+   },
+   "must_fail": [
+    "G7"
+   ],
+   "steps": [
+    "gear.py check"
+   ]
+  },
+  {
+   "name": "enclosure 0.1 mm into the Pi at each end",
+   "set": {
+    "TRAY.x": "(-43.4, 43.4)"
+   },
+   "must_fail": [
+    "T2"
+   ],
+   "steps": [
+    "tray.py$",
+    "tray.py check"
+   ]
+  },
+  {
+   "name": "USB opening's top 0.1 mm into the plug",
+   "set": {
+    "TRAY.openings": "{'usb': ((43.0, 46.0), (-26.0, 26.0), (-41.0, -25.6)), 'sd': ((-46.0, -43.0), (-8.0, 8.0), (-46.5, -41.5)), 'aft': ((-46.0, -43.0), (-26.0, 26.0), (-39.0, -24.0))}"
+   },
+   "must_fail": [
+    "T3"
+   ],
+   "steps": [
+    "tray.py$",
+    "tray.py check"
+   ]
+  },
+  {
+   "name": "fore web 3.3 mm aft, into the battery",
+   "set": {
+    "BAY.web_x": "38.2"
+   },
+   "must_fail": [
+    "F1"
+   ],
+   "steps": [
+    "bay.py$",
+    "bay.py check"
+   ]
+  },
+  {
+   "name": "end bars 0.3 mm above the battery's underside",
+   "set": {
+    "BAY.end_bar": "(3.0, 5.3)"
+   },
+   "must_fail": [
+    "F2"
+   ],
+   "steps": [
+    "bay.py$",
+    "bay.py check"
+   ]
+  },
+  {
+   "name": "touchdown at 1.2 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "1.2"
+   },
+   "must_fail": [
+    "F3"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "floor friction 0.65",
+   "set": {
+    "GEAR.floor_mu": "0.65"
+   },
+   "must_fail": [
+    "F7"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "print at 60% of its stiffness",
+   "set": {
+    "PRINT.E_MPa": "1150.0"
+   },
+   "must_fail": [
+    "F12"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  }
+ ]
 }

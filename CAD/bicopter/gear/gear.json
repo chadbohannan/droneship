@@ -1,0 +1,301 @@
+[
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     40.0,
+     45.0,
+     -102.0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     1,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.circle.center",
+  "params": {
+   "center": [
+    0,
+    0
+   ],
+   "radius": 1.25
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.revolve",
+  "params": {
+   "axis": {
+    "origin": [
+     91.0661335916476,
+     76.5,
+     -102.0
+    ],
+    "dir": [
+     0.525,
+     -0.85110222652746,
+     0.0
+    ]
+   },
+   "angle": "-90 deg",
+   "body_name": "foot_fr"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    40.0,
+    45.0,
+    -102.0
+   ],
+   "axis": "Z",
+   "radius": 1.25,
+   "height": 21.0,
+   "body_name": "foot_fr_stem"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     -40.0,
+     45.0,
+     -102.0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     1,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.circle.center",
+  "params": {
+   "center": [
+    0,
+    0
+   ],
+   "radius": 1.25
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.revolve",
+  "params": {
+   "axis": {
+    "origin": [
+     -91.0661335916476,
+     76.5,
+     -102.0
+    ],
+    "dir": [
+     0.525,
+     0.85110222652746,
+     0.0
+    ]
+   },
+   "angle": "-90 deg",
+   "body_name": "foot_ar"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -40.0,
+    45.0,
+    -102.0
+   ],
+   "axis": "Z",
+   "radius": 1.25,
+   "height": 21.0,
+   "body_name": "foot_ar_stem"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     40.0,
+     -45.0,
+     -102.0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     1,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.circle.center",
+  "params": {
+   "center": [
+    0,
+    0
+   ],
+   "radius": 1.25
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.revolve",
+  "params": {
+   "axis": {
+    "origin": [
+     91.0661335916476,
+     -76.5,
+     -102.0
+    ],
+    "dir": [
+     -0.525,
+     -0.85110222652746,
+     0.0
+    ]
+   },
+   "angle": "-90 deg",
+   "body_name": "foot_fl"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    40.0,
+    -45.0,
+    -102.0
+   ],
+   "axis": "Z",
+   "radius": 1.25,
+   "height": 21.0,
+   "body_name": "foot_fl_stem"
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     -40.0,
+     -45.0,
+     -102.0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     1,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.circle.center",
+  "params": {
+   "center": [
+    0,
+    0
+   ],
+   "radius": 1.25
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.revolve",
+  "params": {
+   "axis": {
+    "origin": [
+     -91.0661335916476,
+     -76.5,
+     -102.0
+    ],
+    "dir": [
+     -0.525,
+     0.85110222652746,
+     0.0
+    ]
+   },
+   "angle": "-90 deg",
+   "body_name": "foot_al"
+  }
+ },
+ {
+  "command": "solid.cylinder",
+  "params": {
+   "base": [
+    -40.0,
+    -45.0,
+    -102.0
+   ],
+   "axis": "Z",
+   "radius": 1.25,
+   "height": 21.0,
+   "body_name": "foot_al_stem"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "music_wire",
+   "density_g_cm3": 7.85
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": [
+    "foot_fr",
+    "foot_fr_stem",
+    "foot_ar",
+    "foot_ar_stem",
+    "foot_fl",
+    "foot_fl_stem",
+    "foot_al",
+    "foot_al_stem"
+   ],
+   "material": "music_wire"
+  }
+ }
+]

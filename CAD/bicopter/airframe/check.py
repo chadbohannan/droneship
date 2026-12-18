@@ -15,6 +15,8 @@ report tools' form (tool, inputs with sha256, created) and, for --out in an iter
 """
 import argparse
 import json
+import os
+from concurrent.futures import ThreadPoolExecutor
 import math
 import sys
 import tempfile
@@ -143,8 +145,8 @@ def cmd_layout(a):
         rest = [b for n in bodies if not n.startswith("pod") for b in bodies[n]]
         compass = [b for bs in bodies.values() for b in bs if b.split(".")[1] == P.COMPASS]
         sources = [b for bs in bodies.values() for b in bs if b.split(".")[1] in P.MAGNETIC]
-        sweep = []
-        for tilt in P.tilt_sweep:
+        def at(tilt):
+            """SolidCraft's results at one tilt; the tilts are independent, so they run at once."""
             script = [{"command": "component.insert_design",
                        "params": {"path": str(t / f"{name}.sc"), "name": name, "matrix": placement(name, z, tilt)}}
                       for part, places in P.PLACEMENTS.items() for name, z in places]
@@ -152,10 +154,10 @@ def cmd_layout(a):
                        "params": {"path": str(t / f"wash{n[3:]}.sc"), "name": f"wash{n[3:]}", "matrix": placement(n, z, tilt)}}
                       for n, z in P.PLACEMENTS["tilt-pod"]]
             if a.figures and tilt in (0, 45):
-                (t / "place.json").write_text(json.dumps(script))
+                (t / f"place{tilt:+.0f}.json").write_text(json.dumps(script))
                 for view in ("right", "iso"):
                     png = Path(a.figures) / f"layout_tilt{tilt:+.0f}_{view}.png"
-                    cad.snapshot(png, t / "place.json", view, (1400, 900))
+                    cad.snapshot(png, t / f"place{tilt:+.0f}.json", view, (1400, 900))
                     evidence.write(f"{png}.json", "CAD/bicopter/airframe/check.py layout", made_from(files), view=view, tilt_deg=tilt)
             script += washes + [{"command": "assembly.mass_properties", "params": {}},
                        {"command": "inspect.interference", "params": {"bodies": pods, "against": rest}},
@@ -170,8 +172,14 @@ def cmd_layout(a):
                            for b, p in pairs] + [{"command": "inspect.interference", "params": {"bodies": rest,
                                                                                                 "against": rest}},
                     cad.overlap_query(pods + rest)]
-            (t / "layout.json").write_text(json.dumps(script))
-            res = json.loads(cad.solidcraft("run", t / "layout.json", "--results", "--quiet"))
+            (t / f"layout{tilt:+.0f}.json").write_text(json.dumps(script))
+            return json.loads(cad.solidcraft("run", t / f"layout{tilt:+.0f}.json", "--results", "--quiet"))
+
+        with ThreadPoolExecutor(min(len(P.tilt_sweep), max(1, (os.cpu_count() or 4) // 4))) as pool:
+            found = dict(zip(P.tilt_sweep, pool.map(at, P.tilt_sweep)))
+        sweep = []
+        for tilt in P.tilt_sweep:
+            res = found[tilt]
             if tilt == 0:
                 carried, whole, res = {frozenset(x) for x in pairs}, res[-1], res[:-1]
                 if whole.get("unchecked") or res[-1].get("unchecked"):

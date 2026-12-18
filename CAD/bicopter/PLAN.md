@@ -94,7 +94,7 @@ Each part has a folder here, named as it is in the iteration store.
 3. **Frame** (`boom/`): two bulkheads joined by a tie tube. Designed, on the assumption that the enclosure is rigid.
 4. **Enclosure** (`tray/`): flight controller, power and receiver. Stand-in.
 5. **Battery floor** (`battery-rail/`): battery and bracing webs. Stand-in.
-6. **Landing gear** (`gear/`): cross bars and skids. Stand-in.
+6. **Landing gear** (`gear/`): four steel spring-wire feet in the bulkhead legs. Designed (gear/5); the bulkheads are not yet checked with the wire's loads.
 7. **Balloon mount and load hook**: not started.
 
 ## Conventions

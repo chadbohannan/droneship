@@ -108,16 +108,12 @@ def fasteners():
 
 
 def bulkhead():
-    """The bulkhead's upper plate with the window this joint needs, and the cross tube."""
-    y, (_, c, s) = (PLATE[0] - 3, PLATE[0]), P.STANDINS["boom"]["upper_r"]
-    g, on = J["window_gap"], dict(operation="cut", targets=["bulkhead"])
+    """The designed bulkhead (boom/bulkhead.py), as the body "bulkhead", and the cross tube. Until airframe/8 this was a plate drawn
+    from the bulkhead's stand-in, which boom/6 replaced, so the check could not run."""
+    sys.path.insert(0, str(HERE.parent / "boom"))
+    import bulkhead as BH
     tz = P.STANDINS["boom"]["boom"][1][2]
-    cy = (y[0] - 1, y[1] + 1)
-    return [box((c[0] - s[0] / 2, c[0] + s[0] / 2), y, (c[2] - s[2] / 2, c[2] + s[2] / 2), body_name="bulkhead"),
-            box((J["ear_aft"][0] - g, J["ear_fore"][1] + g), cy, (-J["ear_z"] - g, J["ear_z"] + g), **on),
-            rod(J["coupling_r"] + J["window_coupling_gap"], cy, **on), rod(P.boom_od / 2, cy, 0, tz, **on)
-            ] + [rod(J["bolt_hole_r"], cy, x, z, **on) for x, z in BOLTS] + [
-            rod(P.boom_od / 2, (0, PLATE[0]), 0, tz, body_name="tube")]
+    return BH.bulkhead("bulkhead") + [rod(P.boom_od / 2, (0, PLATE[0]), 0, tz, body_name="tube")]
 
 
 def weighed(cmds, masses):

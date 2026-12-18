@@ -1,0 +1,473 @@
+[
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0.0,
+    37.4,
+    -99.5
+   ],
+   "length": 86.0,
+   "width": 1.2000000000000028,
+   "height": 5.0,
+   "body_name": "floor"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0.0,
+    -37.4,
+    -99.5
+   ],
+   "length": 86.0,
+   "width": 1.2000000000000028,
+   "height": 5.0,
+   "operation": "join",
+   "targets": [
+    "floor"
+   ]
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    -30.0,
+    0.0,
+    -97.5
+   ],
+   "length": 5.0,
+   "width": 73.61999999999999,
+   "height": 5.0,
+   "operation": "join",
+   "targets": [
+    "floor"
+   ]
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    30.0,
+    0.0,
+    -97.5
+   ],
+   "length": 5.0,
+   "width": 73.61999999999999,
+   "height": 5.0,
+   "operation": "join",
+   "targets": [
+    "floor"
+   ]
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    -41.5,
+    0.0,
+    -98.0
+   ],
+   "length": 3.0,
+   "width": 73.61999999999999,
+   "height": 4.0,
+   "operation": "join",
+   "targets": [
+    "floor"
+   ]
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    41.5,
+    0.0,
+    -98.0
+   ],
+   "length": 3.0,
+   "width": 73.61999999999999,
+   "height": 4.0,
+   "operation": "join",
+   "targets": [
+    "floor"
+   ]
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     0,
+     -100.0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     1,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -40.50479780815307,
+     37.92230681960998
+    ],
+    [
+     42.49520219184693,
+     -35.677693180390015
+    ],
+    [
+     40.50479780815307,
+     -37.92230681960998
+    ],
+    [
+     -42.49520219184693,
+     35.677693180390015
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 3.0,
+   "operation": "join",
+   "targets": [
+    "floor"
+   ]
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     0,
+     0,
+     -100.0
+    ],
+    "x_dir": [
+     1,
+     0,
+     0
+    ],
+    "y_dir": [
+     0,
+     1,
+     0
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -42.49520219184693,
+     -35.677693180390015
+    ],
+    [
+     40.50479780815307,
+     37.92230681960998
+    ],
+    [
+     42.49520219184693,
+     35.677693180390015
+    ],
+    [
+     -40.50479780815307,
+     -37.92230681960998
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 3.0,
+   "operation": "join",
+   "targets": [
+    "floor"
+   ]
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0.0,
+    0.0,
+    -99.5
+   ],
+   "length": 32.0,
+   "width": 22.0,
+   "height": 1.0,
+   "operation": "join",
+   "targets": [
+    "floor"
+   ]
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    41.5,
+    36.0,
+    -74.0
+   ],
+   "length": 1.5,
+   "width": 4.0,
+   "height": 44.0,
+   "body_name": "web_f"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    41.5,
+    -36.0,
+    -74.0
+   ],
+   "length": 1.5,
+   "width": 4.0,
+   "height": 44.0,
+   "operation": "join",
+   "targets": [
+    "web_f"
+   ]
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     40.75,
+     0,
+     0
+    ],
+    "x_dir": [
+     0,
+     1,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     -36.97128586235726,
+     -92.25168544775693
+    ],
+    [
+     35.02871413764274,
+     -52.25168544775693
+    ],
+    [
+     36.97128586235726,
+     -55.74831455224307
+    ],
+    [
+     -35.02871413764274,
+     -95.74831455224307
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 1.5,
+   "operation": "join",
+   "targets": [
+    "web_f"
+   ]
+  }
+ },
+ {
+  "command": "sketch.create",
+  "params": {
+   "plane": {
+    "origin": [
+     40.75,
+     0,
+     0
+    ],
+    "x_dir": [
+     0,
+     1,
+     0
+    ],
+    "y_dir": [
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ },
+ {
+  "command": "sketch.line",
+  "params": {
+   "points": [
+    [
+     35.02871413764274,
+     -95.74831455224307
+    ],
+    [
+     -36.97128586235726,
+     -55.74831455224307
+    ],
+    [
+     -35.02871413764274,
+     -52.25168544775693
+    ],
+    [
+     36.97128586235726,
+     -92.25168544775693
+    ]
+   ],
+   "closed": true
+  }
+ },
+ {
+  "command": "sketch.finish",
+  "params": {}
+ },
+ {
+  "command": "solid.extrude",
+  "params": {
+   "distance": 1.5,
+   "operation": "join",
+   "targets": [
+    "web_f"
+   ]
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0.0,
+    0.0,
+    -80.0
+   ],
+   "length": 75.0,
+   "width": 35.0,
+   "height": 30.0,
+   "body_name": "battery"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0.0,
+    0.0,
+    -103.0
+   ],
+   "length": 30.0,
+   "width": 20.0,
+   "height": 6.0,
+   "body_name": "position_sensor"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "mat_floor",
+   "density_g_cm3": 1.1
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "floor",
+   "material": "mat_floor"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "mat_web_f",
+   "density_g_cm3": 1.1
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "web_f",
+   "material": "mat_web_f"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "mat_battery",
+   "density_g_cm3": 2.285714285714286
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "battery",
+   "material": "mat_battery"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "mat_position_sensor",
+   "density_g_cm3": 2.2222222222222223
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "position_sensor",
+   "material": "mat_position_sensor"
+  }
+ }
+]

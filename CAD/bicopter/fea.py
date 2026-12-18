@@ -18,6 +18,26 @@ import fem  # noqa: E402
 import params as P  # noqa: E402
 
 CLEAR = 1.0                 # mm: stress this close to a clamped or loaded node is an effect of the model, and left out
+MESHES = Path(os.environ.get("DRONESHIP_CACHE") or HERE.parents[1] / "report/store/cache") / "mesh"
+
+
+def mesh(cmds, size, t):
+    """(nodes, elems) of the part, kept by its script, the size and the tools: faults that change only loads or material mesh nothing."""
+    import hashlib
+    key = hashlib.sha256(json.dumps([cmds, size, os.environ.get("SOLIDCRAFT_CLI", ""), Path(fem.__file__).read_text()],
+                                    sort_keys=True).encode()).hexdigest()
+    kept = MESHES / f"{key}.npz"
+    if kept.is_file():
+        with np.load(kept) as z:
+            return z["nodes"], z["elems"]
+    (t / "part.json").write_text(json.dumps(cmds))
+    cad.solidcraft("run", t / "part.json", "--out", t / "part.step", "--quality", "fine", "--quiet")
+    nodes, elems = fem.tet_mesh(t / "part.step", size, t)
+    MESHES.mkdir(parents=True, exist_ok=True)
+    part = kept.with_suffix(f".{os.getpid()}.npz")
+    np.savez(part, nodes=nodes, elems=elems)
+    part.replace(kept)
+    return nodes, elems
 
 
 def couple_x(y, half, moment, r, z):
@@ -31,12 +51,10 @@ def solve(cmds, cases, size, fixed, other=None):
     selectors, or {case: list} where the cases are held differently; a selector's "dof" names the directions it holds, 1 to 3, all by
     default. `other`: (selector, E, Poisson's ratio) of a region in another material.
     Every case is solved twice and must agree: one run in 2026-12 gave 380 MPa at a single point where 64 others gave 9.5,
-    with the same mesh, and the cause was not found."""
+    with the same mesh, and the cause was not found. Trials (DRONESHIP_TRIAL) solve once: the real run keeps the check."""
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
-        (t / "part.json").write_text(json.dumps(cmds))
-        cad.solidcraft("run", t / "part.json", "--out", t / "part.step", "--quality", "fine", "--quiet")
-        nodes, elems = fem.tet_mesh(t / "part.step", size, t)
+        nodes, elems = mesh(cmds, size, t)
         rules = {n: [(fem.select(nodes, s), s.get("dof", (1, 2, 3))) for s in (fixed[n] if isinstance(fixed, dict) else fixed)] for n in cases}
         # only what is held every way is clamped; a plane of symmetry is no source of false stress
         holds = {n: np.unique(np.concatenate([i for i, _ in v])) for n, v in rules.items()}
@@ -65,9 +83,9 @@ def solve(cmds, cases, size, fixed, other=None):
             return {"nodes": nodes, "elems": elems, "disp": disp, "s": s, "vm": fem.von_mises(s), "fixed": held, "load_idx": at, "load_f": f, "skip": np.unique(elems[second]) if other else []}
 
         with ThreadPoolExecutor(4) as pool:
-            jobs = [(n, k) for n in cases for k in (1, 2)]
+            jobs = [(n, k) for n in cases for k in ((1,) if os.environ.get("DRONESHIP_TRIAL") else (1, 2))]
             got = dict(zip(jobs, pool.map(one, jobs)))
-    for n in cases:
+    for n in (() if os.environ.get("DRONESHIP_TRIAL") else cases):
         a, b = got[n, 1], got[n, 2]
         if abs(a["s"] - b["s"]).max() > 0.01 * a["vm"].max():
             sys.exit(f"{n}: two solves of the same case disagree; run it again")

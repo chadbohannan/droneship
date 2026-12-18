@@ -558,12 +558,12 @@
   "params": {
    "center": [
     -40.0,
-    43.75,
-    -98.0
+    44.75,
+    -76.0
    ],
-   "length": 7.0,
-   "width": 6.5,
-   "height": 8.0,
+   "length": 8.0,
+   "width": 8.5,
+   "height": 52.0,
    "targets": [
     "bulkhead_r"
    ],
@@ -575,12 +575,12 @@
   "params": {
    "center": [
     40.0,
-    43.75,
-    -98.0
+    44.75,
+    -76.0
    ],
-   "length": 7.0,
-   "width": 6.5,
-   "height": 8.0,
+   "length": 8.0,
+   "width": 8.5,
+   "height": 52.0,
    "targets": [
     "bulkhead_r"
    ],
@@ -779,12 +779,12 @@
   "params": {
    "base": [
     -40.0,
-    44.0,
+    45.0,
     -103.0
    ],
    "axis": "Z",
-   "radius": 1.0,
-   "height": 7.5,
+   "radius": 1.3,
+   "height": 22.5,
    "targets": [
     "bulkhead_r"
    ],
@@ -796,12 +796,12 @@
   "params": {
    "base": [
     40.0,
-    44.0,
+    45.0,
     -103.0
    ],
    "axis": "Z",
-   "radius": 1.0,
-   "height": 7.5,
+   "radius": 1.3,
+   "height": 22.5,
    "targets": [
     "bulkhead_r"
    ],
@@ -1367,12 +1367,12 @@
   "params": {
    "center": [
     -40.0,
-    43.75,
-    -98.0
+    44.75,
+    -76.0
    ],
-   "length": 7.0,
-   "width": 6.5,
-   "height": 8.0,
+   "length": 8.0,
+   "width": 8.5,
+   "height": 52.0,
    "targets": [
     "bulkhead_l"
    ],
@@ -1384,12 +1384,12 @@
   "params": {
    "center": [
     40.0,
-    43.75,
-    -98.0
+    44.75,
+    -76.0
    ],
-   "length": 7.0,
-   "width": 6.5,
-   "height": 8.0,
+   "length": 8.0,
+   "width": 8.5,
+   "height": 52.0,
    "targets": [
     "bulkhead_l"
    ],
@@ -1588,12 +1588,12 @@
   "params": {
    "base": [
     -40.0,
-    44.0,
+    45.0,
     -103.0
    ],
    "axis": "Z",
-   "radius": 1.0,
-   "height": 7.5,
+   "radius": 1.3,
+   "height": 22.5,
    "targets": [
     "bulkhead_l"
    ],
@@ -1605,12 +1605,12 @@
   "params": {
    "base": [
     40.0,
-    44.0,
+    45.0,
     -103.0
    ],
    "axis": "Z",
-   "radius": 1.0,
-   "height": 7.5,
+   "radius": 1.3,
+   "height": 22.5,
    "targets": [
     "bulkhead_l"
    ],

@@ -8,9 +8,10 @@ the bulkhead at the bolts only:
   level     both rotors pulling up, or one of them with the other idle
   travel    both pods at the servo's full travel, forward or aft
   yaw       one pod forward and the other aft, at full travel
-  landing   the craft with its payload set down on this side's two feet
+  landing   the worst landing (gear/gear.py) on this side's two feet: the floor's push and the wire's moment into each leg's hole,
+            alone and with floor friction, the craft sliding forward, aft, outward or inward
 Each is the sum of cases that both sides fly alike (the tube's middle stays in its plane) or opposed (it stays on its axis). Held at the
-enclosure's four screws. The lean is the turn of the joint's bolts as a rigid group; the first mode is the pod swinging on that spring. Buckling is by hand (`buckling`), as linear FEM does not show it.
+enclosure's four screws and, with BULKHEAD.floor_tie, in y along the bottom rail's inner face, where the battery floor is bolted. The lean is the turn of the joint's bolts as a rigid group; the first mode is the pod swinging on that spring. Buckling is by hand (`buckling`), as linear FEM does not show it.
 Not checked: the enclosure's own give (it is taken as rigid), the tube's bond, a crash, vibration, creep, and that the left side is
 turned and not mirrored. The print lies flat, so its layers lie square to y.
 """
@@ -22,11 +23,12 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent / "tilt-joint")]
+sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent / "tilt-joint"), str(HERE.parent / "gear")]
 import bulkhead as H  # noqa: E402
 import evidence  # noqa: E402
 import fea  # noqa: E402
 import fem  # noqa: E402
+import gear as GR  # noqa: E402
 import params as P  # noqa: E402
 from cadcheck import box, cmd, rod  # noqa: E402
 
@@ -62,16 +64,46 @@ def joint_plate():
     return c + [rod(B["bolt_hole_r"], (H.OUT - 1, TOP + 1), x, z, operation="cut", **on) for x, z in K.BOLTS]
 
 
+def foot_load():
+    """The worst landing on one foot, from gear/gear.py: (floor's push N, the tip's place from the hole's mouth at that moment, mm).
+    The level landing on four feet is the worst per foot (gear.py, cases)."""
+    runs = GR.landing()[0]
+    r = max(runs.values(), key=lambda r: r["force_N"])
+    return r["force_N"], r["moment_Nmm"] / r["force_N"], GR.G["R"] - r["travel_mm"]
+
+
 def landing_N():
-    """Force that stops the craft from the touchdown limit over `stop_mm`, its weight added."""
-    L = P.LOADS
-    return L["landing_kg"] * (L["touchdown_m_s"] ** 2 / (2 * L["stop_mm"] / 1000) + 9.81)
+    """The floor's push on this bulkhead's two feet together."""
+    return 2 * foot_load()[0]
+
+
+def foot_cases():
+    """Unit landing cases on this bulkhead's two feet, each loading the leg's hole as the wire does: "land" the floor's push at the
+    tip, "slide_x" and "slide_y" floor friction of μ × push at the tip along x and y. Each tip force becomes, at the hole, its
+    resultant (vertical at the hole's end, horizontal at the mouth) and its moment about the mouth, as opposite horizontal forces
+    at the mouth and the hole's end (the twist about the hole is left to the glue)."""
+    F, arm, drop = foot_load()
+    a, L, y0 = GR.turn(), GR.G["socket_l"], GR.socket()[1]
+    mouth = lambda x: {"cylinder": [x, y0, B["foot_hole_r"] + 0.05], "z": [B["bottom"] - 0.01, B["bottom"] + 2.0]}  # noqa: E731
+    end = lambda x: {"cylinder": [x, y0, B["foot_hole_r"] + 0.05], "z": [B["bottom"] + L - 2.0, B["bottom"] + L + 0.6]}  # noqa: E731
+    out = {}
+    for name, force in (("land", (0.0, 0.0, F)), ("slide_x", (GR.G["floor_mu"] * F, 0.0, 0.0)), ("slide_y", (0.0, GR.G["floor_mu"] * F, 0.0))):
+        loads = []
+        for sx in (-1, 1):
+            x = sx * B["foot_x"]
+            r = np.array([sx * math.cos(a) * arm, math.sin(a) * arm, -drop])
+            m = np.cross(r, force)
+            couple = [-m[1] / L, m[0] / L, 0.0]                  # at the mouth; its opposite at the hole's end
+            loads += [{"nodes": [mouth(x)], "force_N": [force[0] + couple[0], force[1] + couple[1], 0.0]},
+                      {"nodes": [end(x)], "force_N": [-couple[0], -couple[1], force[2]]}]
+        out[name] = loads
+    return out
 
 
 def buckling():
     """Load that buckles a member under a foot, over its load on landing: the least of the leg, as if it took all of the foot's
     load, and the diagonal, with its share by stiffness. Euler's formula with free-turning ends, about the weaker way."""
-    half, high = landing_N() / 2, B["rail_z"][1] - B["rail_z"][2]
+    half, high = foot_load()[0], B["rail_z"][1] - B["rail_z"][2]
     long = math.hypot(high, B["side_x"] - abs(B["mid_x"]))
     leg, w, t = B["low_x"] - B["side_x"] + B["w"] / 2, B["w"], B["t_low"]
     euler = lambda a, l: math.pi ** 2 * P.PRINT["E_MPa"] * a * t * min(a, t) ** 2 / 12 / l ** 2  # noqa: E731
@@ -103,9 +135,11 @@ def main():
     screws = [hole(x, z, B["bolt_hole_r"], (H.IN, H.LOW)) for x, z in B["tray_holes"]]
     middle = {"axis": "y", "cylinder": [0, H.TUBE_Z, P.boom_od], "along": [-0.01, 0.01]}
     ways = {"both": [{**middle, "dof": [2]}], "opposed": [{**middle, "dof": [1, 3]}]}
-    feet = [{"cylinder": [s * B["foot_x"], MID, B["foot"][0] / 2], "z": [B["bottom"] - 0.01, B["bottom"] + 0.01]} for s in (-1, 1)]   # the gear's bar bears on the edge
     t = P.servo_travel
-    cases, held = {"landing": [{"nodes": [f], "force_N": [0, 0, landing_N() / 2]} for f in feet]}, {"landing": screws + ways["both"]}
+    floor = [{"axis": "x", "cylinder": [H.IN, B["rail_z"][2], 1.6], "along": [-B["side_x"], B["side_x"]], "dof": [2]}] if B["floor_tie"] else []
+    screws = screws + floor
+    cases = foot_cases()
+    held = {k: screws + ways["both"] for k in cases}
     for along, axis in (("up", (0, 0, 1)), ("ahead", (1, 0, 0))):
         for way, at in ways.items():
             cases[f"{along}_{way}"], held[f"{along}_{way}"] = through_bolts(axis), screws + at
@@ -115,7 +149,9 @@ def main():
     glass = ({"axis": "y", "cylinder": [0, H.TUBE_Z, P.boom_od / 2]}, P.TUBE_E_MPa, 0.3)
     base = fea.solve(body, cases, a.size, held, glass)
     c, n = math.cos(math.radians(t)), math.sin(math.radians(t))
-    mix = {"landing": {"landing": 1}, "level, both": {"up_both": 1}, "level, one idle": {"up_both": 0.5, "up_opposed": 0.5},
+    mix = {"landing": {"land": 1}, **{f"landing, sliding {w}": {"land": 1, k: sg} for w, k, sg in
+                                      (("forward", "slide_x", -1), ("aft", "slide_x", 1), ("outward", "slide_y", -1), ("inward", "slide_y", 1))},
+           "level, both": {"up_both": 1}, "level, one idle": {"up_both": 0.5, "up_opposed": 0.5},
            "forward": {"up_both": c, "ahead_both": n}, "aft": {"up_both": c, "ahead_both": -n},
            "yaw, this side forward": {"up_both": c, "ahead_opposed": n}, "yaw, this side aft": {"up_both": c, "ahead_opposed": -n}}
     solved, runs = {}, {}
@@ -124,7 +160,7 @@ def main():
         tensor = sum(w * base[k]["s"] for k, w in parts.items())
         solved[name] = {**one, "disp": sum(w * base[k]["disp"] for k, w in parts.items()), "s": tensor, "vm": fem.von_mises(tensor)}
     # not the bulkhead's: the joint's plate, and 1 mm round the washers that tie it to the bulkhead here (a bolt presses, it cannot pull)
-    x = base["landing"]["nodes"]
+    x = base["land"]["nodes"]
     washer = np.min([np.hypot(x[:, 0] - bx, x[:, 2] - bz) for bx, bz in K.BOLTS], 0) < 4
     above = (x[:, 1] > H.OUT - 0.01) & (np.abs(x[:, 2]) < K.J["plate_z"] + 0.1)
     for r in solved.values():
@@ -132,7 +168,7 @@ def main():
     for n, r in solved.items():
         runs[n] = {**fea.stress(r, "y"), "lean_deg": lean(r)}
     worst = max(runs, key=lambda n: runs[n]["stress_MPa"])
-    leans = max(r["lean_deg"] for n, r in runs.items() if n != "landing")
+    leans = max(r["lean_deg"] for n, r in runs.items() if not n.startswith("landing"))
     pod = P.DUCT_MASS + sum(P.STANDINS["tilt-pod"][b][0] for b in ("motor_prop", "beam", "esc", "axle"))
     inertia = pod / 1000 * ((P.rotor_span / 2 - MID) / 1000) ** 2
     bend = (T * (P.rotor_span / 2 - MID) + P.LOADS["gyro_Nmm"]) / 1000

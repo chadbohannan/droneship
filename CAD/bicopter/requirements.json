@@ -1,14 +1,36 @@
 {
  "about": "What every iteration of the bicopter is held to, whichever part it designs. New iterations start with these criteria, and locking needs each one tested or given a reason (report/README.md, Craft requirements).",
+ "views": [
+  {
+   "path": "results/layout/layout_tilt+0_iso.png",
+   "caption": "The craft from above, fore and to one side, pods level"
+  },
+  {
+   "path": "results/layout/layout_tilt+45_right.png",
+   "caption": "The craft end-on, along the fore-aft axis, pods tilted 45°"
+  },
+  {
+   "path": "results/layout/layout_tilt+45_iso.png",
+   "caption": "From above, pods tilted 45°"
+  },
+  {
+   "path": "results/layout/layout_tilt+0_right.png",
+   "caption": "End-on, along the fore-aft axis, pods level"
+  }
+ ],
  "check": [
   "python3 CAD/bicopter/tilt-pod/pod.py",
   "python3 CAD/bicopter/tilt-joint/joint.py",
   "python3 CAD/bicopter/boom/bulkhead.py",
+  "python3 CAD/bicopter/gear/gear.py",
+  "python3 CAD/bicopter/tray/tray.py",
+  "python3 CAD/bicopter/battery-rail/bay.py",
   "python3 CAD/bicopter/gen_standins.py",
   "python3 CAD/bicopter/craft.py",
   "python3 CAD/bicopter/airframe/check.py layout --out {iter}/results/layout.json --figures {iter}/results/layout",
   "python3 sim/bicopter/flights.py --out {iter}/results/flights.json",
-  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon.json"
+  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon.json",
+  "python3 sim/bicopter/animate.py figures {iter}/results/anim"
  ],
  "requirements": [
   {
@@ -177,6 +199,7 @@
    ],
    "steps": [
     "gen_standins.py",
+    "bay.py$",
     "airframe/check.py layout"
    ]
   },
@@ -192,6 +215,7 @@
    ],
    "steps": [
     "gen_standins.py",
+    "bay.py$",
     "airframe/check.py layout"
    ]
   },
@@ -210,16 +234,15 @@
    ]
   },
   {
-   "name": "a skid moved out under the duct",
+   "name": "a foot's tip 2.5 mm further out, into the downwash at 30° of tilt",
    "set": {
-    "STANDINS.gear.skid_r": "(3.2, [0, 110, -108], [160, 8, 4])"
+    "GEAR.tip_y": "79.0"
    },
    "must_fail": [
-    "craft-wash",
-    "craft-support"
+    "craft-wash"
    ],
    "steps": [
-    "gen_standins.py",
+    "gear.py",
     "airframe/check.py layout"
    ]
   },

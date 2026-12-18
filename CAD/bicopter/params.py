@@ -9,7 +9,7 @@ rotor_span = 266.0          # R1
 tilt_max, tilt_range, tilt_stop = 40.0, 60.0, 65.0  # deg: commanded without the balloon; hardware, which balloon flight uses in full; stops (R2, R3)
 servo_travel = 60.0         # deg each way at 1000-2000 us: KST X08H Plus / X08 Plus, provisional (wiki, Bicopter Airframe: Tilt Servo)
 servo_v = 8.2               # V, BEC setting; the servo's maximum is 8.4, and its speed at 7.4 is too low
-tilt_sweep = (-65.0, -45.0, 0.0, 45.0, 65.0)        # V3
+tilt_sweep = (-65.0, -60.0, -45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0, 60.0, 65.0)  # V3; every 15°, as gear/5 showed a body can sit in the downwash between 0° and 45° only
 axle_d = 4.0
 bearing_d, bearing_w, bearing_flange_d, bearing_flange_w = 9.0, 4.0, 10.3, 0.6  # F684ZZ
 bearing_spacing = 12.0
@@ -25,7 +25,7 @@ FLIGHT = {
     "servo_rate_deg_s": 435.0,      # the KST X08 Plus under the estimated load at 8.2 V (airframe/7)
     "body_CdA_m2": 0.010,
 }
-LOADS = {"gyro_Nmm": 130.0, "lip_share": 0.56, "touchdown_m_s": 1.0, "stop_mm": 5.0, "landing_kg": 0.88}  # gyroscopic moment of tilting at 600°/s at hover speed (wiki, Bicopter Design: Loads); thrust on the duct's lip
+LOADS = {"gyro_Nmm": 130.0, "lip_share": 0.56, "touchdown_m_s": 1.0, "landing_kg": 0.88}  # gyroscopic moment of tilting at 600°/s at hover speed (wiki, Bicopter Design: Loads); thrust on the duct's lip
 # Every printed part is ABS (owner's decision, 2026-12-16). UltiMaker ABS, printed pieces: stiffness 1962 MPa flat, 1699 upright;
 # break 33.9 MPa along the layers, 19.0 across. Stress limits are half of those (wiki, Bicopter Airframe: PETG or ABS)
 PRINT = {"density_g_cm3": 1.10, "E_MPa": 1950.0, "poisson": 0.35}   # printed solid
@@ -74,7 +74,58 @@ BULKHEAD = {
     "socket_r": 7.5, "socket_l": 6.0, "tube_gap": 0.1,       # the tie tube's socket, inboard, bonded
     "rail_z": (-21.0, -50.0, -98.5), "side_x": 42.0, "top_x": (-25.0, 15.5), "mid_x": -4.75,
     "tray_holes": ((-25.0, -21.0), (15.5, -21.0), (-40.0, -47.0), (40.0, -47.0)), "node_r": 3.8,   # the upper two right under the joint
-    "foot_x": 40.0, "foot": (7.0, 6.0, 8.0), "foot_hole_r": 1.0,   # bosses for the landing gear's screws, from below
+    # legs: a column outboard of each lower corner, holding a wire foot in a blind hole drilled up from below (gear/gear.py). It reaches
+    # up to just under the enclosure's lower screw, so that the wire's moment, out of the plate's plane, goes up the column and not
+    # through the thin truss (boom/7)
+    "foot_x": 40.0, "foot": (8.0, 8.0, 52.0), "foot_hole_r": 1.3,
+    "floor_tie": True,      # the battery floor is bolted along both bottom rails and ties them across: strength.py holds them in y
+}
+
+# Enclosure (tray/tray.py): one ABS print, open at the top, floor down (its layers square to z). Fore and aft walls, a rail along each
+# side and a boss at each of the bulkheads' screws (BULKHEAD tray_holes), where heat-set M2 inserts take the screws driven from outside.
+# The sides stop side_gap short of the bulkheads, so that only the bosses bear on them. The Pi stands on four printed standoffs.
+TRAY = {
+    "x": (-45.0, 45.0), "floor_top": -50.0, "floor_t": 1.5, "wall_t": 1.0, "top": -20.0,   # the walls end at the rails;
+    # the floor 1.5 mm: at 1 mm it bent at its corners and bays on landing (battery-rail/6)
+    # width (y), height (z) and height of the centre of the rail along each side. It carries the upper bosses' sideways load to the
+    # walls by bending flat, so it is wide in y, up to the Pi's side (tray/6: 3 x 4 mm gave 31.1 Hz, 8 x 2 mm 32.7 Hz)
+    "rail": (8.0, 2.0, -21.0),
+    "brace": False,                     # diagonals in each side, from the upper bosses down to the floor's corners
+    "corner_pad": (32.0, 22.0, 0.0),   # from |x|, from |y|, thickness of a pad under each corner (battery-rail/6 tried 1 mm; the thicker floor does more)
+    "boss_to_wall": True,   # battery-rail/6: the lower bosses, alone on the 1 mm floor, reached 21 MPa where the legs' moment comes in
+    "boss_r": 3.5, "boss_l": 6.0, "insert_r": 1.6, "insert_l": 5.0, "side_gap": 0.2,
+    "standoff_r": 2.5, "pilot_r": 1.1,
+    # [(x range, y range)] cut from the floor: its middle, under the wiring, which is strapped across it. Bays beside it (tray/6) and
+    # forward of the Pi's standoffs put 20-27 MPa at their corners once the floor's landing loads were in the model (battery-rail/6)
+    "floor_holes": [((-27.0, 27.0), (-20.0, 20.0))],
+    # ports: x, y and z ranges cut through the walls; the Pi's USB and Ethernet face forward, its SD card aft (R12)
+    # a USB-A lead's moulded plug, at the Pi's upper port of the outer stack (y, z); the Ethernet and the other stack lie beside it
+    "usb_plug": ((-24.0, -8.0), (-33.5, -25.5)),
+    "openings": {"usb": ((43.0, 46.0), (-26.0, 26.0), (-41.0, -24.0)), "sd": ((-46.0, -43.0), (-8.0, 8.0), (-46.5, -41.5)),
+                  "aft": ((-46.0, -43.0), (-29.0, 29.0), (-40.0, -23.0))},   # a window, for mass
+}
+
+# Battery bay (battery-rail/bay.py): an ABS floor welded (solvent) along the bulkheads' bottom rails and an X-braced fore web.
+# The floor is a flat truss: a lip on each rail's inner face (lip: thickness in y, height), cross beams under the battery
+# (beam: width in x, height), end bars and an X across (width, height), and a plate the position sensor hangs under. The web
+# (thickness in x, member width) stands on the fore end bar and reaches up to under the enclosure's floor. Aft is open for the battery.
+BAY = {
+    "lip_x": 43.0, "lip": (1.2, 5.0), "lip_lift": 0.0,
+    "beam_x": (-30.0, 30.0), "beam": (5.0, 5.0), "end_bar": (3.0, 4.0), "diagonal": (3.0, 3.0),
+    "sensor_plate": (32.0, 22.0), "sensor_plate_t": 1.0,
+    "web_x": 41.5, "web_t": 1.5, "web_w": 4.0, "web_top": -52.0,
+}
+
+# Landing gear (gear/gear.py): four steel spring-wire feet, each a 90° arc that leaves its leg straight down and meets the floor level.
+# The straight end is roughened and glued into the leg's blind hole (glue weightless). Each arc lies in a vertical plane turned
+# out from x by the angle that puts its tip at tip_y: R10's stance needs y ≥ 75, and the downwash keep-out starts at 79.1
+GEAR = {
+    "wire_d": 2.5, "R": 60.0, "socket_l": 21.0, "tip_y": 76.5,
+    "E_MPa": 207000.0, "density_g_cm3": 7.85,
+    # music wire, ASTM A228: least tensile strength at 2.0 mm, scaled by d^-0.145 (Shigley, Table 10-4); a static bend may reach 0.78 of it
+    # (Shigley, torsion springs: Sy = 0.78 Sut for music wire; applied so in a Purdue ME 354 exam solution, textbook page not rechecked)
+    "Sut_MPa_2mm": 1950.0, "Sut_exp": 0.145, "bend_share": 0.78,
+    "floor_mu": 0.5,        # friction at the tip, sideways, while the craft slides at touchdown
 }
 
 # v3 duct (CAD/quad/ducted-motor-mount/gen_ducted_mount.V3)
@@ -111,15 +162,12 @@ STANDINS = {
              "hardware_r": (3.0, [0, 39.5, -43], [90, 3, 20]), "hardware_l": (3.0, [0, -39.5, -43], [90, 3, 20])},
     "tray": {"tray": (12.0, [0, 0, -32.5], [90, 76, 35]),  # lid (structural) and floor; the bulkheads are its sides
              "pi_navio": (69.0, [0, 0, -29], [85, 56, 27]),  # Navio2 on top, near the tilt axis (R8)
-             "power_wiring": (35.0, [0, 0, -47], [60, 60, 6]),
-             "receiver": (5.0, [37.5, 0, -47.5], [15, 20, 5])},
+             "power_wiring": (35.0, [0, 0, -47], [60, 42, 6]),   # between the Pi's standoffs
+             "receiver": (5.0, [37.0, 0, -47.5], [12, 20, 5])},  # inside the fore wall
     "battery-rail": {"position_sensor": (8.0, [0, 0, -100], [30, 20, 6]),  # looks down from under the floor, for R17; not chosen, mass a guess
-                     "floor": (3.0, [0, 0, -96], [90, 76, 2]),  # battery slides out along x, strapped
-                     # ABS webs closing the bay fore and aft against racking; the aft one removable
-                     "web_f": (2.0, [44, 0, -73], [2, 76, 46]), "web_a": (2.0, [-44, 0, -73], [2, 76, 46]),
+                     # the floor and the fore web are battery-rail/bay.py's; the battery slides out aft, strapped
                      "battery": (180.0, [0, 0, -80], [75, 35, 30])},
-    "gear": {"bar_f": (3.0, [40, 0, -104], [8, 156, 4]), "bar_a": (3.0, [-40, 0, -104], [8, 156, 4]),
-             "skid_r": (3.2, [0, 74, -108], [160, 8, 4]), "skid_l": (3.2, [0, -74, -108], [160, 8, 4])},
+    # the gear is gear/gear.py's
 }
 COMPASS = "pi_navio"
 MAGNETIC = ("servo", "servo_motor", "esc", "motor_prop", "battery")  # current and magnet sources (R13)
@@ -130,22 +178,17 @@ ATTACH = {"beam": "shroud", "boss": "beam", "motor_prop": "beam", "esc": "beam",
           "joint_block": "bulkhead_r", "servo": "joint_block", "servo_motor": "servo", "coupling": ("servo", "axle"),  # must clear joint_block and the bulkhead
           "boom": ("bulkhead_r", "bulkhead_l"),
           "tray": ("bulkhead_r", "bulkhead_l"), "position_sensor": "floor",
-          "web_f": ("floor", "bulkhead_r", "bulkhead_l"), "web_a": ("floor", "bulkhead_r", "bulkhead_l"), "pi_navio": "tray", "power_wiring": "tray",
+          "web_f": ("floor", "bulkhead_r", "bulkhead_l"), "pi_navio": "tray", "power_wiring": "tray",
           "receiver": "tray", "floor": ("bulkhead_r", "bulkhead_l"), "battery": "floor",
           "hardware_r": "bulkhead_r", "hardware_l": "bulkhead_l",
-          "bar_f": ("bulkhead_r", "bulkhead_l"), "bar_a": ("bulkhead_r", "bulkhead_l"),
-          "skid_r": ("bar_f", "bar_a"), "skid_l": ("bar_f", "bar_a")}
+          "foot_fr_stem": "bulkhead_r", "foot_ar_stem": "bulkhead_r", "foot_fl_stem": "bulkhead_l", "foot_al_stem": "bulkhead_l",
+          "foot_fr": "foot_fr_stem", "foot_ar": "foot_ar_stem", "foot_fl": "foot_fl_stem", "foot_al": "foot_al_stem"}
 # pod bodies left out of the smallest gap (not of the overlap check), and why
 CLEARANCE_EXEMPT = {"axle": "it turns in the joint's bearings", "boss": "it bears on the joint and carries the stop; pod.py check sweeps it"}
 # Pairs of bodies that may share volume with the pods level: "a+b" in alphabetical order -> (most mm3, why). Any other
 # overlap, or more than this, counts in undeclared_overlap_mm3. Left-side bodies are judged as their right-side twins.
 OVERLAP_ALLOWED = {
-    "pi_navio+tray": (129000, "the tray is drawn as a solid box, without its cavity"),
-    "power_wiring+tray": (21700, "the tray is drawn as a solid box, without its cavity"),
-    "receiver+tray": (1510, "the tray is drawn as a solid box, without its cavity"),
     "bulkhead_r+hardware_r": (1830, "a body that only spreads the bolts' mass over the bulkhead"),
-    "floor+web_a": (153, "the web's foot in the floor; its joint is not designed yet"),
-    "floor+web_f": (153, "the web's foot in the floor; its joint is not designed yet"),
     "beam+boss": (1000, "one printed part, split to weigh it"),
     "beam+shroud": (1000, "one printed part, split to weigh it"),
     "boss+shroud": (1000, "one printed part, split to weigh it"),
@@ -155,8 +198,8 @@ WASH_LENGTH = 2 * 108.0       # downwash keep-out: the duct exit circle carried 
 DUCT_MASS = 12.44 * PRINT["density_g_cm3"]  # the duct alone: 12.44 cm³ with the 0.8 mm wall (tilt-pod/pod.py)
 BOOM_LENGTH = 2 * 41.0  # bulkhead outer face to outer face
 # the craft as designed so far: part -> its script, relative to this folder
-PARTS = {"tilt-pod": "tilt-pod/pod.json", "tilt-joint": "tilt-joint/joint.json", "boom": "boom/frame.json", "tray": "tray/standin.json",
-         "battery-rail": "battery-rail/standin.json", "gear": "gear/standin.json"}
+PARTS = {"tilt-pod": "tilt-pod/pod.json", "tilt-joint": "tilt-joint/joint.json", "boom": "boom/frame.json", "tray": "tray/tray.json",
+         "battery-rail": "battery-rail/bay.json", "gear": "gear/gear.json"}
 # placements: part -> [(name, z-rotation deg)]; the right side is authored, the left is it turned 180° about z
 PLACEMENTS = {"tilt-pod": [("pod_r", 0), ("pod_l", 180)], "tilt-joint": [("joint_r", 0), ("joint_l", 180)],
               "boom": [("boom", 0)], "tray": [("tray", 0)], "battery-rail": [("battery_rail", 0)],

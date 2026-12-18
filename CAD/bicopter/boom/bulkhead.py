@@ -21,7 +21,7 @@ import joint as K  # noqa: E402
 import params as P  # noqa: E402
 from cadcheck import box, cmd, pin, prism, rod  # noqa: E402
 from joint import PRINT  # noqa: E402
-from params import BULKHEAD as B  # noqa: E402
+from params import BULKHEAD as B, GEAR  # noqa: E402
 
 CHECK_RULES = ("access", "check", "steps")
 IN, OUT = B["in"], B["in"] + B["t"]
@@ -78,7 +78,7 @@ def bulkhead(name="bulkhead_r"):
           rod(J["coupling_r"] + B["coupling_gap"], (IN - 1, OUT + 1), **cut), rod(P.boom_od / 2 + B["tube_gap"], y, 0, TUBE_Z, **cut)]
     c += [rod(B["bolt_hole_r"], (IN - 1, OUT + 1), x, z, **cut) for x, z in K.BOLTS]
     c += [rod(B["bolt_hole_r"], (IN - 1, LOW + 1), x, z, **cut) for x, z in B["tray_holes"]]
-    c += [pin(B["foot_hole_r"], s * B["foot_x"], IN + 3 + fy / 2, (bot - 1, bot + fz - 1.5), **cut) for s in (-1, 1)]
+    c += [pin(B["foot_hole_r"], s * B["foot_x"], IN + 3 + fy / 2, (bot - 1, bot + GEAR["socket_l"] + 0.5), **cut) for s in (-1, 1)]   # the wire foot's blind hole
     return c
 
 
@@ -106,13 +106,13 @@ def joint():
 
 
 def steps():
-    far, y0 = 60, IN
+    far, y0, G_R = 60, IN, GEAR["wire_d"] / 2
     unit = [box((K.J["ear_aft"][0], K.J["ear_fore"][1]), (y0 - 30, y0 + 20), (-K.J["ear_z"], K.J["ear_z"])), rod(K.J["coupling_r"], (K.COUPLING[0], y0 + 25))]
     s = [("slide the tube into its socket from inside", [rod(P.boom_od / 2, (0, OUT), 0, TUBE_Z)], ["bulkhead_r"]),
          ("pass the joint through the window", unit, ["bulkhead_r", "boom"])]
     s += [(f"hold joint nut {i + 1} from inside", [rod(3.2, (IN - 20, IN), x, z)], ["bulkhead_r", "boom", "servo", "servo_motor", "joint_block"]) for i, (x, z) in enumerate(K.BOLTS)]
     s += [(f"drive enclosure screw {i + 1} from outside", [rod(2.5, (LOW, LOW + 25), x, z)], ["bulkhead_r", "joint_block"]) for i, (x, z) in enumerate(B["tray_holes"])]
-    s += [(f"drive gear screw {i + 1} from below", [pin(2.5, x, IN + 3 + B["foot"][1] / 2, (B["bottom"] - far, B["bottom"]))], ["bulkhead_r"]) for i, x in enumerate((-B["foot_x"], B["foot_x"]))]
+    s += [(f"push wire foot {i + 1} up into its leg", [pin(G_R, x, IN + 3 + B["foot"][1] / 2, (B["bottom"] - far, B["bottom"]))], ["bulkhead_r"]) for i, x in enumerate((-B["foot_x"], B["foot_x"]))]
     m, (x, y, z), (a, b, h) = P.STANDINS["battery-rail"]["battery"]
     return s + [("slide the battery out forward", [box((x - a / 2, x + a / 2 + 100), (y - b / 2, y + b / 2), (z - h / 2, z + h / 2))], ["bulkhead_r"])]
 
@@ -131,6 +131,7 @@ def figures(folder):
     t = "CAD/bicopter/boom/bulkhead.py figures"
     cad.figure(f"{folder}/bulkhead.png", bulkhead(), "right", tool=t)
     cad.figure(f"{folder}/frame.png", frame()[:-8] + joint(), hide=[], tool=t)
+    cad.figure(f"{folder}/frame_right.png", frame()[:-8] + joint(), "right", hide=[], tool=t)
 
 
 def main():

@@ -3,7 +3,9 @@
   "python3 CAD/bicopter/tilt-pod/pod.py",
   "python3 CAD/bicopter/tilt-joint/joint.py",
   "python3 CAD/bicopter/boom/bulkhead.py",
+  "python3 CAD/bicopter/gear/gear.py",
   "python3 CAD/bicopter/gen_standins.py",
+  "python3 CAD/bicopter/craft.py",
   "python3 CAD/bicopter/boom/bulkhead.py check {iter}/results/fit.json",
   "python3 CAD/bicopter/boom/strength.py {iter}/results/strength.json --figures {iter}/results/fig",
   "python3 CAD/bicopter/boom/bulkhead.py figures {iter}/results/fig"
@@ -46,19 +48,6 @@
    ]
   },
   {
-   "name": "feet stop in 3.3 mm",
-   "set": {
-    "LOADS.stop_mm": "3.3"
-   },
-   "must_fail": [
-    "B4",
-    "B7"
-   ],
-   "steps": [
-    "boom/strength.py"
-   ]
-  },
-  {
    "name": "thrust of 22 N",
    "set": {
     "FLIGHT.max_thrust_N": "22.0"
@@ -81,6 +70,55 @@
    "steps": [
     "boom/strength.py"
    ]
+  },
+  {
+   "name": "the battery floor not tying the bottom rails",
+   "set": {
+    "BULKHEAD.floor_tie": "False"
+   },
+   "must_fail": [
+    "B4",
+    "B5"
+   ],
+   "steps": [
+    "strength.py"
+   ]
+  },
+  {
+   "name": "legs 6 mm short of the enclosure's screw",
+   "set": {
+    "BULKHEAD.foot": "(8.0, 8.0, 46.0)"
+   },
+   "must_fail": [
+    "B4"
+   ],
+   "steps": [
+    "bulkhead.py$",
+    "gear.py$",
+    "strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 2.7 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "2.7"
+   },
+   "must_fail": [
+    "B7"
+   ],
+   "steps": [
+    "strength.py"
+   ]
+  }
+ ],
+ "views": [
+  {
+   "path": "results/fig/frame.png",
+   "caption": "The frame: both bulkheads, the tie tube and the joints, iso"
+  },
+  {
+   "path": "results/fig/frame_right.png",
+   "caption": "The frame end-on, along the fore-aft axis"
   }
  ]
 }
