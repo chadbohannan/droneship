@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-18 — Flight animations drawn from the evidence's logs
+
+- `cad-tooling/design-iteration-store.md`: `balloon_flights.py` keeps the logs the plan names and `animate.py` draws them instead of flying again; the general drawing is `report/flightgif.py`.
+
+## 2026-12-17 — Flight animation framing
+
+- `cad-tooling/design-iteration-store.md`: the animation's box fits the track with true proportions instead of a cube; the margin is the drawn craft's reach plus 3 %. The image has a fixed width and a height measured from the 3D view, so labels are no longer hidden by the strips. A fixed 32-colour palette cuts the GIF to about a third of its size at 12 fps.
+
 ## 2026-12-17 — Changed checks run as locked; subassembly views
 
 - `cad-tooling/design-iteration-store.md`: `tool impact` runs the plan with the checks as locked, to name the criteria a change after locking really moves. A reason note is required for each changed check file. Parts show two views of their own subassembly. The craft battery faults missed because they never reran `bay.py`.

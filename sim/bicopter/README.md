@@ -95,16 +95,18 @@ The bicopter reports `MAV_TYPE_VTOL_DUOROTOR`, so pymavlink guesses Plane mode n
 ### Animate a flight
 
 ```
-python3 sim/bicopter/animate.py --out DIR                                  # a 125 g hold in a draught, and a burst at 10 m
-python3 sim/bicopter/animate.py --out DIR --burst 125 ahead 10.0 --hold "empty" "from south"
-python3 sim/bicopter/animate.py --out DIR --csv results/balloon-control/buoyancy-85.csv --max-deg 60
+python3 sim/bicopter/balloon_flights.py --out DIR/balloon.json --logs DIR/flights --log "hold:empty:from south" --log burst:125:ahead:10.0
+python3 sim/bicopter/animate.py figures DIR/anim DIR/flights               # every log in the folder
+python3 sim/bicopter/animate.py figures DIR/anim results/balloon-control/buoyancy-85.csv
 ```
 
-Flies each case as `balloon_flights.py` does and writes a GIF with an evidence file beside it, for the iteration report's web view (a
-figure block whose `path` ends in `.gif`; the PDF shows its first frame). The axes hold the whole flight; the craft is drawn enlarged and posed by its
-attitude and each duct's servo angle, which is worked out from the logged command as `model.py` turns the servo. A burst landing also
-plots the sink rate against its touchdown limit. About 50 s for a burst, longer for a 290 s hold. An animation illustrates; the criteria
-are the numbers.
+`balloon_flights.py --log` keeps the log of a flight it flies (at 50 Hz, with a `.json` saying what it is); the craft plan keeps a 125 g
+hold in a draught and a burst at 10 m. `animate.py` flies nothing: it draws logs, so a GIF shows the very flight its criteria came from.
+It also draws a log `balloon_control.py` or `balloon_loss.py` wrote with `--out`. Each GIF gets an evidence file beside it, for the
+iteration report's web view (a figure block whose `path` ends in `.gif`; the PDF shows its first frame). The craft is posed by its
+attitude and each duct's servo angle as the model had it (the logs' `servo_r_deg`, `servo_l_deg`). A burst landing also plots the sink
+rate against its touchdown limit. About 35 s for the two flights the plan keeps. The drawing is `report/flightgif.py`, shared by any
+craft; this file holds only the bicopter's shape and strips. An animation illustrates; the criteria are the numbers.
 
 ## Model
 

@@ -29,8 +29,8 @@
   "python3 CAD/bicopter/craft.py",
   "python3 CAD/bicopter/airframe/check.py layout --out {iter}/results/layout.json --figures {iter}/results/layout",
   "python3 sim/bicopter/flights.py --out {iter}/results/flights.json",
-  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon.json",
-  "python3 sim/bicopter/animate.py figures {iter}/results/anim"
+  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon.json --logs {iter}/results/flights --log 'hold:125 g:from east' --log burst:125:ahead:10.0",
+  "python3 sim/bicopter/animate.py figures {iter}/results/anim {iter}/results/flights"
  ],
  "requirements": [
   {

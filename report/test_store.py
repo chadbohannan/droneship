@@ -1,9 +1,13 @@
 """Tests of the store's iteration loop: what carries from one iteration to the next, source snapshots and
 comparison. Run: python3 -m unittest test_store (needs no CAD or solver tools)."""
+import contextlib
 import datetime
+import io
 import json
 import math
+import numpy as np
 import os
+import shutil
 import sqlite3
 import threading
 import time
@@ -1100,38 +1104,71 @@ class Speed(unittest.TestCase):
 
 
 class Animation(unittest.TestCase):
-    """sim/bicopter/animate.py: what it draws must follow the flight model's servo and the logs' columns."""
+    """report/flightgif.py draws any craft's flight; sim/bicopter/animate.py draws the bicopter's from the logs the plan keeps."""
 
     @classmethod
     def setUpClass(cls):
         sys.path.append(str(store.REPO / "sim/bicopter"))
         import animate
-        cls.A = animate
+        import balloon_control
+        import balloon_loss
+        import flightgif
+        cls.A, cls.G, cls.hold, cls.loss = animate, flightgif, balloon_control, balloon_loss
 
-    def test_servo_follows_the_model(self):
-        tilt = {"max_deg": 40, "rate_deg_s": 400, "sign": -1}
-        t = [0.0, 0.01, 0.02, 1.0, 1.01]
-        got = self.A.servo([1.0, 1.0, 1.0, 1.0, 2.0], t, tilt)
-        self.assertAlmostEqual(got[1], -math.radians(4))       # 400°/s for 10 ms, turned by the sign
-        self.assertAlmostEqual(got[3], -math.radians(40))      # then it holds at the limit
-        self.assertAlmostEqual(got[4], -math.radians(40))      # a command past 1 is clipped
+    def log(self, columns, row, about=None):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        with open(d / "f.csv", "w") as f:
+            f.write(",".join(columns) + "\n" + "\n".join(",".join(map(str, row(t))) for t in (0, 1)) + "\n")
+        if about:
+            (d / "f.json").write_text(json.dumps(about))
+        return self.A.read(d / "f.csv")
 
     def test_logs_of_both_flights_are_read(self):
-        tilt = {"max_deg": 60, "rate_deg_s": 1e9, "sign": 1}
-        row = lambda t: (t, "climb", 0, 0, -10, 1, 2, -3, 0, 0, 90, 0.4, 0.5, 0.5, -0.5)  # noqa: E731
-        hold = self.A.log([row(0), row(1)], "hold", tilt)
-        row = lambda t: (t, "land", 1, 2, -3, 0, 0, 0.9, 0, 0, 90, 0.4, 0.5, 0.5, -0.5)  # noqa: E731
-        burst = self.A.log([row(0), row(1)], "burst", tilt)
-        for f in (hold, burst):
-            self.assertEqual((f["n"][1], f["e"][1], f["d"][1], f["yaw"][1]), (1, 2, -3, 90))
-            self.assertAlmostEqual(math.degrees(f["tilt_r"][1]), 30)   # the servo starts at rest, so a second later
-        self.assertEqual(burst["v_d"][1], 0.9)
+        hold = self.log(self.hold.COLUMNS, lambda t: (t, "climb", 0, 0, -10, 1, 2, -3, 0, 0, 90, 0.4, 0.5, 0.5, -0.5, 30, -30))
+        self.assertEqual((hold["kind"], hold["north"][1], hold["down"][1], hold["servo_r_deg"][1], hold["phase"][0]), ("hold", 1, -3, 30, "climb"))
+        burst = self.log(self.loss.COLUMNS, lambda t: (t, "land", 1, 2, -3, 0, 0, 0.9, 0, 0, 90, 0.4, 0.5, 0.5, -0.5, 30, -30),
+                         {"kind": "burst", "title": "a burst", "tilt_max_deg": 45, "limits": {"touchdown_m_s": 1.0}})
+        self.assertEqual((burst["kind"], burst["title"], burst["tilt_max_deg"], burst["v_down"][1]), ("burst", "a burst", 45, 0.9))
 
     def test_thrust_points_as_the_model_says(self):
-        f = self.A.log([(t, "x", 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0.5, 0.5) for t in (0, 1)], "hold", {"max_deg": 60, "rate_deg_s": 1e9, "sign": 1})
-        arrow = dict(self.A.craft(f, 1, 1))["thrust"]       # the last thrust arrow, the left rotor's
+        f = self.log(self.hold.COLUMNS, lambda t: (t, "x", 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0.5, 0.5, 30, 30))
+        arrow = dict(self.A.shapes(f, 1, 1))["thrust"]       # the last thrust arrow, the left rotor's
         d = arrow[1] - arrow[0]
         self.assertAlmostEqual(math.atan2(-d[0], -d[2]), math.radians(30))   # body [-sin t, 0, -cos t]
+
+    def test_the_plan_names_logs_of_flights_flown(self):
+        sys.path.append(str(store.REPO / "sim/bicopter"))
+        import argparse
+        import balloon_flights as BF
+        ap = argparse.ArgumentParser()
+        self.assertEqual(BF.wanted(["hold:125 g:from east", "burst:125:ahead:10.0"], ap), [("hold", "125 g", "from east"), ("burst", 125, "ahead", 10.0)])
+        for bad in ("hold:200 g:from east", "burst:125:ahead:3", "land:1"):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                BF.wanted([bad], ap)
+
+    def test_the_palette_keeps_every_drawn_colour(self):
+        from PIL import Image
+        G, ink = self.G, ["k", "w", "#1f5fbf", "#2a2", "#d33"]
+        shot = Image.new("RGB", (40, 10), "white")
+        for i, c in enumerate(ink):                              # one pixel of each colour, as rare as a nose tick
+            shot.putpixel((i, 0), tuple(round(255 * v) for v in G.to_rgb(c)))
+        pal = G.palette([shot], ink)
+        self.assertLessEqual(len(pal.getpalette()) // 3, G.COLOURS)
+        got = shot.quantize(palette=pal, dither=Image.Dither.NONE).convert("RGB")
+        self.assertEqual([got.getpixel((i, 0)) for i in range(len(ink))], [shot.getpixel((i, 0)) for i in range(len(ink))])
+
+    def test_the_box_fits_the_track_and_the_drawn_craft(self):
+        G = self.G
+        E, N, U = np.array([0.0, 10.0]), np.array([0.0, 2.0]), np.array([1.0, 1.5])     # long, narrow and flat
+        grow, lim = G.frame(E, N, U, 0.0, span=0.266, reach=0.3)
+        self.assertNotEqual(grow, round(grow))                   # a fractional scale
+        pad = grow * 0.3 + G.MARGIN * 10
+        self.assertAlmostEqual(lim[0][1] - lim[0][0], 10 + 2 * pad)
+        self.assertAlmostEqual(lim[1][1] - lim[1][0], 2 + 2 * pad)   # not stretched to the longest axis
+        self.assertAlmostEqual(lim[2][0], -G.MARGIN * 10)            # up starts just under the floor
+        self.assertAlmostEqual(lim[2][1], 1.5 + pad)
+
 
 if __name__ == "__main__":
     unittest.main()

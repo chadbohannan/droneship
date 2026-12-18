@@ -119,7 +119,7 @@ The web page is the report; the PDF is an export of it. **Assembly views.** `vie
 | `section` | `title`, `page_break` |
 | `text` | `heading` (optional), `body` |
 | `list` | `heading` (optional), `items` |
-| `figure` | `path`, `caption`, `width` (optional, CSS), `source` (for an image that no tool here made), `notes` (labels on it). A `.gif` animates in the web view and shows its first frame in the PDF |
+| `figure` | `path`, `caption`, `width` (optional, CSS), `source` (for an image that no tool here made), `notes` (labels on it). A `.gif` animates in the web view and shows its first frame in the PDF; `flightgif.py` draws a flight as one, for any craft |
 | `table` | `heading` (optional), `columns`, `rows`, `caption` (optional) |
 | `assumptions` | `items`: `quantity`, `value`, `status` (`estimate`, `measured` or, in the store, `dropped`), `source`; in the store also `range`, the id or ids in `estimates.json`. Required. |
 

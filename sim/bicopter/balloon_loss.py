@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from balloon_control import ERRORS, RATE, SENSORS, STEPS, BalloonController, Sensors, known, params, wrap
+from balloon_control import ERRORS, RATE, SENSORS, STEPS, BalloonController, Sensors, known, params, servos, wrap
 from model import Bicopter, quat_from_euler, quat_to_dcm, quat_to_euler
 
 G = 9.80665
@@ -31,6 +31,8 @@ class Grounded(RuntimeError):
     """The craft could not stay up even with the balloon."""
 
 
+COLUMNS = "t_s phase north east down v_north v_east v_down roll_deg pitch_deg yaw_deg throttle_r throttle_l tilt_r tilt_l servo_r_deg servo_l_deg".split()
+"""A log's columns, as balloon_control.COLUMNS; phase is "balloon" until the burst is noticed, then "land"."""
 LIMITS = {"touchdown_m_s": 1.0, "sideways_m_s": 0.5, "lean_down_deg": 15, "tip_deg": 45}
 ACCEL_NOISE = {"ideal": 0.0, "small": 0.5, "large": 2.0}     # m/s2 at each control step, mostly vibration; estimates
 WATCH_S = 20                # seconds flown on without a burst, for false alarms
@@ -163,7 +165,7 @@ def fly(p, k, b, height, moment, sensors="ideal", seed=1, burst=True, settle_s=4
         for name, thr, tilt in (("right", out[0], out[2]), ("left", out[1], out[3])):
             pwm[rot[name]["throttle_ch"] - 1], pwm[rot[name]["tilt_ch"] - 1] = round(1000 + 1000 * thr), round(1500 + 500 * tilt)
         if i >= ticks - RATE:
-            rows.append(((i - ticks) * dt, "balloon" if seen is None else "land", *(pos - start), *vel, *(math.degrees(a) for a in euler), *out))
+            rows.append(((i - ticks) * dt, "balloon" if seen is None else "land", *(pos - start), *vel, *(math.degrees(a) for a in euler), *out, *servos(craft)))
         for _ in range(STEPS):
             # the model levels and stops the craft on contact, so keep how it arrived
             before = craft.vel.copy(), quat_to_dcm(craft.q)[2, 2]
@@ -240,7 +242,7 @@ def main():
                 name = f"{d['height_m']}m-{d['thrust_N']}N-{d['payload_g']}g-{d['moment']}-{d['seed']}{'' if d['burst'] else '-no-burst'}.csv"
                 with open(out / name, "w", newline="") as f:
                     w = csv.writer(f)
-                    w.writerow("t_s control north east down v_north v_east v_down roll_deg pitch_deg yaw_deg throttle_r throttle_l tilt_r tilt_l".split())
+                    w.writerow(COLUMNS)
                     w.writerows(rows)
         (out / "summary.json").write_text(json.dumps({"limits": LIMITS, "gains": {**GAINS, **gains}, "options": o, "errors": dict(zip(ERRORS, SENSORS[a.sensors])), "flights": [d for _, d in flights]}, indent=1) + "\n")
     sys.exit(any(d["failed"] for _, d in flights))

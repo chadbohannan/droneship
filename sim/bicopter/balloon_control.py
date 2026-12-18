@@ -26,6 +26,8 @@ import numpy as np
 from mission import PAYLOAD_HANG_M, balloon
 from model import Bicopter, load_params, quat_to_euler
 
+COLUMNS = "t_s phase to_north to_east to_down north east down roll_deg pitch_deg yaw_deg throttle_r throttle_l tilt_r tilt_l servo_r_deg servo_l_deg".split()
+"""A log's columns. tilt_r, tilt_l: the tilt commands, -1 to 1; servo_r_deg, servo_l_deg: where the model's servos are, which lags them."""
 RATE = 100                 # Hz, control
 STEPS = 5                  # physics steps in each control period
 GAINS = dict(height=0.4, climb=1.5, climb_i=0.5, climb_max=0.5, sink_max=0.3,
@@ -157,8 +159,13 @@ class Sensors:
 PLAN = [("climb", (0, 0, -10), 40), ("hover", (0, 0, -10), 30), ("north", (5, 0, -10), 60), ("east", (5, 5, -10), 60), ("back", (0, 0, -10), 60)]
 
 
+def servos(craft):
+    """The model's servo angles, right then left, in degrees: what the log's servo columns hold."""
+    return tuple(math.degrees(craft.tilt[n]) for n in craft.rotor_names)
+
+
 def fly(p, k, sensors="ideal", seed=1, **gains):
-    """One flight of PLAN and a landing. Returns the log's rows: time, phase, target, position, attitude, throttle."""
+    """One flight of PLAN and a landing. Returns the log's rows, as COLUMNS names them."""
     craft, control, rows = Bicopter(p), BalloonController(k, **gains), []
     rot, dt, sense = p["rotors"], 1 / RATE, Sensors(SENSORS[sensors] if isinstance(sensors, str) else sensors, seed)
     start = craft.imu_state()[0]
@@ -170,7 +177,7 @@ def fly(p, k, sensors="ideal", seed=1, **gains):
         pwm = [0] * 16
         for name, thr, tilt in (("right", tr, ar), ("left", tl, al)):
             pwm[rot[name]["throttle_ch"] - 1], pwm[rot[name]["tilt_ch"] - 1] = round(1000 + 1000 * thr), round(1500 + 500 * tilt)
-        rows.append((craft.time, phase, *target, *(pos - start), *(math.degrees(a) for a in euler), tr, tl, ar, al))
+        rows.append((craft.time, phase, *target, *(pos - start), *(math.degrees(a) for a in euler), tr, tl, ar, al, *servos(craft)))
         for _ in range(STEPS):
             craft.step(pwm, dt / STEPS)
 
@@ -269,7 +276,7 @@ def main():
             Path(a.out).mkdir(parents=True, exist_ok=True)
             with open(Path(a.out) / f"{name.replace(' ', '-').replace(',', '').replace('%', '')}.csv", "w", newline="") as f:
                 w = csv.writer(f)
-                w.writerow("t_s phase to_north to_east to_down north east down roll_deg pitch_deg yaw_deg throttle_r throttle_l tilt_r tilt_l".split())
+                w.writerow(COLUMNS)
                 w.writerows(rows[::10])
     print(sum(not s["failed"] for s in summary.values()), "of", len(summary), "pass; worst", *(f"{n}={max(s[n] for s in summary.values()):.2f}" for n in LIMITS))
     if a.out:
