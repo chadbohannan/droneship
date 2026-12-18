@@ -7,7 +7,7 @@
 
 ## CAD Tooling
 - [Agent Design Loop](wiki/articles/cad-tooling/agent-design-loop.md) — Start here: the iterative development phase (geometry → mesh → CFD/FEM → report), design freeze, then manufacturing; feedback design, optimizers, and published work
-- [Agentic CAD Tooling](wiki/articles/cad-tooling/agentic-cad-landscape.md) — Survey of AI-agent CAD projects and AI-native CAD apps (SolidCraft, vcad, and others), checked for license, Linux install, and STEP/STL export
+- [Agentic CAD Tooling](wiki/articles/cad-tooling/agentic-cad-landscape.md) — Survey of AI-agent CAD projects and AI-native CAD apps (SolidCraft, vcad, Sculta unevaluated, and others), checked for license, Linux install, and STEP/STL export
 - [Aero Design Tools](wiki/articles/cad-tooling/aero-design-tools.md) — AeroSandbox, OpenVSP, DFDC, XROTOR, QPROP, and DuctAPE.jl for fast sizing and prop/duct design
 - [Meshing](wiki/articles/cad-tooling/meshing.md) — Gmsh, OpenFOAM meshers, meshio, and geometry checks (trimesh, ADMesh) with a check sequence for agent loops
 - [CFD Tooling](wiki/articles/cad-tooling/cfd-tooling.md) — OpenFOAM editions and actuator disks, Foam-Agent and other agent systems, MCP servers, foamlib, SU2, DUST

@@ -62,6 +62,21 @@ Cautions:
 - MLightCAD is made by the organization that publishes the awesome-cad-agent list.
 - SolidCraft 0.53.0 passed the STEP-to-Gmsh test on 2026-12-01: the shroud mount, redrawn as a JSON script of primitives and Booleans, matched the OpenSCAD volume within 0.15% and meshed into valid second-order tetrahedra with `gmsh -optimize_ho`. The CLI tarball unpacks and runs without installation. Headless `snapshot` renders worked. Entries that require Windows or a commercial CAD program are not candidates here: AutoCAD-MCP, the SolidWorks entries and RhinoMCP.
 
+### Not yet evaluated: Sculta
+
+[Sculta](https://github.com/wrong-nebula/sculta) was not in the 2026-11-29 survey and was not considered when SolidCraft was chosen. It was found on 2026-12-17. Everything below is the maker's own claim or a secondary listing. None of it has been tested here.
+
+- A headless CAD engine for agents, written in Rust. Models are written in its own language, Sculta-Pipe.
+- It checks that each part is a closed solid.
+- Exports STEP, STL, 3MF, GLB and PNG renders.
+- Interfaces: CLI, MCP server, WASM and a Rust library.
+- License GPL-3.0. That is fine for internal use, but a tighter license than SolidCraft's MIT/Apache-2.0.
+- The maker's benchmark reports 95.5% task success, against 79.1% for Blender's Python interface. It has not been reproduced, and SolidCraft was not in the benchmark.
+
+Unknown: whether it can give what [`cadcheck.py`](design-iteration-store.md) needs from SolidCraft. That means volumes, overlaps between parts, gaps, posed tilt sweeps and blocked assembly steps. It is also unknown whether its STEP output meshes in Gmsh.
+
+**Follow-up (open):** evaluate Sculta as an alternative to SolidCraft, as a separate tooling task. Rebuild one part, such as the bicopter tray, in Sculta. Compare script length, the attempts an agent needs, run time, and which `cadcheck` functions it can support. Then run the STEP-to-Gmsh test that SolidCraft passed.
+
 Forgent3D's README says its desktop repository is in maintenance mode and points to a skills repository instead.
 
 ## Fit With the Shroud Pipeline
@@ -102,3 +117,7 @@ The [shroud simulation](../builds/shroud-simulation.md) pipeline runs `config �
 - [HakanSeven12/OpenCADStudio](https://github.com/HakanSeven12/OpenCADStudio) — 2026-11-29
 - [storytold/cadcraft](https://github.com/storytold/cadcraft) — 2026-11-29
 - [mlightcad/cad-viewer](https://github.com/mlightcad/cad-viewer) — 2026-11-29
+- [wrong-nebula/sculta SKILL.md](https://raw.githubusercontent.com/wrong-nebula/sculta/main/SKILL.md) — 2026-12-17
+- [Codrops: Sculta](https://tympanus.net/codrops/discover/sculta/) — 2026-12-17
+- [ai-tldr: Sculta](https://ai-tldr.dev/tools/sculta/index.md) — 2026-12-17
+- [AlternativeTo: Sculta](https://alternativeto.net/software/sculta/about/) — 2026-12-17
