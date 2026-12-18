@@ -44,6 +44,10 @@ Iteration quad-0002 redrew the same part in SolidCraft 0.53.0, a parametric CAD 
 
 Recheck this comparison when SolidCraft reaches 1.0 or OpenSCAD 2026.11 is released. The 2026.11 release candidate adds Manifold geometry changes but no STEP export.
 
+## Known Quirks
+
+Found modelling the bicopter's wire feet (store iteration `bicopter/gear/5`, 2026-12-16). SolidCraft 0.53.0 loses the inertia of a 2.0 mm wire arc joined to its straight stem, and fails the same boolean join at 2.2 mm with an open intersection loop. Keeping the stem a separate touching body avoids both. `solid.revolve` turns by its default convention (`sketch_normal`) about the sketch's normal, whichever way the axis `dir` points: reversing `dir` did not reverse the arc, a negative angle did. Check a revolved body's bounding box; the overlap check caught it here.
+
 ## Related Concepts
 
 - [Design Iteration Reports](design-iteration-reports.md) — the quad-0002 report and the tetrahedral mesh route
@@ -59,3 +63,4 @@ Recheck this comparison when SolidCraft reaches 1.0 or OpenSCAD 2026.11 is relea
 - [tangency-labs/solidcraft v0.53.0 release](https://github.com/tangency-labs/solidcraft/releases/tag/v0.53.0) — 2026-12-01
 - [OpenSCAD-2026.11-RC1 announcement](https://lists.openscad.org/empathy/thread/MEJGNY2JMK6SUG4IMEJVMIUII2BHFBLC) — 2026-12-01
 - [OpenSCAD issue #6934: STEP export](https://github.com/openscad/openscad/issues/6934) — 2026-12-01
+- Store iteration `bicopter/gear/5`, `CAD/bicopter/gear/gear.py` — 2026-12-16

@@ -1,5 +1,53 @@
 # Changelog
 
+## 2026-12-17 — Changed checks run as locked; subassembly views
+
+- `cad-tooling/design-iteration-store.md`: `tool impact` runs the plan with the checks as locked, to name the criteria a change after locking really moves. A reason note is required for each changed check file. Parts show two views of their own subassembly. The craft battery faults missed because they never reran `bay.py`.
+
+## 2026-12-17 — Sculta noted as an unevaluated CAD candidate
+
+- `cad-tooling/agentic-cad-landscape.md`: Sculta added with the maker's claims, marked unverified. It has an open follow-up to evaluate it as an alternative to SolidCraft by rebuilding the tray.
+
+
+
+
+
+## 2026-12-17 — Assembly views lead each report
+
+- `cad-tooling/design-iteration-store.md`: the craft's assembly views are shown automatically under each report's summary, and at least two are required.
+
+## 2026-12-17 — Notes replace accept and reject
+
+- `cad-tooling/design-iteration-store.md`: the reviewer decision is replaced by notes and an optional abandoned mark, with what each use of the decision became and why.
+
+## 2026-12-17 — Before you decide holds decisions only
+
+- `cad-tooling/design-iteration-store.md`: new section on grouping the report's warnings by cause, splitting off unfinished agent work, taking the newest part iterations, and the step cache's stale-result bug through `.pyc` files.
+
+## 2026-12-17 — Enclosure, battery bay and the complete airframe
+
+- `builds/bicopter-airframe.md`: new section on the enclosure and battery bay (tray/6, battery-rail/6), with the sideways-slide load case; mass now 599.8 g with every part designed (airframe/8), the stand-ins having been about 50% low; the frame's first mode with its real enclosure and bay (32 then 38 Hz, not 45); the gear's hand check of the leg root (G6) disagreeing with boom/7's FEM.
+
+## 2026-12-17 — Short report with folded detail
+
+- `design-iteration-store.md`: new section on leading the web report with the verdict and figures and folding the detail (boom/7: 32 pages to 7).
+
+## 2026-12-17 — Faster faults and ranges; flight animations
+
+- design-iteration-store: new section "Flight animations": the craft check draws a hold and a burst landing as GIFs; the logged tilt is a command, not an angle.
+- design-iteration-store: new section "Faster faults and ranges", with boom/7's timings (44 min serial, 16.6 min with the changes), what helped, why the step cache kept nothing, and the record-keeping modules that made faults look stale.
+
+## 2026-12-16 — Wiki lint fixes; bulkheads with the feet's loads
+
+- bicopter-airframe: new subsection "Bulkheads with the wire feet (boom/7)": splayed feet load the flat bulkheads out of plane, and the battery floor tie plus legs reaching the enclosure's screw fix it. Reconciled the landing loads (boom/6's assumed 5 mm stop, replaced by gear/5's 23 N a foot) and the two prying figures (1.5 N·m at the hole, 0.85 N·m of it out of plane). Mass updated to 592 g (boom/7). Strength section now says it was checked in PETG. Added the tilt-sampling lesson (the tips come closest at about 30°). Marked μ as an estimate, and two unreachable sources. Cited boom/6, gear/5 and boom/7.
+- openscad-vs-solidcraft: new section "Known Quirks", moved from bicopter-airframe.
+- design-iteration-store: rounds 6–8 added to the table; dated sections moved above Related Concepts under "Later Rounds"; removed a fixed open question and a stale test time; the line about weighing parts now follows the virtual-first rule; sources updated.
+
+## 2026-12-16 — Spring-wire landing gear
+
+- bicopter-airframe: new section "Landing Gear: Spring-Wire Feet". It covers the elastica landing method; why the level landing is the worst case (effective mass of tilted landings); why floor friction rules out 2.0 mm wire; the 2.6 mm band left for the tips by R10 and the downwash keep-out; and a SolidCraft join fault. Source added for the music-wire bending limit (partly checked).
+- design-iteration-store: `tool ranges` skips calc steps missing from a plan, and takes repeated `--only`. New sections "One owner for the database" and "Open items, labelled figures, parallel tests": every database statement goes through `tool serve`; the Nagle and delayed-ACK stall found on the way.
+
 ## 2026-12-16 — Relaxed requirements in the checks
 
 - Bicopter Airframe: corrected the claim that ±40° of tilt holds an empty craft in an indoor draught; added that accuracy depends on the draught's side, and the rule of ±40° below 2 m with its reason.

@@ -6,9 +6,9 @@ The bicopter's part-development process and the tools behind it: an iteration st
 
 [Design Iteration Reports](design-iteration-reports.md) describes the first tools, which prove one claim about one part in a folder of its own. The bicopter is built from several parts that share an axle, a mass budget and a flight model, and the folder workflow suited it poorly. Each iteration started without its parent's criteria or review, results could outlive the design they described, and no check covered the craft as a whole.
 
-The tools now keep iterations in a SQLite database with every file stored by its hash. In December 2026 they were changed in five rounds, most of them prompted by what the last iteration had exposed. Commands and file formats are in the [README](../../../../report/README.md), sections Document store and Evidence; this article records what changed, why, and what it appears to have done for part development.
+The tools now keep iterations in a SQLite database with every file stored by its hash. In December 2026 they were changed in nine rounds, most of them prompted by what the last iteration had exposed. Commands and file formats are in the [README](../../../../report/README.md), sections Document store and Evidence; this article records what changed, why, and what it appears to have done for part development.
 
-The bicopter's printable tilt joint and tilt pod were designed on 2026-12-15, between these rounds. Both pass their criteria. Neither has been printed, and neither has a recorded human review.
+The bicopter's tilt joint and tilt pod (2026-12-15), its bulkheads (boom/6 and boom/7) and its wire feet (gear/5, 2026-12-16) were designed between these rounds. All pass their criteria in simulation; none has a recorded human review.
 
 ## What Changed
 
@@ -19,6 +19,10 @@ The bicopter's printable tilt joint and tilt pod were designed on 2026-12-15, be
 | 3. Design quality | A placeholder beam ran through the motor for three iterations; design variants left no record; each part's criteria were copied by hand | Craft-wide requirements that every part inherits; overlap checks inside each part, with declared exceptions; `tool try` for recorded variants; deliberate-fault tests; a shared check library (`cadcheck.py`); figures traced like results |
 | 4. Honest inputs | The simulator's own craft file still described a 565 g craft with a discarded carbon boom while the layout weighed 594 g; a pass by 1% looked like any other | One craft definition: `craft.py` derives the flight model from the CAD parts, and flight is a craft requirement. `estimates.json` gives each estimate a range, and `tool ranges` tests the ends and ranks what to measure first |
 | 5. Efficiency | 37 range runs for 19 estimates took about 3 hours and repeated the same finding; all faults reran every time | Mass ranges are calculated, others run only at the stated worse end, related flight estimates share a run, and a caught fault is kept until it or its check changes |
+| 6. Ranges across parts | `tool ranges` stopped when an estimate named a step that the part's plan lacked | That part of the estimate is left out with a note; `--only` can be repeated |
+| 7. One owner | Every process opened the database itself; a second writer failed after 5 s | All access goes through `tool serve`, which gives one connection at a time the database |
+| 8. Reports and their reuse | Long prose that no tool read; what was left open was lost between iterations | `open` blocks of items that the next iteration must answer; labelled figures; a parallel test runner |
+| 9. Speed | 21 faults and six ranges took most of a 44 min batch | Parallel faults and ranges, no figures in them, one solve per case in a trial, parallel layout tilts: 2.3 times faster |
 
 SolidCraft, CalculiX and ArduPilot's software-in-the-loop (SITL) simulator were also installed on the ARM development machine. Layout, stress and flight checks now run there.
 
@@ -26,14 +30,14 @@ SolidCraft, CalculiX and ArduPilot's software-in-the-loop (SITL) simulator were 
 
 Run the steps in this order. The worked sequence of commands is in the README.
 
-1. Open the iteration with `tool iter new`, and read the parent's review and open estimates that it prints.
+1. Open the iteration with `tool iter new`, and read the parent's notes and open estimates that it prints.
 2. Write the intent, hypothesis and criteria. The craft requirements are already in the list.
 3. Measure the starting design with `tool run ITER --project`, then lock the criteria.
 4. Explore variants with `tool try`. They are recorded but are not evidence.
 5. Run the real design with `tool run`.
 6. Run `tool faults`, so that each check has been seen to fail.
 7. Run `tool ranges`, so that the report can say which estimates would overturn a pass.
-8. Write the blocks, then `tool report check` and `tool report build`. Only a human review accepts a part.
+8. Write the blocks, then `tool report check` and `tool report build`. A person goes on by asking for the next iteration; there is no accept or reject (see below).
 
 ### Working Rules
 
@@ -74,7 +78,7 @@ This is a rough judgement from three iterations, not a measurement. Iteration ti
 
 The main gain is in how far a result can be believed, more than in how fast parts improve. The joint and pod moved from placeholder boxes to printable parts, but that came mostly from working on real parts with working solvers. The tools' part was to keep the failures, the exceptions and the thin margins in view.
 
-The largest remaining weakness is outside the tools. The masses and motor figures are still estimates, and the craft passes its mass limit by 1%. Better tools make that visible; only weighing parts and a thrust-stand test resolve it.
+The largest remaining weakness is outside the tools. The masses and motor figures are still estimates, and the craft passes its mass limit by 1%. Better tools make that visible. Before the build phase, better sources and narrower ranges are the way to reduce it; weighing and a thrust stand come with the build.
 
 ### Lessons from Developing a Controller
 
@@ -107,10 +111,141 @@ The bulkhead (`bicopter/boom/6`, 2026-12-16) was the first part taken from start
 
 ### Open Questions
 
-- `tool ranges` stops when an estimate names a step that the part's plan lacks, such as the pod's checks in the bulkhead's plan, and leaves the later estimates untested. It should skip that estimate and say so. `--only` takes one name at a time, so the rest had to be run one by one.
 - One old fault gave 72,412 mm³ of overlap against a 1 mm³ limit, which shows that the check works but not that it would notice a small error. Size faults just past the limit.
 - Compare a grouped flight with separate ones on the real craft. Two effects that cancel each other would stay hidden in a group.
 - The tools cannot tell whether a limit is the right one, or whether the reason given for an exception is good. That remains the reviewer's work.
+
+## Later Rounds (2026-12-16)
+
+### Ranges across parts
+
+`tool ranges` used to stop entirely when an estimate's `calc` named a step that the iteration's plan lacked, as with "pod.py check" in the bulkhead's plan. That forced running the estimates one at a time. It now leaves that part out with a note, and `--only` can be repeated. A project's estimates usually name steps from several parts, so every part iteration hit this. Tests: `test_store` (pick with `absent`; repeated `--only`).
+
+### One owner for the database
+
+Every `tool` process used to open the SQLite file itself, under SQLite's default locking: a rollback journal and Python's 5 s busy timeout. That is safe against corruption, but a second writer fails with "database is locked" after 5 s, and nothing stopped an agent querying the file around the tool's rules. Now `tool serve` owns the file and every other process sends its statements to it over HTTP (`report/storedb.py`). The commands and their output did not change. The server lets one connection own the database from its first statement to the end of its transaction, and the others queue. That makes it safe to run several iterations' runs, faults and ranges at once, which the owner wanted, as the machine has 16 cores idle during simulator flights.
+
+Cost: `tool show` makes about 2,700 statements and went from 1.5 s to 2.6 s, at about 0.26 ms per statement on a kept-open HTTP/1.1 connection. Two things were needed for that. Without keep-alive each statement opened a TCP connection (0.6 ms). With keep-alive but without `TCP_NODELAY`, every reply waited about 40 ms: Python's HTTP server writes headers and body separately, and Nagle's algorithm holds the body until the client's delayed ACK arrives. That looked like a hang, at 2,700 × 40 ms. Set `disable_nagle_algorithm` on any kept-alive Python HTTP server that answers many small requests.
+
+Open: not yet tried under many concurrent writers; the per-statement cost could matter for a command that makes tens of thousands of statements.
+
+Two lessons from building it, during gear/5:
+- **Results record the tool code they ran on, not only the design.** `evidence.write` imports `store`, which now imports `storedb`, so editing `storedb.py` while gear/5's plan ran made its layout results and a figure out of date, and the run had to be repeated (about 20 minutes). That is the reason behind CLAUDE.md's rule to change `report/` in its own task.
+- **Tests share one server** (`test_store.SERVER`); each test only gives it fresh sessions for its temporary store. That saved less than expected, as starting a server cost little. The real waste was one test whose reaper began a 5 s wait before the test shortened the idle limit. Most of the remaining time was trial subprocesses, 1–2 s each, which the parallel runner below addresses.
+
+### Open items, labelled figures, parallel tests
+
+**Why.** Reports were long, and their prose had no reader but a person: no tool read it, and `iter new` showed the next agent only the parent's reviews, failed criteria and open estimates. The parts that drive later work were lost that way: what was not checked, the next step, and work found for another part. gear/5's finding that the bulkhead now takes the wire's prying moment would have reached boom/7 only if its agent happened to read gear/5's prose or this wiki.
+
+**What.** An `open` block holds those items as data. `iter new` and `show` print the items left for an iteration: its parent's, and those owed to its part by any other part. `report check` refuses to build until each is answered as checked, carried or dropped, with how. That works the way parent estimates already did, which had kept guesses from being silently lost. Figures take labels that quote result values, and the trials table shades each value by the margin it leaves. Reasoning and methods go in the wiki, and the report links to it.
+
+**How to judge it.** Nothing proves it yet. Planned measures:
+- **Replay:** a fresh agent opens a known successor (boom/7 is the first) with and without the items shown. Do the owed loads get checked; how many trials are repeated; how many tokens and how long?
+- **Escapes:** a problem found late that an earlier iteration had already noted.
+- **Long carries:** items carried for many iterations, which point at an estimate or requirement that nobody settles.
+- **The owner's review time.**
+
+**Still to do.** The report still opens with its tables (gear/5's first figure is on page 10). A lean report should lead with the verdict and the labelled figures.
+
+**Tests.** `report/test_all.py` deals the test methods out to processes, standard library only, as pytest is not installed. 58 tests take 4 s on 16 cores, against about 23 s serial.
+
+### Faster faults and ranges
+
+Measured on boom/7 (2026-12-17), on 16 cores. The serial batch (baseline, run, 21 faults, six estimates' ranges) took 44 minutes. With the changes below, the real run took 5.4 minutes, all faults 5.6 and the ranges 5.6, 16.6 together: about 2.3 times faster than the serial run, faults and ranges.
+
+- **What helped:** faults and range ends run four at a time, each in its own scratch copy and store connection; they leave out steps that only draw figures; the structural solver solves each case once in a trial (the real run still solves twice and compares); the layout check runs its tilts at once.
+- **What did not:** the step cache, which keeps a step's output by the exact files it read (traced through Python's audit hook), kept nothing. Every fault and range end changes a value in `params.py`, which nearly every step reads. It only pays on exact repeats, which "kept" faults already skip. Splitting the shared parameters by part would let it work.
+- **The early stop never fired:** each fault already names only the steps it needs.
+- **A trap it exposed:** results record the repository's Python modules loaded in the process as inputs. The layout check's figures load the store's client before the layout result is written; without figures they do not, so faults and the real run seemed to run on different checks. Record-keeping modules (`storedb.py` among them) are not inputs now.
+- **Parallel runs finish in any order:** faults are listed in the plan's order, and the tests compare runs without their order.
+- A part's plan can lack an estimate's step (floor friction named only the gear's check, not the bulkhead's). That estimate was skipped without a word; the tool now says so, and the estimate names both steps.
+
+### Flight animations
+
+From 2026-12-17 the craft's check ends with `sim/bicopter/animate.py figures`, which flies a 125 g hold in a draught and a burst at 10 m as the balloon check does, and draws each as a GIF: fixed axes over the whole flight, a trail, the craft enlarged and posed by its attitude and each duct's servo angle, ghost poses along the path, and strips of tilt, throttle and (for the burst) sink rate against its limit. The web view animates it; the PDF shows its first frame. It adds about 80 s to a run, and faults and ranges leave it out by the `figures` convention.
+
+- **The logs keep the tilt command, not the angle.** Both flight scripts log the controller's output, -1 to 1. The servo angle is that times the flight's own `max_deg` (60° holding, 40° below 2 m) at no more than its rate, which the tool copies from `model.py`. An early prototype read the column as radians, which mis-scales every tilt: check a log column's meaning in the code that writes it.
+- **It illustrates; it is not evidence.** The criteria remain the numbers. The balloon is not drawn, as no log has it.
+
+### A short report, with the detail folded (2026-12-17)
+
+The boom/7 report printed to 32 pages. Its four figures, which are what a reviewer looks at most, did not start until page 10. Measured page by page, 21 pages were material that is useful to an agent or an audit but rarely to a reviewer:
+
+- provenance hashes, 6 pages;
+- every changed layout rule, 4 pages;
+- all 24 estimate ranges, 4 pages;
+- the criteria, shown twice, 5 pages;
+- the fault table, 2 pages.
+
+The web view, not the PDF, is the principal report; the PDF is an export of it.
+
+The page now leads with:
+1. the summary and the author's blocks: verdict, figures, method, what wasn't checked, and open items;
+2. one results table;
+3. the warnings;
+4. a few lines on faults caught and on estimates that use at least half a criterion's margin;
+5. the reviewer decision.
+
+Everything else is in folded `<details>` sections, which print closed (`report build --full` prints them open). "The checks differ from…" warnings went into the detail, because they are audit lines, not decisions.
+
+The boom/7 report went from 32 pages to 7, with the figures on pages 2 and 3; the full print is 31. The results table, at 18 criteria, is now the largest single item.
+
+## Before You Decide, for Decisions Only (2026-12-17)
+
+**Problem.** In `bicopter/airframe/8` the "Before you decide" list ran to about 60 lines, and its useful content was about four. One edit to a check after locking (the joint's fit check, repaired to use the designed bulkhead) was written once per criterion it might reach, about 40 near-identical lines. Lines asking the person to decide sat beside lines that only meant the agent had not run faults and ranges yet. The parts it said the iteration depended on were the parent's, a generation old, because a new iteration copied its parent's dependencies unchanged.
+
+**Change.**
+- Warnings are grouped by cause, one line each, naming the criteria it reaches. At most five are shown and the rest folded.
+- A warning that names a command the agent can run (`tool ranges`, `tool faults`, `tool dep add`, `tool criteria drop`, a rerun, a snapshot) is listed under "Not finished", and `report check` refuses it as a problem. A person is not asked to decide on unfinished work.
+- A new iteration uses the newest iteration of each part its parent used.
+
+**Found on the way: the step cache could return stale results.** It decides whether a step may be skipped by recording which files the step opened. A Python module loaded from a valid `.pyc` is never opened as source, and `__pycache__` was skipped, so a step that imported `params.py` could be reused after a parameter changed. Five trial and fault tests failed or passed depending on whether bytecode existed. Steps now run with bytecode off and an empty cache prefix. Agent runs had `PYTHONDONTWRITEBYTECODE=1` set throughout, so their results were not affected, but any run without it could have been. **Lesson:** a cache keyed by traced file reads must make sure every input is actually read, not loaded from a derived copy.
+
+**Not done.** A changed check still marks every criterion whose result file a changed script could reach; following each step's traced reads to the results it actually feeds would name only those (here J1–J3, not 36). A check edited after locking should carry a recorded reason.
+
+## Notes Replace Accept and Reject (2026-12-17)
+
+**Problem.** Each iteration had a reviewer decision: accept, revise, reject or more data. It did not fit how this project iterates. Each part is a lineage: the person goes on by asking for the next iteration, which already says the parent was good enough to build on, and also that it was not final. In practice no bicopter iteration had a decision recorded. Every report still showed a decision form with "pending", every iteration's dependencies were flagged "no person has reviewed", and the page said the loop could not continue without a decision, which was not true.
+
+**What the decision drove, and what replaced it:**
+
+| Used for | Now |
+|---|---|
+| Fixing an iteration's record as history | Only being followed or used by another iteration (or marked abandoned) |
+| The default parent: newest not rejected | Newest not marked abandoned |
+| Warnings: part used not reviewed, newer accepted | Removed; a part used that has a newer iteration, or was abandoned, is flagged |
+| Comments and requested changes, read by the next iteration | A free-text note, `tool note add` |
+| Agent's advice | An agent's note |
+
+`--abandoned` is for a person only and marks a dead end. Old decisions in the store were kept: their word is folded into the note text, and "reject" counts as abandoned.
+
+**Lesson.** A sign-off step costs effort every iteration and adds noise wherever it is missing. Keep it only if something downstream reads it. Here, asking for the next iteration already said everything the approval would have.
+
+## The Assembly Comes First (2026-12-17)
+
+**Problem.** The owner expects a composite part's report, the airframe above all, to show the assembly from at least two directions. The craft checks had drawn four views of the whole craft in every iteration since the layout check began (`results/layout/`), but none reached a report: figures appeared only when the author added a block for each, and airframe/8 was first published with none.
+
+**Change.** The project's requirements file names the views (`views`), every iteration that has them shows them first, under the summary, and `report check` refuses fewer than two. Because the craft checks run in every part's iteration, each part's report now also shows the craft it belongs to.
+
+**Lesson.** What a reviewer always wants to see should come from the tools, not depend on the author remembering it. The pictures already existed; only the step that shows them was missing.
+
+**Subassemblies (same day).** A part's own report showed the whole craft but its own subassembly from one angle at most: the tray, the bay and the frame each drew a single iso figure. A part's `plan.json` can now name `views` of its subassembly. They are shown before the craft's, and held to the same minimum of two. The tray, battery-rail, boom and gear plans name two each; the tray, bay and frame scripts gained an end-on view for it.
+
+## Checks Changed After Locking (2026-12-17)
+
+**Problem.** A check fixed after locking was reported as one line naming every criterion whose result file reads the changed file: airframe/8 listed 28 criteria as "may depend on it" for a change that touched a few. The reviewer could not tell what the change actually did. Nothing asked why the check changed either.
+
+**Change.** `tool impact` runs the plan in a scratch copy with only the changed check rules put back as they were at locking, and the design as it is now. It compares every criterion with its present result, and the warning names only the criteria that moved, with both values. Each changed check file also needs an agent note giving the reason (`note add --check`). Both are Not finished work, so `report check` refuses a hand-over without them.
+
+**Why a counterfactual run, not a static trace.** File-level tracing already existed and was the source of the over-broad list: one shared file, such as `params.py`, is an input to nearly every result. A finer static trace, from rules to the result keys they feed, would need every check script annotated. Re-running with the old rules costs one plan run, which the step cache mostly serves, and it answers the question directly.
+
+**First use.** On airframe/8, `impact` found that the locked joint check crashes (it read bulkhead keys that boom/7 removed), so with it nothing after the joint check could be compared. The run then says where the locked plan fails, rather than treating the criteria after that point as unchanged.
+
+**Trial kinds checked in code, not the schema.** The `trial` table listed its allowed kinds in a CHECK rule. SQLite can change such a rule only by copying the table, so adding `range` and then `impact` each needed an upgrade, and the rule never caught a real mistake. The list is now `store.TRIAL_KINDS`, checked in `trials.run()`, and a misspelled kind still fails when written. This is safe because the server owns the database and every write goes through `store.py`. Lesson: in a store with one writer, a set of values that grows belongs in code, and a SQLite CHECK only fits a set that will not change.
+
+**Limit.** A file that holds both design and check can only have its declared CHECK_RULES names put back. A change to its top-level script cannot be separated from the design, and `impact` refuses it.
+
+**Craft faults that tested nothing.** The battery faults of `requirements.json` set the battery stand-in but never reran `bay.py`. Since the bay was designed, `bay.py` is what writes the battery into the layout, so the faults ran on an unchanged craft and were missed in battery-rail/6: craft-mass, craft-com, craft-clash and craft-undeclared. Adding the step fixed it. Lesson: when a generated part takes over from a stand-in, every fault that sets the stand-in must also run the new generator. A missed fault is the symptom to look for.
 
 ## Related Concepts
 
@@ -126,5 +261,6 @@ The bulkhead (`bicopter/boom/6`, 2026-12-16) was the first part taken from start
 - [Report tooling README](../../../../report/README.md) — 2026-12-16
 - Project tools `report/store.py`, `trials.py`, `estimates.py`, `evidence.py` and `cadcheck.py` — 2026-12-16
 - Craft files `CAD/bicopter/requirements.json`, `estimates.json`, `craft.py` and `masses.py` — 2026-12-16
-- Store iterations `bicopter/airframe/6` to `8` and `bicopter/tilt-pod/1` (local database, not in git) — 2026-12-16
+- Store iterations `bicopter/airframe/6` to `8`, `bicopter/tilt-pod/1`, `bicopter/boom/6`, `bicopter/gear/5` and `bicopter/boom/7` (local database, not in git) — 2026-12-16
+- Project tools `report/storedb.py` and `report/test_all.py` — 2026-12-16
 - [Bicopter airframe specification](../../../../CAD/bicopter/PLAN.md) — 2026-12-16

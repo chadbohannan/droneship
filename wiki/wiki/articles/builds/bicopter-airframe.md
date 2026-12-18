@@ -10,7 +10,7 @@ Its requirements are in the [airframe specification](../../../../CAD/bicopter/PL
 
 ## Mass
 
-The layout weighs 594 g against a limit of 600 g (2026-12-16). The battery (180 g), pods (157 g for two) and Raspberry Pi with Navio2 (69 g) make up two-thirds of it. The original budget was 565 g with a target of 580 g; 600 g was allowed while the layout settled. The first budgets were off in both directions: the two joints came out at 50 g against 30 g, and the printed pods at 46 g against 50 g.
+With every part designed, the craft weighs 599.8 g against a limit of 600 g (store iteration `bicopter/airframe/8`, 2026-12-17). It was 592 g in boom/7, when the enclosure and battery bay were still stand-ins budgeted at 19 g together. Designed for their real loads they weigh 28 g (enclosure 16.2 g, floor and web 11.9 g), so the stand-in budget was about 50% low, like the joints' first budget. The battery (180 g), pods (157 g for two) and Raspberry Pi with Navio2 (69 g) make up two-thirds of it. The original budget was 565 g with a target of 580 g; 600 g was allowed while the layout settled. The first budgets were off in both directions: the two joints came out at 50 g against 30 g, and the printed pods at 46 g against 50 g.
 
 ## Sizing Case: Emergency Landing
 
@@ -85,7 +85,6 @@ Each error was varied with the others small, 18 flights each, in still air. Thes
 | Delay, if not told | Told 0.1 s when it is 0.05 s: 18 of 18 | Told none: 14 of 18, tips to 18° |
 
 Attitude noise up to 0.5° and turn-rate noise up to 0.5°/s made no difference. Steady biases, dropouts, jumps and slow update rates were not tried, and optical flow in particular drifts without limit. A looser position limit would accept a poorer sensor.
-
 
 ### Buoyancy
 
@@ -180,7 +179,7 @@ In the current flow model the v3 duct saves 5% of power at equal thrust, a lower
 
 ## Pod and Joint Strength
 
-FEM of the printed PETG parts at 8 N of thrust, with the gyroscopic moment of tilting at 600°/s (store iterations `bicopter/tilt-pod/6` and `tilt-joint/4`, 2026-12-16). The stress limits are half of what UltiMaker's datasheet gives for PETG at break, 38.5 MPa along the layers and 19 MPa across them, as read from a reseller's copy.
+These parts were checked in PETG, before the owner chose ABS ([PETG or ABS](#petg-or-abs)); their next iterations recheck them in ABS. FEM of the printed PETG parts at 8 N of thrust, with the gyroscopic moment of tilting at 600°/s (store iterations `bicopter/tilt-pod/6` and `tilt-joint/4`, 2026-12-16). The stress limits are half of what UltiMaker's datasheet gives for PETG at break, 38.5 MPa along the layers and 19 MPa across them, as read from a reseller's copy.
 
 | Quantity | Limit | Estimates as they stand | Every load and stiffness estimate at its bad end |
 |----------|-------|-------------------------|--------------------------------------------------|
@@ -196,7 +195,7 @@ FEM of the printed PETG parts at 8 N of thrust, with the gyroscopic moment of ti
 
 ## Bulkheads
 
-Designed in store iteration `bicopter/boom/6` (2026-12-16) as open printed trusses with 3 mm members, 15.1 g each. Every variant carries the same loads: full thrust from both pods alike, from one alone, or opposed; and the craft with 250 g set down at 1 m/s on one side's two feet, stopped in 5 mm.
+Designed in store iteration `bicopter/boom/6` (2026-12-16) as open printed trusses with 3 mm members, 15.1 g each. Every variant carries the same loads: full thrust from both pods alike, from one alone, or opposed; and the craft with 250 g set down at 1 m/s on one side's two feet, stopped in 5 mm. That landing load was an assumption, made before the feet existed; gear/5 replaced it with the wire feet's own loads (23 N a foot over about 11 mm of travel) and boom/7 rechecked the bulkheads with them, below. boom/6 was checked in PETG.
 
 | Variant | Mass of one | First mode | Stress, limit 19.25 MPa | Buckling factor, limit 1.5 |
 |---------|-------------|------------|-------------------------|----------------------------|
@@ -209,9 +208,58 @@ Designed in store iteration `bicopter/boom/6` (2026-12-16) as open printed truss
 
 - **Put the enclosure's upper screws right under the joint.** With screws at the enclosure's corners the plate between bent like a beam. Moving them inward cut the joint's lean from about 1.4° to 0.9° while taking mass off (explored, not kept as a trial).
 - **One rotor idle is the hard case for stiffness.** When both sides pull alike, the tie tube takes the bending and the lean is a fifth as large.
-- **Landing sizes the legs, flight sizes the top.** The landing load is an assumption. The legs fail the buckling limit if the feet stop the craft in under about 4.2 mm instead of 5 mm; with a 3 mm stop and every other load estimate at its bad end they would buckle (0.88). Let the gear give by 5 mm or more, or use 5 mm members for about 2.7 g a side.
+- **Landing sizes the legs, flight sizes the top.** With boom/6's assumed 5 mm stop, the legs would buckle if the feet stopped the craft in under about 4.2 mm. The wire feet give about 11 mm, which retires that concern: boom/7's buckling factor is 3.6.
 - **Check slender members for buckling by hand.** Linear FEM showed the 2 mm truss only just over its stress limit, when its legs would have buckled at about half the landing load.
-- **A stiffness limit for the frame.** R11 gives none. 30 Hz was chosen as 1.5 times ArduPilot's default 20 Hz gyro filter. The enclosure is taken as rigid in this analysis, so the true mode is lower.
+- **A stiffness limit for the frame.** R11 gives none. 30 Hz was chosen as 1.5 times ArduPilot's default 20 Hz gyro filter. boom/6 and boom/7 took the enclosure as rigid and found 45 Hz. With the enclosure's own give (tray/6) it fell to 32 Hz; with the battery floor and fore web also in the model (battery-rail/6) it is 38 Hz. Taking a connected part as rigid overstated the frame's stiffness by about a fifth.
+
+### Bulkheads with the wire feet (boom/7)
+
+**Splayed feet load the bulkheads out of plane.** The stance needs the wire tips about 37 mm outboard of the bulkhead's plane (see [the feet](#landing-gear-spring-wire-feet)). So each foot's floor push, about 23 N, puts about 0.85 N·m into the bulkhead out of its plane, and floor friction while sliding adds more. A flat 3 mm truss is weakest that way. With only the enclosure screws holding it, a leg hangs as a 55 mm cantilever and reaches 181 MPa, ten times ABS's limit. boom/6 never saw this: its landing load was straight up and in the plane, so the out-of-plane bending was invisible.
+
+Two things together fix it, and neither works alone:
+- **The battery floor must tie the two bottom rails across**, bolted along them. Without it: 181 MPa.
+- **Each leg column must reach up to the enclosure's lower screw**, so the moment travels up the column and not through the truss. A short 11 mm leg with the floor tie still gives 71 MPa, and a 5 mm truss instead of 3 mm only 47.
+
+An 8 × 8 mm column 52 mm tall gives 12.9 MPa (layer pull 7.0) for 19.6 g a bulkhead. It is sensitive: ending 8 mm lower gives 22.8 MPa. The general lesson is that a load applied outside a flat printed part's plane has to be given a stiff path to a hold point. Check where each load's moment goes, not only the size of the force.
+
+## Enclosure and Battery Bay
+
+Designed in store iterations `bicopter/tray/6` and `bicopter/battery-rail/6` (2026-12-17); both in ABS.
+
+**Enclosure.** An open-top printed box between the bulkheads, which are its sides, screwed to it at eight bosses. The Pi with its Navio2 stands on four printed standoffs; the USB end faces forward and the SD card aft, each reached through an opening (R12). Each side has a flat rail, 8 mm wide and 2 mm high, joining the upper bosses to the end walls: the bulkhead's top pulls those bosses sideways, and a narrow 3 × 4 mm rail bent under it, costing about 2 Hz of the pod's first mode. The lower bosses are joined to the end walls, and the floor is 1.5 mm with only a middle opening: at 1 mm, and with bays cut beside the standoffs, the floor bent at its corners where the leg columns lift the bosses on landing (18–27 MPa at the corners of the bays). 16.2 g.
+
+**Battery bay.** The floor is a flat truss solvent-welded (ABS to ABS) along both bulkheads' bottom rails: a lip on each rail, two 5 × 5 mm cross beams under the battery, end bars, and an X across the whole floor. The X makes the floor a diaphragm, which carries the sway of the open aft end forward to an X-braced web at the fore end, and the web carries it up to the bulkheads' mid rail. The aft end is open so the battery slides out once its strap is undone (R12). The position sensor hangs under a plate between the beams. 11.9 g.
+
+**Sliding sideways is its own load case.** A craft sliding outward or inward on landing pushes the two sides' feet apart or together, which a floor that ties the bottom rails answers. Sliding sideways pushes both sides' feet the same way: the rails do not move relative to each other, so a tie does nothing, and only bracing between the bay and the enclosure's level stops the sway. boom/7 held the bottom rail sideways as if it were fixed in space, which hid the case. With half-models at a plane of symmetry, the sideways slide is the antisymmetric half and needs its own run.
+
+**Marginal or failing (battery-rail/6, airframe/8):**
+- The enclosure's pull across its layers in the sideways slide is 9.8 MPa against 9.5. Narrowing the floor's middle opening fixes it (9.2 MPa) but brings the craft to 600.3 g.
+- The weld's traction is 8.4 MPa against 9.5, taken as strong as a layer bond: an estimate with no test behind it.
+- The gear's hand check of the leg root (G6) gives 37.7 MPa against 17 for the 8 mm leg columns that boom/7 chose. boom/7's FEM of the same legs gives about 15. The hand check holds the whole moment at the root of a free post and adds every moment at its worst; the FEM has the column tied at the screw and the floor. Until the two are reconciled, the legs are not shown to be sound.
+
+## Landing Gear: Spring-Wire Feet
+
+From gear/5 (2026-12-16). Each foot is a 90° arc of music wire glued into a blind hole drilled up into a bulkhead leg. The wire leaves the leg straight down and meets the floor level. The vertical hole carries the landing load as bearing on the hole's bottom, so the glue only has to resist twisting and pull-out. The owner chose this over printed or bolted gear; replacing a bent foot is a pull and a re-glue.
+
+**Landing method.** The landing check of the balloon-loss controller caps touchdown at 1 m/s, and 0.5 m/s sideways. Each foot stores its share of the kinetic energy plus the work its weight does over the travel. The arc is solved as a large-deflection elastica. At 10–20 mm of travel on a 50–60 mm radius, the linear spring k = 4EI/(πR³) is off by 15–40% and softens with load, because the arc swings out and the lever grows.
+
+**The level landing is the worst case, not a tilted one.** A craft landing rolled, pitched or on a corner turns as it lands, so its feet stop only an effective mass, 1/(1/m + d²/I). For this craft (0.88 kg with payload) that is 0.38 kg rolled, 0.13 kg pitched and 0.11 kg on a corner. The wide pods give it a large roll inertia. The bulkheads were sized for the full mass on one side's two feet (97 N), which is about twice what any physical case delivers: the level case puts 23 N on each foot, 47 N on a bulkhead.
+
+**Friction decides the wire size.** Sliding sideways at touchdown, floor friction at the tip (μ ≈ 0.5, an estimate: `floor-friction` in `estimates.json`, 0.2–0.8) bends the wire across its plane and twists it at the leg, each by μ·F·R. That adds about 15% to the equivalent stress. Without friction 2.0 mm wire would pass; with it 2.0 mm sets (1.03–1.08 of the allowance) and 2.5 mm at R 60 uses 0.79. The stress scales about as 1/(d·√R) and the force as d²/R^1.5, so a thicker wire lowers the stress but raises the force on the frame. The energy a wire can store per gram is fixed by σ²/(Eρ). Glass-fibre rod stores about nine times more per gram than steel and is non-magnetic, but it cannot be bent into an arc.
+
+**The tips have almost no room.** R10's 150 mm stance needs the tips at |y| ≥ 75 mm, and the ducts' downwash keep-out starts at |y| = 79.1 mm (133 − 53.9). That leaves a band 2.6 mm wide for a 2.5 mm wire's tip: a swivel of about 1.5° in the hole, or a bending error of that size, puts it out. The keep-out is a cylinder of the duct exit carried 216 mm down. Its y stays put but its slant does not: the tips come closest at about 30° of tilt, which the first sweep (0°, 45° and the stops) stepped over. Since gear/5 the layout check samples every 15° (`tilt_sweep` in `params.py`). Sample a sweep finely enough to find the worst case between its samples, not only at its ends. Relaxing the stance to 140 mm, or allowing a wire tip at the keep-out's edge, would give a real tolerance.
+
+**Legs.** The leg is a column printed flat, so its length lies in the layers. gear/5's hand estimate, which ignores the plate beside it, asked for 11 × 11 mm. The wire's whole moment at the hole is about 1.5 N·m: the floor push times the tip's reach of about 66 mm, of which 0.85 N·m acts out of the bulkhead's plane. boom/7's FEM of the bulkhead with these loads settled on an 8 × 8 mm column, 52 mm tall ([above](#bulkheads-with-the-wire-feet-boom7)).
+
+| Wire, radius | Wire stress / allowance | Force per foot | Gear mass |
+|---|---|---|---|
+| 2.0 mm, R 50 | 1.08 (fails) | 20 N | ~10 g |
+| 2.0 mm, R 60 | 1.03 (fails) | 16 N | ~12 g |
+| 2.2 mm, R 60 | 0.92 | 19 N | ~14 g |
+| 2.5 mm, R 60 (chosen) | 0.79 | 23 N | ~16 g |
+| 3.0 mm, R 60 | 0.66 | 33 N | ~23 g |
+
+**Tool behaviour.** Two SolidCraft quirks met while modelling the feet, a lost inertia on a thin boolean join and the revolve's direction, are in [SolidCraft vs OpenSCAD](../cad-tooling/openscad-vs-solidcraft.md#known-quirks).
 
 ## PETG or ABS
 
@@ -257,9 +305,12 @@ Compared on 2026-12-16 from UltiMaker's data sheets, which test printed pieces f
 - Strength scripts `CAD/bicopter/tilt-pod/strength.py`, `tilt-joint/strength.py` and `fea.py`; store iterations `bicopter/tilt-pod/6` and `tilt-joint/4` (local database, not in git) — 2026-12-16
 - [UltiMaker ABS technical data sheet v5.00](https://www.alloys.com.au/Documents/Ultimaker-ABS-TDS-v5.00.pdf): printed pieces, ASTM D3039; density from the [v3 sheet](https://www.utwente.nl/en/rpl/Data%20sheets/Ultimaker%203/ABS.pdf) — 2026-12-16
 - PETG glass transition 77.4 °C, from a [distributor's listing](https://www.knowde.com:443/stores/ultimaker/products/ultimaker-petg) of UltiMaker PETG, unverified — 2026-12-16
-- Music wire, ASTM A228: 1950–2200 MPa at 2.0 mm, from a [preview of the standard](https://cdn.standards.iteh.ai/samples/96199/a4bab791d99946ecbc1334ff30d89f58/ASTM-A228-A228M-16.pdf) — 2026-12-16
+- Bending limit of music wire, Sy ≈ 0.78 Sut (Shigley, torsion springs), as applied in a [Purdue ME 354 exam solution, link unreachable when checked on 2026-12-16](https://purdue.edu/freeform/me354/wp-content/uploads/sites/28/2022/07/ME_354___Spring_2021___Exam_3_Solution.pdf); textbook page not rechecked — 2026-12-16
+- Music wire, ASTM A228: 1950–2200 MPa at 2.0 mm, from a [preview of the standard, link unreachable when checked on 2026-12-16; range unverified](https://cdn.standards.iteh.ai/samples/96199/a4bab791d99946ecbc1334ff30d89f58/ASTM-A228-A228M-16.pdf) — 2026-12-16
 - UltiMaker PETG datasheet, strength at break, from a search summary of [a reseller's copy](https://matterhackers.com/r/kD1Ehx); not checked against the official file — 2026-12-16
 - Project design notes, `CAD/bicopter/PLAN.md` before it became a specification (git commit `cbbb934`) — 2026-12-15
 - Owner's statement of the mission: balloon flight indoors, emergency landing without it — 2026-12-15
 - Calculated with the simulator's self-check, `sim/bicopter/check.py`, with a 1.01 m balloon and no payload, and from thrust and weight — 2026-12-15
 - Craft files `CAD/bicopter/params.py`, `estimates.json` and `craft.json` — 2026-12-16
+- Store iterations `bicopter/boom/6` (bulkheads), `bicopter/gear/5` (wire feet) and `bicopter/boom/7` (bulkheads with the feet's loads), local database, not in git — 2026-12-16
+- Store iterations `bicopter/tray/6` (enclosure), `bicopter/battery-rail/6` (floor and fore web) and `bicopter/airframe/8` (the complete airframe), local database, not in git; scripts `CAD/bicopter/tray/`, `battery-rail/` — 2026-12-17
