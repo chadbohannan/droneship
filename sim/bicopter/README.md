@@ -92,6 +92,20 @@ Results: [Bicopter Airframe](../../wiki/wiki/articles/builds/bicopter-airframe.m
 
 The bicopter reports `MAV_TYPE_VTOL_DUOROTOR`, so pymavlink guesses Plane mode numbers; `fly.py` uses Copter's numbers (GUIDED 4, LAND 9) directly.
 
+### Animate a flight
+
+```
+python3 sim/bicopter/animate.py --out DIR                                  # a 125 g hold in a draught, and a burst at 10 m
+python3 sim/bicopter/animate.py --out DIR --burst 125 ahead 10.0 --hold "empty" "from south"
+python3 sim/bicopter/animate.py --out DIR --csv results/balloon-control/buoyancy-85.csv --max-deg 60
+```
+
+Flies each case as `balloon_flights.py` does and writes a GIF with an evidence file beside it, for the iteration report's web view (a
+figure block whose `path` ends in `.gif`; the PDF shows its first frame). The axes hold the whole flight; the craft is drawn enlarged and posed by its
+attitude and each duct's servo angle, which is worked out from the logged command as `model.py` turns the servo. A burst landing also
+plots the sink rate against its touchdown limit. About 50 s for a burst, longer for a 290 s hold. An animation illustrates; the criteria
+are the numbers.
+
 ## Model
 
 - **Rigid body.** `components` with their own inertias (or boxes, with `size_m`). The balloon adds its gas and skin mass, buoyancy at its centre, sphere drag, and an added air mass (half the displaced air) that has inertia but no weight. The state is integrated about the inertial centre that includes the added mass.
