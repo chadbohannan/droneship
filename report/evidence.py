@@ -18,7 +18,7 @@ from pathlib import Path
 from common import HERE, REPO, now, rel, sha, write_json
 
 START = time.time()
-OWN = {HERE / f"{n}.py" for n in ("common", "evidence", "store", "sources", "compose", "web", "estimates")}  # they only keep records
+OWN = {HERE / f"{n}.py" for n in ("common", "evidence", "store", "sources", "compose", "web", "estimates", "storedb")}  # they only keep records
 
 
 def loaded():

@@ -10,9 +10,16 @@ steps by a part of their text, or by their end with a "$" after it, and default 
 
 A trial never touches the working tree or the iteration's results, so it is not evidence for a criterion. The store
 keeps its result files, images and the design files it ran on.
+
+Faults and ranges only need values, so they leave out what only draws: a step whose second word is "figures", and a step's
+"--figures DIR". They run several at a time (`--jobs`). A fault stops after the step that makes every criterion it names fail, unless a
+later step names the file that criterion reads. Every trial keeps each step's output in a cache (stepcache.py) and skips a step whose
+files are as they were in an earlier trial, unless `again`.
 """
 import contextlib
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import os
 import shlex
 import shutil
@@ -23,10 +30,54 @@ from pathlib import Path
 
 import estimates
 import sources
+import stepcache
 import store
 from common import now, sha
 
-KEEP = {".json", ".png", ".svg"}  # result files kept from a trial; solver fields are not
+KEEP = {".json", ".png", ".svg", ".gif"}  # result files kept from a trial; solver fields are not
+JOBS = max(1, min(4, (os.cpu_count() or 4) // 4))  # faults or range ends at a time; each solve or SolidCraft run uses a few cores itself
+
+
+def without_figures(steps):
+    """The steps but for what only draws figures."""
+    import re
+    return [re.sub(r"\s+--figures\s+\S+", "", s) for s in steps if (shlex.split(s) + ["", ""])[1:3].count("figures") == 0]
+
+
+def caught(it, ws, must_fail, later):
+    """Whether every criterion of `must_fail` already fails on the results in `ws`, and no step of `later` names its file."""
+    if not must_fail:
+        return False
+    listed = own_db(lambda db: {c["id"]: c for c in (store.criteria(db, it) or {"criteria": []})["criteria"] + store.uncovered(db, it)})
+    for i in must_fail:
+        c = listed.get(i)
+        if not c:
+            return False
+        file, path = c["value"].split(":", 1)
+        doc = ws / file
+        if any(Path(file).name in s for s in later) or not doc.is_file():
+            return False
+        try:
+            if store.judge(c, store.lookup(json.loads(doc.read_text()), path)):
+                return False
+        except (KeyError, IndexError, TypeError, ValueError):
+            return False
+    return True
+
+
+def pool(jobs, todo, say=print):
+    """Call each of `todo` (name, function) on a pool of `jobs`, each with its own say() that names it."""
+    if jobs <= 1 or len(todo) <= 1:
+        return [f(say) for _, f in todo]
+    lock = threading.Lock()
+
+    def tell(name):
+        def said(m):
+            with lock:
+                say(f"[{name}] {m}")
+        return said
+    with ThreadPoolExecutor(jobs) as ex:
+        return list(ex.map(lambda t: t[1](tell(t[0])), todo))
 
 
 def plan(it):
@@ -39,24 +90,40 @@ def plan(it):
             "faults": doc.get("faults", []) + [{"steps": check, **f} for f in craft.get("faults", [])]}
 
 
-def pick(steps, parts):
-    """The steps whose text has any of `parts` ("x$": ends with x); all of them when `parts` is empty."""
+def pick(steps, parts, absent=None):
+    """The steps whose text has any of `parts` ("x$": ends with x); all of them when `parts` is empty. A part that no step has is an
+    error, unless `absent` is a list: then it is added there and left out."""
     has = lambda s, p: s.endswith(p[:-1]) if p.endswith("$") else p in s  # noqa: E731
-    for p in parts or ():
+    for p in list(parts or ()):
         if not any(has(s, p) for s in steps):
+            if absent is not None:
+                absent.append(p)
+                parts = [q for q in parts if q != p]
+                continue
             raise ValueError(f"no step of the plan contains {p!r}; the steps are: " + "; ".join(steps or ["none"]))
-    return [s for s in steps if not parts or any(has(s, p) for p in parts)]
+    return [s for s in steps if not parts or any(has(s, p) for p in parts)] if parts or absent is None or not absent else []
 
 
-def run_steps(root, ws, steps, env=None, say=print):
-    """Run the steps in `root`. Returns (the step that failed or None, the end of its output)."""
-    for s in steps:
+def run_steps(root, ws, steps, env=None, say=print, cache=None, done=None):
+    """Run the steps in `root`; through the step cache in the folder `cache` if one is given. `done(later steps)` says when to stop early.
+    Returns (the step that failed or None, the end of its output)."""
+    import time
+    for k, s in enumerate(steps):
         argv = [a.replace("{iter}", str(ws)) for a in shlex.split(s)]
         argv[0] = sys.executable if argv[0] == "python3" else argv[0]
-        say(f"  {s}")
-        r = subprocess.run(argv, cwd=root, env={**os.environ, **(env or {})}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        if r.returncode:
-            return s, r.stdout[-3000:]
+        full, t = {**os.environ, **(env or {})}, time.monotonic()
+        if cache:
+            r, out = stepcache.run(cache, root, s, argv, full)
+        else:
+            r = subprocess.run(argv, cwd=root, env=full, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            out = r.stdout
+        say(f"  {s}  ({'kept' if r is None else f'{time.monotonic() - t:.0f} s'})")
+        if r is not None and r.returncode:
+            return s, out[-3000:]
+        if done and done(steps[k + 1:]):
+            if steps[k + 1:]:
+                say(f"  stopped early: the fault is caught, and no later step can change that ({len(steps) - k - 1} left out)")
+            break
     return None, ""
 
 
@@ -101,17 +168,25 @@ def change(it, root, name, value):
     f.write_text(sources.assign(f.read_text(), name, value))
 
 
-def run(db, it, name, changes=None, note="", steps=None, kind="try", must_fail=None, say=print, then=()):
+def run(db, it, name, changes=None, note="", steps=None, kind="try", must_fail=None, say=print, then=(), again=False, files=None):
     """Run the plan on the working tree with `changes` {name: value}, and the commands `then` after it, and keep what it gave.
     Returns the trial's row."""
+    if kind not in store.TRIAL_KINDS:
+        raise ValueError(f"a trial is one of {', '.join(store.TRIAL_KINDS)}, not {kind!r}")
     todo = ([] if then and not steps else pick(plan(it)["steps"], steps)) + list(then)
+    if kind in ("fault", "range", "impact"):
+        todo = without_figures(todo)
     if not todo:
         raise ValueError(f"{store.address(it)} has no plan: write its steps to {store.workspace(it) / 'cases/plan.json'} (see trials.py)")
     with scratch(it) as (root, ws):
         for k, v in (changes or {}).items():
             change(it, root, k, str(v))
+        for k, text in (files(root) if files else {}).items():  # whole files, such as checks put back as they were locked
+            (root / k).write_text(text)
         used = {f: store.put_object(root / f) for f in store.source_now(db, it) if (root / f).is_file()}
-        failed, log = run_steps(root, ws, todo, {"DRONESHIP_TRIAL": "1", "DRONESHIP_STORE": str(root / "report/store")}, say)
+        env = {"DRONESHIP_TRIAL": "1", "DRONESHIP_STORE": str(root / "report/store"), "DRONESHIP_CACHE": str(store.ROOT / "cache")}
+        failed, log = run_steps(root, ws, todo, env, say, None if again else store.ROOT / "cache/steps",
+                                (lambda later: caught(it, ws, must_fail, later)) if kind == "fault" else None)
         made = [f for f in sorted((ws / "results").rglob("*")) if f.is_file() and f.suffix in KEEP
                 and not store.SKIP_DIRS & set(f.relative_to(ws).parts)]
         for f in made:  # keep the text of the files each result names, to show later what changed
@@ -128,7 +203,7 @@ def run(db, it, name, changes=None, note="", steps=None, kind="try", must_fail=N
     return db.execute("SELECT * FROM trial WHERE id=?", (i,)).fetchone()
 
 
-def faults(db, it, only=None, say=print, again=False):
+def faults(db, it, only=None, say=print, again=False, jobs=JOBS):
     """Run the plan's faults. One that was caught is kept, unless `again`, until the fault or the check it tests changes: it shows what
     the check can see, which a change of the design seldom alters. Returns store.faults()."""
     store.refresh(db, it)  # store.faults() goes by the recorded plan
@@ -141,6 +216,7 @@ def faults(db, it, only=None, say=print, again=False):
     good = {}
     for r in store.faults(db, it):
         good[r["name"]] = good.get(r["name"], True) and r["caught"] and not r["stopped"] and not r["stale"]
+    todo = []
     for f in listed:
         t = runs.get(f["name"])
         same = t and (json.loads(t["changes"]), json.loads(t["must_fail"]), json.loads(t["steps"])) == (f.get("set") or {}, f["must_fail"], pick(steps, f.get("steps")))
@@ -148,12 +224,34 @@ def faults(db, it, only=None, say=print, again=False):
             if same and good.get(f["name"]) and not again:
                 say(f"{f['name']}: kept, neither the fault nor its check changed")
                 continue
-            say(f"{f['name']} (must fail {', '.join(f['must_fail'])})")
-            run(db, it, f["name"], f.get("set"), f.get("note", ""), f.get("steps"), "fault", f["must_fail"], say)
+            todo.append((f["name"], lambda tell, f=f: own_db(lambda d: (tell(f"must fail {', '.join(f['must_fail'])}"), run(
+                d, it, f["name"], f.get("set"), f.get("note", ""), f.get("steps"), "fault", f["must_fail"], tell, again=again)))))
+    pool(jobs, todo, say)
     return store.faults(db, it)
 
 
-def ranges(db, it, only=None, again=False, say=print, full=False):
+def impact(db, it, say=print, again=False):
+    """Run the plan with the checks as they were when the criteria were locked, on the design as it is now. Every criterion
+    whose value then differs from its present result is one that the changes to the checks reached. Returns store.impact()."""
+    changes = store.check_changes(db, it)
+    if not changes:
+        raise ValueError(f"the checks of {store.address(it)} have not changed since its criteria were locked")
+    say("put back as locked: " + "; ".join(f"{k} ({', '.join(v)})" for k, v in changes.items()))
+    run(db, it, "checks as locked", note=json.dumps({"changes": changes, "sha": {k: store.sha(store.REPO / k) for k in changes}}), kind="impact", say=say, again=again,
+        files=lambda root: store.locked_checks(db, it, root))
+    return store.impact(db, it)
+
+
+def own_db(f):
+    """f(a connection of its own): a thread's statements must not join another's transaction."""
+    db = store.connect()
+    try:
+        return f(db)
+    finally:
+        db.close()
+
+
+def ranges(db, it, only=None, again=False, say=print, full=False, jobs=JOBS):
     """Run the estimates of estimates.json at the ends of their ranges, by the shortcuts described in estimates.py or, with `full`, the plan
     at both ends of each. Then, for a criterion that only several of them together could overturn, or that calculated ones could, run the plan
     with all of those at their worse ends. A run that still holds is kept, unless `again`. Returns estimates.effects()."""
@@ -161,7 +259,8 @@ def ranges(db, it, only=None, again=False, say=print, full=False):
     steps, runs, done = plan(it)["steps"], {t["name"]: t for t in store.trials(db, it, "range")}, set()
     now = estimates.measured(db, it)
     files = list(dict.fromkeys(r["value"].split(":", 1)[0] for r in now.values()))
-    every = [e for e in estimates.listed(db, it) if not only or only in e["id"]]
+    only = [only] if isinstance(only, str) else only
+    every = [e for e in estimates.listed(db, it) if not only or any(o in e["id"] for o in only)]
     command = next((e["command"] for e in every if e["command"]), None)
 
     def holds(name, changes):
@@ -169,25 +268,40 @@ def ranges(db, it, only=None, again=False, say=print, full=False):
         sums = t is not None and estimates.calculated(t, command)
         return t is not None and not (full and sums) and not (again and name not in done) and not estimates.old(db, it, t, changes, [] if sums else files)
 
+    queue = []
+
     def at(name, changes, todo, then=()):
         if todo or then:
-            say(f"{name}: " + ", ".join(f"{k} = {v}" for k, v in changes.items()))
-            runs[name] = run(db, it, name, changes, steps=[s + "$" for s in todo], kind="range", say=say, then=then)
+            queue.append((name, lambda tell: (tell(", ".join(f"{k} = {v}" for k, v in changes.items())), own_db(lambda d: run(
+                d, it, name, changes, steps=[s + "$" for s in todo], kind="range", say=tell, then=then, again=again)))[1]))
             done.add(name)
+
+    def settle():
+        """Run what is queued, several at a time: what is decided next depends on it."""
+        names = [n for n, _ in queue]
+        runs.update(zip(names, pool(jobs, queue, say)))
+        queue.clear()
 
     def one(e, end):
         name, changes = f"{e['id']} {end}", e["ends"][end]
         if not holds(name, changes):
             if e["command"] and not full:
-                at(name, changes, pick(steps, e["calc"]), [e["command"]])
+                absent = []
+                todo = pick(steps, e["calc"], absent)
+                if absent:
+                    say(f"{name}: this plan has no step for {', '.join(absent)}; that part of the estimate is left out")
+                at(name, changes, todo, [e["command"]])
+            elif (todo := estimates.steps_of(e, steps)):
+                at(name, changes, todo)
             else:
-                at(name, changes, estimates.steps_of(e, steps))
+                say(f"{name}: this plan has none of its steps ({', '.join(e['steps'])}), so it is not run here")
 
     if not full:
         sums = [(f"{e['id']} {end}", c) for e in every if e["command"] for end, c in e["ends"].items()]
         if any(not holds(n, c) or estimates.calculated(runs[n], command) for n, c in sums):
             if again or estimates.miscalculated(db, it, runs.get(estimates.PRESENT), now):
                 at(estimates.PRESENT, {}, [], [command])
+                settle()
             if (wrong := estimates.miscalculated(db, it, runs[estimates.PRESENT], now)):
                 raise ValueError(f"{'; '.join(wrong)}. Mend the command, or run `tool ranges` with --full: {command}")
         for name, g in estimates.effects(db, it)["groups"].items():
@@ -195,6 +309,7 @@ def ranges(db, it, only=None, again=False, say=print, full=False):
             if len(members) == len(g["members"]) and (g["todo"] or again):  # with --only, its members alone
                 need = {s for e in members for s in estimates.steps_of(e, steps)}
                 at(f"group {name}", g["changes"], [s for s in steps if s in need])
+    settle()
     for _ in range(1 if full else 2):  # the second time for the other end, where the first one says that it matters
         rows = {r["id"]: r for r in estimates.effects(db, it)["estimates"]}
         for e in every:
@@ -202,11 +317,13 @@ def ranges(db, it, only=None, again=False, say=print, full=False):
             for end in e["ends"]:
                 if full or (not r["with"] and end in r["ran"] + r["missing"]):
                     one(e, end)
+        settle()
     if not only:
         for c in estimates.effects(db, it)["criteria"]:
             if c["passes"] and c["sum_fails"] and (not c["alone"] or c["calculated"]) and not holds(f"together {c['id']}", c["changes"]):
                 need = {s for e in every if e["id"] in dict(c["by"]) for s in estimates.steps_of(e, steps)}
                 at(f"together {c['id']}", c["changes"], [s for s in steps if s in need])
+        settle()
     return estimates.effects(db, it)
 
 

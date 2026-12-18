@@ -20,10 +20,11 @@ current directory. Run `tool <command> -h` for details.
   try ITER NAME [--set POD.wall=1.0]        run the plan on a variant in a scratch copy; nothing in the design changes
   trials ITER [NAME --restore DIR]          the variants tried, side by side; write one's design files to DIR
   faults ITER [--only TEXT] [--again]       put the plan's deliberate faults in a copy: each must fail its criterion
-  ranges ITER [--only ID] [--full]          test the ends of each estimate's range and rank what to measure
+  impact ITER [--list]                      run with the checks as locked: which criteria the changes to the checks reach
+  ranges ITER [--only ID]... [--full]        test the ends of each estimate's range and rank what to measure
   report check ITER                         list problems that would block a build
   report build ITER                         render report.json to ITER/<id>-report.pdf
-  report build PROJECT/PART/N [--out PDF]   render a store iteration to a PDF in its workspace
+  report build PROJECT/PART/N [--out PDF] [--full]  render a store iteration to a PDF; --full prints the detail open
   serve [--port 8765] [--host 0.0.0.0]      local web view of the store; open pages update live
   store import FOLDER PROJECT PART N        import an iteration folder into the document store
   show PROJECT/PART/N [--json]              an iteration from the store: what its parent left to do, criteria, verdict
@@ -479,11 +480,29 @@ def print_trials(db, it):
               + (f"  [{t['note']}]" if t["note"] else "") + (f"  stopped at {t['failed_step']}" if t["failed_step"] else ""))
 
 
+def cmd_impact(a):
+    import store
+    import trials
+    db, it = stored(a.iter)
+    r = store.impact(db, it) if a.list else trials.impact(db, it, lambda s: print(s, file=sys.stderr, flush=True), a.again)
+    if r is None:
+        sys.exit("no changes to the checks since locking, or no impact run yet")
+    for k, v in r["changes"].items():
+        print(f"changed since locking: {k} ({', '.join(v)})")
+    for i, was, now_ in r["moved"]:
+        print(f"moved  {i:16} as locked {was:>10} -> now {now_:>10}")
+    print(f"same   {len(r['same'])} criteria: {', '.join(r['same'])}")
+    if r.get("failed"):
+        print(f"as locked, the plan fails at: {r['failed']} (the criteria after it are not compared)")
+    if r["stale"]:
+        print(f"STALE: {r['stale']}; run `tool impact {a.iter}` again")
+
+
 def cmd_faults(a):
     import store
     import trials
     db, it = stored(a.iter)
-    fs = store.faults(db, it) if a.list else trials.faults(db, it, a.only, lambda s: print(s, file=sys.stderr, flush=True), a.again)
+    fs = store.faults(db, it) if a.list else trials.faults(db, it, a.only, lambda s: print(s, file=sys.stderr, flush=True), a.again, a.jobs or trials.JOBS)
     for f in fs:
         print(f"{'caught' if f['caught'] else 'MISSED':7} {f['criterion']:4} {f['now'] or '-':>8} -> {f['shown'] or 'no result':>9}  limit {f['limit']:12} {f['name']}"
               + (f"  (not the check of the present results: {'; '.join(f['stale'])})" if f["stale"] else "") + (f"  (stopped at {f['stopped']})" if f["stopped"] else ""))
@@ -497,7 +516,7 @@ def cmd_ranges(a):
     import estimates
     import trials
     db, it = stored(a.iter)
-    fx = estimates.effects(db, it) if a.list else trials.ranges(db, it, a.only, a.again, lambda s: print(s, file=sys.stderr, flush=True), a.full)
+    fx = estimates.effects(db, it) if a.list else trials.ranges(db, it, a.only, a.again, lambda s: print(s, file=sys.stderr, flush=True), a.full, a.jobs or trials.JOBS)
     if not fx["estimates"]:
         print(f"CAD/{it['project_id']}/estimates.json lists no estimates (format in report/estimates.py)")
         return
@@ -679,19 +698,24 @@ def cmd_block_list(a):
             print(json.dumps(body, indent=1, ensure_ascii=False))
 
 
-def cmd_review_add(a):
+def cmd_note_add(a):
     import store
     db, it = stored(a.iter)
-    problems = store.check(db, it)  # before the decision makes the iteration history
-    store.add_review(db, it, stdin_json(), kind="agent" if a.agent else "human")
-    emit({"iteration": store.address(it), "review": "added", **({"problems_when_reviewed": problems} if problems else {}), "url": store.url(it, "review")})
+    text = sys.stdin.read().strip()
+    data = json.loads(text) if text.startswith("{") else {"text": text}
+    if a.check:
+        data["checks"] = a.check
+    if a.abandoned:
+        data["abandoned"] = True
+    store.add_note(db, it, data, kind="agent" if a.agent else "human")
+    emit({"iteration": store.address(it), "note": "added", "url": store.url(it, "review")})
 
 
 def cmd_report_build(a):
     db, it = stored(a.iter)
     if it is not None:
         import web
-        print(web.build(db, it, a.out))
+        print(web.build(db, it, a.out, a.full))
         return
     import compose
     pdf, rows, v = compose.build(a.iter)
@@ -731,6 +755,9 @@ def cmd_show(a):
             print(f"  not met: {c['id']} {c['text']}: {c['shown'] or c['result']}, limit {c['limit']}")
         for e in up["open_estimates"]:
             print(f"  still an estimate: {e['quantity']} = {e['value']} ({e['source']})")
+    for i in out.get("items_left", []):
+        print(f"  left open, {i['kind']}{' for ' + i['part'] if i.get('part') else ''}: {i['text']}  [{i['id']}]")
+    if up or out.get("items_left"):
         print("this iteration:")
     show_reviews(out["reviews"])
     for r in out["criteria"]:
@@ -745,11 +772,8 @@ def cmd_show(a):
 
 
 def show_reviews(reviews):
-    if not any(r["kind"] == "human" for r in reviews):
-        print("  no human review")
     for r in reviews:
-        print(f"  {r['kind']} review: {r['decision']}" + "".join(
-            f"\n    {k.replace('_', ' ')}: {r[k]}" for k in ("changes", "criteria_comment") if r.get(k)))
+        print(f"  {'note' if r['kind'] == 'human' else 'agent note'}{' (abandoned)' if r['abandoned'] else ''}: {r['text']}")
 
 
 # ---------------------------------------------------------------- parser
@@ -877,15 +901,23 @@ def main():
     p = top.add_parser("faults", help="run the plan's deliberate faults; each must fail the criterion it names")
     p.add_argument("iter", help=ITER)
     p.add_argument("--only", help="only faults whose name contains this text")
-    p.add_argument("--again", action="store_true", help="also repeat those whose fault and check have not changed; do so before a review")
+    p.add_argument("--again", action="store_true", help="also repeat those whose fault and check have not changed, with no step kept from the cache; do so before a review")
+    p.add_argument("--jobs", type=int, help="how many run at a time; by default a quarter of the cores, at most 4")
     p.add_argument("--list", action="store_true", help="show the last results without running")
     p.set_defaults(fn=cmd_faults)
 
+    p = top.add_parser("impact", help="run the plan with the checks put back as they were locked; shows which criteria their changes reach")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("--again", action="store_true", help="run every step, none kept from the cache")
+    p.add_argument("--list", action="store_true", help="show the last impact run without running")
+    p.set_defaults(fn=cmd_impact)
+
     p = top.add_parser("ranges", help="run the plan with the estimates at the ends of their ranges (CAD/PROJECT/estimates.json)")
     p.add_argument("iter", help=ITER)
-    p.add_argument("--only", help="only estimates whose id contains this text")
+    p.add_argument("--only", action="append", help="only estimates whose id contains this text; repeat for several")
     p.add_argument("--again", action="store_true", help="also repeat runs that still hold")
     p.add_argument("--full", action="store_true", help="the whole plan at both ends of each: nothing calculated, grouped or left out")
+    p.add_argument("--jobs", type=int, help="how many run at a time; by default a quarter of the cores, at most 4")
     p.add_argument("--list", action="store_true", help="show the last results without running")
     p.set_defaults(fn=cmd_ranges)
 
@@ -896,6 +928,7 @@ def main():
     p = rp.add_parser("build")
     p.add_argument("iter", help=ITER)
     p.add_argument("--out", help="PDF path, for a store iteration (default: in its workspace)")
+    p.add_argument("--full", action="store_true", help="print the detail sections open (by default they print closed, as the web page shows them)")
     p.set_defaults(fn=cmd_report_build)
 
     p = top.add_parser("serve", help="web view of the store; pages update live")
@@ -932,7 +965,7 @@ def main():
                                    "prints what the parent left to do")
     p.add_argument("folder", help="the part's folder, CAD/PROJECT/PART (it must exist)")
     p.add_argument("--from", dest="from_", type=int, help="parent iteration number, for a branch "
-                   "(default: the newest one not rejected)")
+                   "(default: the newest one not abandoned)")
     p.add_argument("--root", action="store_true", help="start afresh, with no parent")
     p.add_argument("--source", help="CAD source of the part, relative to the repository")
     p.add_argument("--format", choices=["scad", "solidcraft"], help="format of --source")
@@ -984,11 +1017,13 @@ def main():
     p.add_argument("--full", action="store_true", help="print each block's keys")
     p.set_defaults(fn=cmd_block_list)
 
-    rv = top.add_parser("review", help="reviewer decisions").add_subparsers(dest="sub", required=True)
-    p = rv.add_parser("add", help="decision, criteria_comment, changes, reviewer, date as JSON on stdin")
+    rv = top.add_parser("note", help="notes on an iteration; going on is asking for the next one").add_subparsers(dest="sub", required=True)
+    p = rv.add_parser("add", help="the note's text on stdin (or JSON: text, reviewer, date)")
     p.add_argument("iter", help=ITER)
-    p.add_argument("--agent", action="store_true", help="the reviewer is an agent")
-    p.set_defaults(fn=cmd_review_add)
+    p.add_argument("--agent", action="store_true", help="the note is an agent's")
+    p.add_argument("--abandoned", action="store_true", help="a person marks a dead end: the next iteration does not follow it by default")
+    p.add_argument("--check", action="append", metavar="FILE", help="the note gives the reason this check file changed after locking; repeat for several")
+    p.set_defaults(fn=cmd_note_add)
 
     a = ap.parse_args()
     import sqlite3

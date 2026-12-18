@@ -19,6 +19,7 @@ from urllib.parse import unquote
 import compose
 import estimates
 import store
+import storedb
 from common import HERE, REF, format_value
 
 
@@ -40,16 +41,14 @@ class StoreDoc(compose.Doc):
 
 
 def parts_used(db, it):
-    """Rows of the "Parts used" table: one per dependency, flagged when a newer iteration was accepted."""
+    """Rows of the "Parts used" table: one per dependency, flagged when the part has a newer iteration."""
     rows = []
     for dep in store.dependencies(db, it):
         on = store.find(db, dep["iteration"])
-        rv = store.decision(db, on)
-        new = dep["newer_accepted"]
+        new = dep["newer"]
         rows.append([html.escape(dep["role"] or "—"), f'<a href="{dep["url"]}">{html.escape(dep["iteration"])}</a>',
                      compose.badge(compose.verdict(store.evaluate(db, on))),
-                     compose.badge(rv["decision"] if rv else "pending"),
-                     compose.badge("stale") + f" {html.escape(new)} accepted" if new else compose.badge("current")])
+                     compose.badge("stale") + f" {html.escape(new)} is newer" if new else compose.badge("current")])
     return rows
 
 
@@ -82,8 +81,8 @@ def behind(db, it):
             "rules": [(store.address(b), c) for b in store.builds_on(db, it) if (c := store.rule_changes(db, it, b))]}
 
 
-def render(db, it, img=""):
-    """Report HTML of a store iteration; figure URLs are `img` + path."""
+def render(db, it, img="", full=False):
+    """Report HTML of a store iteration; figure URLs are `img` + path; `full` opens the folded sections."""
     meta = json.loads(it["meta"])
     c = db.execute("SELECT * FROM criteria WHERE iteration_id=?", (it["id"],)).fetchone()
     up = store.parent(db, it)
@@ -92,6 +91,7 @@ def render(db, it, img=""):
                 "previous": store.address(up) if up else None}, **meta, id=store.address(it),
                blocks=[dict(json.loads(b["body"]), type=b["type"], key=b["key"]) for b in store.blocks(db, it)])
     d = StoreDoc(db, it, img)
+    d.expand = full
     said = behind(db, it)
     span = {e["id"]: estimates.span(e) for e in said["ranges"]["estimates"] if estimates.span(e)}
     for b in rep["blocks"]:
@@ -100,24 +100,24 @@ def render(db, it, img=""):
             a["tested"] = "; ".join(span[i] for i in ids if i in span)
     return compose.render(d, rep, json.loads(c["doc"]) if c else {"intent": "", "hypothesis": "", "criteria": []},
                           {"locked_at": c and c["locked_at"], "sha256": c and c["sha256"]},
-                          store.evaluate(db, it), store.decision(db, it) or {},
+                          store.evaluate(db, it), store.reviews(db, it),
                           lambda used: compose.provenance(used, lambda f: store.file_doc(db, it, f), str),
-                          f"report/tool report build {store.address(it)}", "<code>tool review add</code>",
+                          f"report/tool report build {store.address(it)}", "<code>tool note add</code>",
                           anchors=True, parts=parts_used(db, it),
                           compare=store.compare(db, it, up) if up else None, carried=store.carried(db, it), runs=store.notable(db, it),
-                          notes=store.warnings(db, it), trials=trial_summary(db, it), behind=said,
-                          advice=next(iter(store.reviews(db, it, "agent")), None))
+                          notes=store.warnings(db, it), trials=trial_summary(db, it), behind=said, views=store.views(db, it))
 
 
-def build(db, it, out=None):
-    """PDF of a store iteration: its files are checked out into the workspace, beside report.html."""
+def build(db, it, out=None, full=False):
+    """PDF of a store iteration: its files are checked out into the workspace, beside report.html. The detail sections
+    print closed, or open with `full`."""
     store.refresh(db, it)
     errs = store.check(db, it)
     if errs:
         raise SystemExit("cannot build:\n  " + "\n  ".join(errs))
     ws = store.checkout(db, it)
     page = ws / "report.html"
-    page.write_text(render(db, it))
+    page.write_text(render(db, it, full=full))
     pdf = Path(out).resolve() if out else ws / f"{store.address(it).replace('/', '-')}-report.pdf"
     compose.print_pdf(page, pdf)
     return pdf
@@ -200,13 +200,13 @@ def tree(db, project, part):
 
     def node(it):
         meta = json.loads(it["meta"])
-        rv = next(iter(store.reviews(db, it, "human") or store.reviews(db, it, "agent")), None)
+        gone = store.abandoned(db, it)
         kids = [c for c in its if c["parent_id"] == it["id"]]
         sub = " · ".join(x for x in (it["created"][:10], it["source_path"] and Path(it["source_path"]).name) if x)
         return (f'<li><a class="row" href="/{html.escape(store.address(it))}"><span class="n">{it["number"]}</span>'
                 f'<span class="t">{html.escape(meta.get("title") or "(untitled)")}<small>{html.escape(sub)}</small></span>'
                 f'{compose.badge(compose.verdict(store.evaluate(db, it)))}'
-                f'{" " + compose.badge(("review: " if rv["kind"] == "human" else "agent: ") + rv["decision"]) if rv else ""}</a>'
+                f'{" " + compose.badge("abandoned") if gone else ""}</a>'
                 + (f'<ul>{"".join(node(c) for c in kids)}</ul></li>' if len(kids) > 1  # branch: indent
                    else "</li>" + "".join(node(c) for c in kids)))                      # chain: stay level
     roots = "".join(node(it) for it in its if it["parent_id"] is None)
@@ -228,6 +228,8 @@ def report_page(db, it):
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"     # keeps a client's connection open between its statements (storedb.Connection)
+    disable_nagle_algorithm = True    # else each reply's body waits ~40 ms behind its headers for the client's delayed ACK
     def send(self, body, ctype="text/html; charset=utf-8", code=200):
         body = body.encode() if isinstance(body, str) else body
         self.send_response(code)
@@ -236,8 +238,24 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self):
+        if self.path.rstrip("/") != "/db":
+            return self.send(error(self.path, "Not found"), code=404)
+        req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        self.send(json.dumps(SESSIONS.handle(req)), "application/json")
+
+    def log_message(self, fmt, *args):
+        if not self.path.startswith("/db"):
+            super().log_message(fmt, *args)
+
     def do_GET(self):
-        db = store.connect()
+        db = storedb.InProcess(SESSIONS)
+        try:
+            self.get(db)
+        finally:
+            db.close()
+
+    def get(self, db):
         p = [unquote(s) for s in self.path.split("?")[0].strip("/").split("/")]
         try:
             if p == [""]:
@@ -270,6 +288,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
         self.end_headers()
         last = signature(db, it)
         try:
@@ -286,8 +305,27 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
-def serve(port, host="127.0.0.1"):
+SESSIONS = None
+
+
+def own():
+    """Make the server the owner of store.ROOT's database, as it is now, retiring the sessions of any store it served before."""
+    global SESSIONS
+    if SESSIONS is not None:
+        SESSIONS.close()
+    SESSIONS = storedb.Sessions(store.local_connect, store.ROOT)
+    store.local_connect().close()          # make or upgrade the database before anyone asks
+
+
+def server(port, host="127.0.0.1"):
+    """The store's server, not yet serving: the only owner of the database (storedb.py)."""
+    own()
     srv = ThreadingHTTPServer((host, port), Handler)
     srv.daemon_threads = True
+    return srv
+
+
+def serve(port, host="127.0.0.1"):
+    srv = server(port, host)
     print(f"http://{host}:{port}/  (store {store.ROOT})", flush=True)
     srv.serve_forever()

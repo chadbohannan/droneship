@@ -2,6 +2,11 @@
 comparison. Run: python3 -m unittest test_store (needs no CAD or solver tools)."""
 import datetime
 import json
+import math
+import os
+import sqlite3
+import threading
+import time
 import subprocess
 import sys
 import tempfile
@@ -12,6 +17,7 @@ import compose
 import estimates
 import sources
 import store
+import storedb
 import trials
 import web
 
@@ -20,6 +26,15 @@ CRITERIA = {"intent": "lighter", "hypothesis": "it is lighter", "criteria": [
      "unit": "g", "fmt": ".1f", "basis": "R0"},
     {"id": "C2", "text": "Gap", "value": "results/m.json:gap_mm", "op": ">=", "limit": 2, "limit_text": "≥ 2 mm",
      "unit": "mm", "fmt": ".1f", "basis": "R9"}]}
+
+
+SERVER = None   # the store's server, started by the first test and shared by all (Loop.serve)
+
+
+def tearDownModule():
+    if SERVER is not None:
+        SERVER.shutdown()
+        SERVER.server_close()
 
 
 class Loop(unittest.TestCase):
@@ -40,12 +55,30 @@ class Loop(unittest.TestCase):
         self.write("CAD/quad/unrelated.py", "x = 1\n")
         (self.repo / "CAD/craft/airframe").mkdir()
         store.ROOT.mkdir()
+        self.serve()
         self.db = store.connect()
         self.addCleanup(self.db.close)
+
+    def serve(self):
+        """Every connection goes through the store's server: one for all the tests (SERVER), owning this test's store."""
+        global SERVER
+        if SERVER is None:
+            SERVER = web.server(0)
+            threading.Thread(target=SERVER.serve_forever, daemon=True).start()
+        else:
+            web.own()
+        was = os.environ.get("DRONESHIP_URL")
+        os.environ["DRONESHIP_URL"] = f"http://127.0.0.1:{SERVER.server_address[1]}"
+        self.addCleanup(lambda: (web.SESSIONS.close(),
+                                 os.environ.pop("DRONESHIP_URL") if was is None else os.environ.__setitem__("DRONESHIP_URL", was)))
 
     def write(self, path, text):
         (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
         (self.repo / path).write_text(text)
+
+    def blocking(self, it):
+        """store.check() less the work the agent has left (not finished), which test_unfinished_work_blocks_a_hand_over covers."""
+        return [e for e in store.check(self.db, it) if not e.startswith("not finished: ")]
 
     def new(self, part="airframe", **kw):
         return store.new_iteration(self.db, "craft", part, **kw)
@@ -74,8 +107,12 @@ class Loop(unittest.TestCase):
             {"quantity": "Prop mass", "value": "5.5 g", "status": "measured", "source": "scale"}]})
         return store.find(self.db, store.address(it))
 
-    def review(self, it, decision, kind="human", **doc):
-        store.add_review(self.db, it, {"decision": decision, **doc}, kind=kind)
+    def note(self, it, text, kind="human", **doc):
+        store.add_note(self.db, it, {"text": text, **doc}, kind=kind)
+
+    def history(self, it):
+        """Make `it` history, as asking for the next iteration does."""
+        return store.new_iteration(self.db, it["project_id"], it["part_id"], parent=it["number"])
 
     # ---------------------------------------------------------------- carrying forward
 
@@ -85,14 +122,45 @@ class Loop(unittest.TestCase):
 
     def test_child_shows_what_the_parent_left(self):
         a = self.done(mass=590.0)
-        self.review(a, "revise", changes="move the servo inboard")
-        self.review(a, "accept", kind="agent")
+        self.note(a, "move the servo inboard")
+        self.note(a, "fine", kind="agent")
         up = store.show(self.db, store.address(self.new()))["from_parent"]
         self.assertEqual(up["iteration"], "craft/airframe/1")
-        self.assertEqual([(r["kind"], r["decision"]) for r in up["reviews"]], [("human", "revise"), ("agent", "accept")])
-        self.assertEqual(up["reviews"][0]["changes"], "move the servo inboard")
+        self.assertEqual([(r["kind"], r["text"]) for r in up["reviews"]], [("human", "move the servo inboard"), ("agent", "fine")])
         self.assertEqual([c["id"] for c in up["unmet_criteria"]], ["C1"])
         self.assertEqual([e["quantity"] for e in up["open_estimates"]], ["Servo mass"])
+
+    def test_open_items_must_be_answered_by_the_child_and_the_part_owed(self):
+        a = self.done()
+        store.add_block(self.db, a, "open", {"items": [
+            {"kind": "not checked", "text": "the glue's grip"},
+            {"kind": "owed", "part": "craft/boom", "text": "check the bulkhead with the wire's moment"}]})
+        self.assertEqual(self.blocking(a), [])
+        b = self.done()                                   # the child answers its parent's items, but not the one owed to the boom
+        self.assertEqual([i["id"] for i in store.unanswered(self.db, b)], ["craft/airframe/1#1"])
+        self.assertTrue(any("do not answer" in e and "#1" in e for e in self.blocking(b)))
+        store.add_block(self.db, b, "open", {"items": [{"from": "craft/airframe/1#1", "status": "carried", "how": "no glue data yet"}]})
+        self.assertEqual(self.blocking(b), [])
+        self.assertEqual([i["id"] for i in store.items_left(self.db, self.new())], ["craft/airframe/2#1"])   # carried: open again
+        boom = self.done(part="boom")
+        self.assertEqual([i["text"] for i in store.show(self.db, store.address(boom))["items_left"]], ["check the bulkhead with the wire's moment"])
+        store.add_block(self.db, boom, "open", {"items": [{"from": "craft/airframe/1#2", "status": "checked", "how": "B8"},
+                                                          {"from": "craft/airframe/1#9", "status": "checked", "how": "?"}]})
+        self.assertTrue(any("#9, which is not an item left" in e for e in self.blocking(boom)))
+        self.assertEqual(store.owed_to(self.db, self.new(part="boom")), [])   # answered by the part once, for all its later iterations
+        store.add_block(self.db, boom, "open", {"items": [{"kind": "owed", "text": "no part named"}]})
+        self.assertTrue(any("an owed one, and only it, the part" in e for e in self.blocking(boom)))
+
+    def test_figures_carry_labels_and_open_items_show(self):
+        a = self.done()
+        (store.workspace(a) / "results/a.png").write_bytes(b"png")
+        store.sync(self.db, a)
+        store.add_block(self.db, a, "figure", {"path": "results/a.png", "caption": "c",
+                                               "notes": [{"at": [30, 40], "text": "mass {{results/m.json:mass_g|.0f}} g"}]})
+        store.add_block(self.db, a, "open", {"items": [{"kind": "next", "text": "move the servo"}]})
+        page = web.report_page(self.db, a)
+        self.assertIn('style="left:30.0%;top:40.0%">mass 577 g</span>', page)
+        self.assertIn("move the servo", page)
 
     def test_measured_estimate_is_no_longer_open(self):
         self.done()
@@ -115,25 +183,25 @@ class Loop(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "intent and hypothesis"):
             store.lock_criteria(self.db, b)
 
-    def test_default_parent_skips_rejected(self):
+    def test_default_parent_skips_abandoned(self):
         a, b = self.done(), self.done()
         self.assertEqual(b["parent_id"], a["id"])
-        self.review(b, "reject")
+        with self.assertRaisesRegex(ValueError, "only a person"):
+            self.note(b, "dead end", kind="agent", abandoned=True)
+        self.note(b, "a dead end: the servo cannot reach", abandoned=True)
         self.assertEqual(self.new()["parent_id"], a["id"])
         self.assertIsNone(self.new(root=True)["parent_id"])
 
-    def test_newer_part_warns_and_only_a_person_accepts(self):
+    def test_newer_part_warns_unless_abandoned(self):
         j1 = self.done(part="joint")
         a = self.done()
         store.add_dependency(self.db, a, j1)
         j2 = self.done(part="joint")
-        self.review(j2, "accept", kind="agent")
-        self.assertIsNone(store.dependencies(self.db, a)[0]["newer_accepted"])
-        self.review(j2, "accept")
-        self.review(j2, "revise", kind="agent")  # advice does not undo the decision
-        self.assertEqual(store.dependencies(self.db, a)[0]["newer_accepted"], "craft/joint/2")
-        self.assertEqual(store.check(self.db, a), [])
-        self.assertTrue(any("newer and accepted" in w for w in store.warnings(self.db, a)))
+        self.assertEqual(store.dependencies(self.db, a)[0]["newer"], "craft/joint/2")
+        self.assertTrue(any("but craft/joint/2 is newer" in w for w in store.warnings(self.db, a)))
+        self.note(j2, "the coupling slips", abandoned=True)
+        self.assertIsNone(store.dependencies(self.db, a)[0]["newer"])
+        self.assertFalse(any("is newer" in w for w in store.warnings(self.db, a)))
 
     # ---------------------------------------------------------------- snapshots and comparison
 
@@ -162,7 +230,7 @@ class Loop(unittest.TestCase):
         joint = self.done(part="joint")
         store.add_dependency(self.db, self.new(), joint)
         self.write("CAD/craft/params.py", "limit = 1\n")  # the next part's design must not disturb it
-        self.assertEqual((store.refresh(self.db, joint), store.check(self.db, joint)), ([], []))
+        self.assertEqual((store.refresh(self.db, joint), self.blocking(joint)), ([], []))
         self.assertIn("580", store.source_text(self.db, joint)["CAD/craft/params.py"])
 
     def test_compare(self):
@@ -195,17 +263,17 @@ class Loop(unittest.TestCase):
 
     def test_changed_source_puts_results_out_of_date(self):
         a = self.done()
-        self.assertEqual(store.check(self.db, a), [])
+        self.assertEqual(self.blocking(a), [])
         self.write("CAD/craft/params.py", "limit = 580.0  # a comment\n\nB = {'tray': {'gps': (20.0, [0, 0, 70])}}\n")
-        self.assertEqual(store.check(self.db, a), [])  # changes nothing that could matter
+        self.assertEqual(self.blocking(a), [])  # changes nothing that could matter
         self.write("CAD/craft/params.py", "limit = 580.0\nB = {'tray': {'gps': (40.0, [0, 0, 70])}}\n")
         s = store.show(self.db, store.address(a))
         self.assertEqual((s["verdict"], {c["result"] for c in s["criteria"]}), ("inconclusive", {"out of date"}))
         self.assertTrue(any("C1, C2: results/m.json is out of date: CAD/craft/params.py changed (B.tray.gps)" in p for p in s["problems"]))
         store.refresh(self.db, a)  # a newer snapshot does not hide it
-        self.assertEqual(len(store.check(self.db, a)), 1)
+        self.assertEqual(len(self.blocking(a)), 1)
         self.results(a, mass_g=597.0, gap_mm=3.0)
-        self.assertEqual(store.check(self.db, a), [])
+        self.assertEqual(self.blocking(a), [])
 
     def test_out_of_date_follows_results_made_from_results(self):
         a = self.done()
@@ -214,16 +282,16 @@ class Loop(unittest.TestCase):
         (ws / "results/solve.json").write_text(made({"CAD/craft/gen.py": store.sha(self.repo / "CAD/craft/gen.py")}))
         (ws / "results/m.json").write_text(made({"results/solve.json": store.sha(ws / "results/solve.json")}, mass_g=1.0, gap_mm=3.0))
         store.sync(self.db, a)
-        self.assertEqual(store.check(self.db, a), [])
+        self.assertEqual(self.blocking(a), [])
         self.write("CAD/craft/gen.py", "import json\nimport params\nx = 2\n")
-        self.assertIn("CAD/craft/gen.py changed", store.check(self.db, a)[0])
+        self.assertIn("CAD/craft/gen.py changed", self.blocking(a)[0])
 
     def test_result_must_name_its_inputs(self):
         a = self.done()
         self.results(a, mass_g=577.0, gap_mm=3.0, inputs={"tray": "0" * 64})
-        self.assertIn("does not name the files", store.check(self.db, a)[0])
-        self.review(a, "accept")  # history: told, but not blocked or rejudged
-        self.assertEqual((store.check(self.db, a), store.show(self.db, store.address(a))["verdict"]), ([], "supported"))
+        self.assertIn("does not name the files", self.blocking(a)[0])
+        self.history(a)  # history: told, but not blocked or rejudged
+        self.assertEqual((self.blocking(a), store.show(self.db, store.address(a))["verdict"]), ([], "supported"))
 
     def test_every_run_is_kept(self):
         a = self.done(gap=1.0)
@@ -247,7 +315,7 @@ class Loop(unittest.TestCase):
         self.results(a, mass_g=577.0, gap_mm=3.0)
         self.assertIn("C2: the check changed after it gave 1.5 (fail); it then gave 3.0 (pass): CAD/craft/params.py (CARRIED.pin)",
                       store.warnings(self.db, a))
-        self.assertEqual(store.check(self.db, a), [])
+        self.assertEqual(self.blocking(a), [])
 
     def test_check_script_in_the_workspace(self):
         a = self.done()
@@ -258,6 +326,27 @@ class Loop(unittest.TestCase):
             self.results(a, mass_g=577.0, gap_mm=gap, inputs={"cases/fit.py": store.sha(script)})
         said = [w for w in store.warnings(self.db, a) if "the check changed" in w]
         self.assertEqual(said, ["C2: the check changed after it gave 1.0 (fail); it then gave 3.0 (pass): cases/fit.py (allowance)"])
+
+    def test_one_change_of_the_checks_is_one_line(self):
+        a = self.new()
+        store.set_criteria(self.db, a, json.dumps(CRITERIA))
+        store.lock_criteria(self.db, a)
+        self.write("CAD/craft/gen.py", "import json\nimport params\ntolerance = 9\n")
+        self.results(a, mass_g=577.0, gap_mm=3.0)
+        said = [w for w in store.warnings(self.db, a) if "between locking and the first run" in w]
+        self.assertEqual(len(said), 1, said)  # not one line per criterion
+        self.assertIn("2 criteria may depend on it (C1, C2)", said[0])
+        self.assertIn("2 pass", said[0])
+
+    def test_unfinished_work_blocks_a_hand_over(self):
+        a = self.done()
+        self.assertTrue(any(e.startswith("not finished: nothing shows that") for e in store.check(self.db, a)))
+        self.assertTrue(store.for_agent(next(w for w in store.warnings(self.db, a) if "can fail" in w)))
+        page = web.report_page(self.db, a)
+        self.assertIn("Not finished", page)
+        self.assertLess(page.index("Not finished"), page.index("3. Notes"))
+        self.history(a)  # history: what is left is no longer the agent's to do
+        self.assertFalse(any(e.startswith("not finished: ") for e in store.check(self.db, a)))
 
     def test_check_changed_between_locking_and_first_run_is_flagged(self):
         a = self.new()
@@ -270,17 +359,23 @@ class Loop(unittest.TestCase):
     def test_estimates_cannot_vanish(self):
         a = self.done()
         b = self.done()  # lists Servo mass again
-        self.assertEqual((b["parent_id"], store.check(self.db, b)), (a["id"], []))
+        self.assertEqual((b["parent_id"], self.blocking(b)), (a["id"], []))
         key = next(x["key"] for x in store.blocks(self.db, b) if x["type"] == "assumptions")
         item = {"quantity": "Prop mass", "value": "5.5 g", "status": "measured", "source": "scale"}
         store.edit_block(self.db, b, key, {"items": [item]})
-        self.assertIn("do not mention: Servo mass", store.check(self.db, b)[0])
+        self.assertIn("do not mention: Servo mass", self.blocking(b)[0])
         gone = {"quantity": "Servo mass", "value": "", "status": "dropped", "source": ""}
         with self.assertRaisesRegex(ValueError, "say why"):
             store.edit_block(self.db, b, key, {"items": [item, gone]})
         store.edit_block(self.db, b, key, {"items": [item, {**gone, "source": "no servo in this version"}]})
-        self.assertEqual(store.check(self.db, b), [])
+        self.assertEqual(self.blocking(b), [])
         self.assertEqual(store.carried(self.db, self.new())["open_estimates"], [])
+
+    def test_the_record_keeping_modules_are_not_inputs(self):
+        import evidence
+        # a result written before the store was reached, as a trial without figures writes it, must name the same code as one after
+        for n in ("store", "storedb", "evidence", "compose", "web"):
+            self.assertIn(store.HERE / f"{n}.py", evidence.OWN)
 
     def test_evidence_records_what_the_script_loaded(self):
         a = self.new()
@@ -313,20 +408,67 @@ evidence.write({str(out)!r}, "run.py", mass_g=float(sys.argv[1]), gap_mm=3.0)
 
     # ---------------------------------------------------------------- pages
 
+    def test_an_assembly_is_shown_from_two_directions(self):
+        views = [{"path": f"results/v{i}.png", "caption": f"view {i}"} for i in (1, 2, 3)]
+        self.write("CAD/craft/requirements.json", json.dumps({"views": views, "requirements": []}))
+        a = self.done()
+        self.assertTrue(any("from 0 directions, at least 2 needed" in e for e in store.check(self.db, a)))
+        made = json.loads((store.workspace(a) / "results/m.json").read_text())
+        for i in (1, 2):
+            png = store.workspace(a) / f"results/v{i}.png"
+            png.write_bytes(b"\x89PNG")
+            Path(f"{png}.json").write_text(json.dumps({**made, "tool": "draw"}))
+        store.sync(self.db, a)
+        self.assertFalse(any("direction" in e for e in store.check(self.db, a)))
+        page = web.report_page(self.db, a)
+        self.assertIn('<div class="views">', page)
+        self.assertLess(page.index("view 2"), page.index("2. Results"))  # first, under the summary
+        self.assertNotIn("view 3", page)  # not drawn: not shown
+        store.add_block(self.db, a, "figure", {"path": "results/v1.png", "caption": "mine"})
+        self.assertNotIn("view 1", web.report_page(self.db, a))  # the author's own figure is not repeated
+
+    def test_a_part_shows_its_own_subassembly_from_two_directions(self):
+        a = self.done()
+        (store.workspace(a) / "cases").mkdir(exist_ok=True)
+        plan = {"steps": [], "views": [{"path": f"results/fig/p{i}.png", "caption": f"part view {i}"} for i in (1, 2)]}
+        (store.workspace(a) / "cases/plan.json").write_text(json.dumps(plan))
+        store.sync(self.db, a)
+        self.assertTrue(any("the part's subassembly from 0 directions, at least 2 needed: run the plan" in e for e in store.check(self.db, a)))
+        made = json.loads((store.workspace(a) / "results/m.json").read_text())
+        (store.workspace(a) / "results/fig").mkdir()
+        for i in (1, 2):
+            png = store.workspace(a) / f"results/fig/p{i}.png"
+            png.write_bytes(b"\x89PNG")
+            Path(f"{png}.json").write_text(json.dumps({**made, "tool": "draw"}))
+        store.sync(self.db, a)
+        self.assertFalse(any("direction" in e for e in store.check(self.db, a)))
+        page = web.report_page(self.db, a)
+        self.assertIn("The part&#x27;s subassembly", page.replace("'", "&#x27;"))
+        self.assertLess(page.index("part view 2"), page.index("2. Results"))
+
     def test_pages_render(self):
         a = self.done(mass=590.0)
-        self.review(a, "revise", changes="use <b> bolts")
-        self.review(a, "accept", kind="agent", changes="fine")
+        self.note(a, "use <b> bolts")
+        self.note(a, "fine", kind="agent")
         b = self.new()  # draft criteria, no meta, no results
         page = web.report_page(self.db, b)
         for text in ("Carried from iteration 1", "use &lt;b&gt; bolts", "they are not locked yet", "Still estimates"):
             self.assertIn(text, page)
         page = web.report_page(self.db, a)
-        self.assertIn("review", page)
-        self.assertIn("An agent reviewed this iteration", page)
+        self.assertIn("Agent", page)
+        self.assertIn("use &lt;b&gt; bolts", page)
         self.assertNotIn("Carried from", page)
         web.tree(self.db, "craft", "airframe")
         web.report_page(self.db, self.new(part="empty"))
+
+    def test_the_report_leads_with_the_verdict_and_folds_the_detail(self):
+        a = self.done(mass=590.0)
+        page = web.report_page(self.db, a)
+        order = [page.index(s) for s in ("1. Summary", "2. Results", "3. Notes", "Intent, hypothesis and criteria", "Provenance")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn('<details class="more"><summary><h2>', page)
+        self.assertNotIn("<details class=\"more\" open>", page)
+        self.assertIn('<details class="more" open>', web.render(self.db, a, full=True))
 
     # ---------------------------------------------------------------- requirements of the project
 
@@ -395,7 +537,7 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         self.assertEqual([(r["id"], r["result"], r["shown"]) for r in store.starting_point(self.db, it)],
                          [("craft-mass", "pass", "577.0"), ("craft-fit", "fail", "900.0")])
         self.assertTrue(any("failed craft requirement craft-fit when work" in w for w in store.warnings(self.db, it)))
-        self.assertIn("C1, C2: results/m.json is out of date: it was made before the criteria were locked. Run it again", store.check(self.db, it))
+        self.assertIn("C1, C2: results/m.json is out of date: it was made before the criteria were locked. Run it again", self.blocking(it))
         self.assertEqual(store.show(self.db, store.address(it))["verdict"], "inconclusive")
         self.measure(it)
         self.assertEqual(store.show(self.db, store.address(it))["verdict"], "refuted")
@@ -421,16 +563,26 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         self.assertEqual([(r["name"], r["old"], r["new"]) for r in store.rule_changes(self.db, pod, joint)],
                          [("EXEMPT", "('axle',)", "('axle', 'boss')")])  # the wall is design
         said = " ".join(store.warnings(self.db, pod))
-        self.assertIn("craft/joint/1, which no person has reviewed", said)
         self.assertIn("the checks differ from those of craft/joint/1: CAD/craft/params.py (EXEMPT)", said)
         page = web.report_page(self.db, pod)
-        for text in ("Checks changed since craft/joint/1", "Estimates in the parts used", "Before you decide"):
+        for text in ("Checks changed since craft/joint/1", "Estimates in the parts used"):
             self.assertIn(text, page)
         store.add_block(self.db, pod, "assumptions", {"items": [
             {"quantity": "Servo mass", "value": "14 g", "status": "measured", "source": "scale"}]})
         self.assertEqual(store.inherited_estimates(self.db, pod), [])
-        self.review(joint, "accept")
-        self.assertFalse(any("no person has reviewed" in w for w in store.warnings(self.db, pod)))
+        self.assertFalse(any("reviewed" in w for w in store.warnings(self.db, pod)))  # a part used needs no approval
+
+    def test_a_child_uses_the_newest_iteration_of_each_part(self):
+        j1 = self.done(part="joint")
+        pod = self.new(part="pod")
+        store.add_dependency(self.db, pod, j1)
+        self.new(part="joint")
+        self.assertTrue(any("but craft/joint/2 is newer" in w and store.for_agent(w) for w in store.warnings(self.db, pod)))
+        store.add_dependency(self.db, pod, store.find(self.db, "craft/joint/2"))
+        said = " ".join(store.warnings(self.db, pod))
+        self.assertNotIn("is newer", said)
+        child = store.new_iteration(self.db, "craft", "pod")
+        self.assertEqual([d["iteration"] for d in store.dependencies(self.db, child)], ["craft/joint/2"])
 
     # ---------------------------------------------------------------- trials and faults
 
@@ -447,6 +599,39 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
 
     def run_trial(self, it, name, changes=None, **kw):
         return trials.run(self.db, it, name, changes, say=lambda s: None, **kw)
+
+    def test_a_changed_check_is_run_as_locked_and_needs_a_reason(self):
+        rules = "CHECK_RULES = ('limit',)\nlimit = {}\nB = {{'tray': {{'wall': 0.0}}}}\n"
+        it = self.tried_with(rules.format(580.0))
+        self.write("CAD/craft/params.py", rules.format(590.0).replace("0.0}", "0.0, 'x': 1}"))  # the design changes too
+        self.measure(it)
+        said = store.warnings(self.db, it)
+        self.assertTrue(any("Which criteria that reaches is not known" in w and "`tool impact" in w for w in said), said)
+        self.assertTrue(store.for_agent(next(w for w in said if "no reason given" in w and "params.py" in w)))
+        r = trials.impact(self.db, it, say=lambda s: None)
+        self.assertEqual([m[0] for m in r["moved"]], ["C1"])  # only the mass reads the limit
+        self.assertIsNone(r["stale"])
+        self.assertIn("B", (self.repo / "CAD/craft/params.py").read_text())  # the working tree is left alone
+        said = store.warnings(self.db, it)
+        self.assertTrue(any("Run as locked, it moves C1" in w for w in said), said)
+        self.assertIsNone(store.impact(self.db, it)["failed"])
+        for k in store.check_changes(self.db, it):
+            store.add_note(self.db, it, {"text": "the limit was wrong", "checks": [k]}, kind="agent")
+        self.assertFalse(any("no reason given" in w for w in store.warnings(self.db, it)))
+        with self.assertRaisesRegex(ValueError, "no check rules changed"):
+            store.add_note(self.db, it, {"text": "x", "checks": ["CAD/craft/requirements.json"]}, kind="agent")
+        self.write("CAD/craft/params.py", rules.format(595.0))
+        said = store.warnings(self.db, it)
+        self.assertTrue(any("changed again" in w for w in said), said)
+        self.assertTrue(any("no reason given" in w and "params.py" in w for w in said))
+
+    def test_revert_puts_back_only_the_check(self):
+        old = "X = 1\nlim = 5\ndef check():\n    return lim\n\nif __name__ == '__main__':\n    print(check())\n"
+        now_ = "X = 2\nlim = 9\ndef check():\n    return lim * 2\ndef extra():\n    pass\n\nif __name__ == '__main__':\n    print(check())\n"
+        got = sources.revert(now_, old, ["lim", "check", "extra"])
+        self.assertEqual(got, "X = 2\nlim = 5\ndef check():\n    return lim\n\nif __name__ == '__main__':\n    print(check())\n")
+        with self.assertRaises(ValueError):
+            sources.revert(now_, old, ["(script)"])
 
     def test_a_trial_leaves_the_design_and_results_alone(self):
         it = self.tried()
@@ -474,6 +659,22 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         with self.assertRaisesRegex(ValueError, "no value named B.tray.roof"):
             self.run_trial(it, "x", {"B.tray.roof": "1"})
 
+    def test_a_caught_fault_stops_early(self):
+        it = self.tried()
+        self.write("CAD/craft/late.py", "raise SystemExit('a later step ran')\n")
+        plan = store.workspace(it) / "cases/plan.json"
+        plan.parent.mkdir(exist_ok=True)
+        plan.write_text(json.dumps({"steps": ["python3 CAD/craft/measure.py {iter}", "python3 CAD/craft/late.py"],
+                                    "faults": [{"name": "heavy", "set": {"limit": "700.0"}, "must_fail": ["C1"]}]}))
+        said = []
+        got = [f for f in trials.faults(self.db, it, say=said.append, jobs=1) if f["name"] == "heavy"]
+        self.assertEqual([(f["caught"], f["stopped"]) for f in got], [(True, None)])  # late.py never ran
+        self.assertTrue(any("stopped early" in s for s in said))
+        plan.write_text(json.dumps({"steps": ["python3 CAD/craft/measure.py {iter}", "python3 CAD/craft/late.py"],
+                                    "faults": [{"name": "light", "set": {"limit": "581.0"}, "must_fail": ["C1"]}]}))
+        got = [f for f in trials.faults(self.db, it, say=lambda s: None, jobs=1) if f["name"] == "light"]
+        self.assertEqual([f["stopped"] for f in got], ["python3 CAD/craft/late.py"])  # not caught: it goes on
+
     def test_a_trial_can_be_restored(self):
         it = self.tried()
         self.run_trial(it, "light", {"limit": "500.0"})
@@ -489,10 +690,10 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         self.assertEqual(store.never_failed(self.db, it), ["C1", "C2"])
         fault("581.0")
         self.assertEqual([(f["shown"], f["caught"]) for f in trials.faults(self.db, it, say=lambda s: None)], [("578.0", False), ("30.0", True)])
-        self.assertTrue(any('"heavy" was not caught' in p for p in store.check(self.db, it)))
+        self.assertTrue(any('"heavy" was not caught' in p for p in self.blocking(it)))
         fault("700.0")
         self.assertEqual([(f["shown"], f["now"], f["caught"]) for f in trials.faults(self.db, it, say=lambda s: None)], [("697.0", "577.0", True), ("30.0", "0.0", True)])
-        self.assertFalse(any("not caught" in p for p in store.check(self.db, it)))
+        self.assertFalse(any("not caught" in p for p in self.blocking(it)))
         self.assertEqual(store.never_failed(self.db, it), ["C2"])
         self.MEASURE = self.MEASURE.replace("P.limit - 3", "P.limit - 4")
         self.measure(it)  # the check is another one now
@@ -551,6 +752,12 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         for text in ("Estimates at the ends of their ranges", "1 estimate could overturn it", "overturned", "All estimates at once"):
             self.assertIn(text, page)
 
+    def test_an_estimate_whose_steps_the_plan_lacks_is_named(self):
+        it = self.estimated({"id": "battery", "low": 4, "high": 8, "sets": ["M.a"], "steps": ["other.py"]})
+        said = []
+        trials.ranges(self.db, it, say=said.append)
+        self.assertTrue(any("this plan has none of its steps (other.py)" in s for s in said))
+
     def test_estimates_that_only_fail_together_are_run_together(self):
         it = self.estimated({"id": "battery", "low": 4, "high": 12, "sets": ["M.a"]}, {"id": "motor", "low": 2, "high": 14, "sets": ["M.b.0"]})
         fx = trials.ranges(self.db, it, say=lambda s: None)
@@ -581,6 +788,8 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         self.assertEqual(stale(), ["another range"])
         go()
         self.assertEqual(runs(), 7)  # only the end that moved
+        trials.ranges(self.db, it, only=["nothing", "mot"], say=lambda s: None)  # --only repeated: any of them
+        self.assertEqual(runs(), 7)
 
     CALC = """import json, os, sys
 from pathlib import Path
@@ -632,7 +841,7 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
         self.assertEqual(self.ranged(it)[1], [])
         it = self.estimated({**one, "id": "battery", "high": 8, "sets": ["M.a"]}, {**one, "id": "motor", "high": 11, "sets": ["M.b.0"]})
         fx, ran = self.ranged(it)
-        self.assertEqual((ran, fx["motor"]["with"]), (["group g", "battery high", "motor high"], []))
+        self.assertEqual((ran[0], sorted(ran[1:]), fx["motor"]["with"]), ("group g", ["battery high", "motor high"], []))  # ends at once
         self.assertAlmostEqual(fx["motor"]["used"], 5 / 12)
         self.assertEqual(self.ranged(it)[1], [])
 
@@ -645,7 +854,7 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
         self.write("CAD/craft/estimates.json", json.dumps({**doc, "calc": "python3 CAD/craft/sums.py {iter}"}))
         self.write("CAD/craft/sums.py", self.CALC)
         fx, ran = self.ranged(it)
-        self.assertEqual(ran, ["calculated", "motor low", "motor high"])
+        self.assertEqual((ran[0], sorted(ran[1:])), ("calculated", ["motor high", "motor low"]))
         self.assertEqual((fx["motor"]["effects"][0]["shown"], fx["motor"]["calculated"], fx["motor"]["stale"]), ("592.0", ["C1"], []))
         self.assertEqual(self.ranged(it)[1], [])
         self.write("CAD/craft/sums.py", self.CALC.replace("- 3", "- 4"))
@@ -654,7 +863,7 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
         with self.assertRaisesRegex(ValueError, "the calculation gives C1 = 567, the checks 568"):
             self.ranged(it)
         fx, ran = self.ranged(it, full=True)
-        self.assertEqual((ran, fx["motor"]["calculated"], fx["motor"]["stale"]), (["motor low", "motor high"], [], []))
+        self.assertEqual((sorted(ran), fx["motor"]["calculated"], fx["motor"]["stale"]), (["motor high", "motor low"], [], []))  # ends at once
 
     def test_caught_faults_are_kept_until_the_fault_or_its_check_changes(self):
         it = self.tried_with("CHECK_RULES = ()\nlimit = 580.0\nB, c = {'tray': {'wall': 0.0}}, 1\n")  # the fault's value shares a line
@@ -714,12 +923,12 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
                                        (c("between", [30, 50]), 34, 42, 0.5), (c("<=", 0), 0, 0, 0), (c("<=", 0), 0, 3, float("inf"))):
             self.assertAlmostEqual(estimates.used(crit, was, then), share)
 
-    def test_a_store_from_before_ranges_is_upgraded(self):
+    def test_a_store_that_listed_trial_kinds_is_upgraded(self):
         it = self.tried()
         self.run_trial(it, "light", {"limit": "500.0"})
         old = self.db.execute("SELECT sql FROM sqlite_master WHERE name='trial'").fetchone()["sql"]
         self.db.execute("PRAGMA foreign_keys = OFF")
-        self.db.execute("CREATE TABLE t " + old[old.index("("):].replace(", 'range'", ""))
+        self.db.execute("CREATE TABLE t " + old[old.index("("):].replace("kind TEXT NOT NULL,", "kind TEXT NOT NULL CHECK (kind IN ('try', 'fault')),"))
         for s in ("INSERT INTO t SELECT * FROM trial", "DROP TABLE trial", "ALTER TABLE t RENAME TO trial"):
             self.db.execute(s)
         self.db.commit()
@@ -728,6 +937,10 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
         self.addCleanup(self.db.close)
         self.assertEqual([r["shown"] for r in store.trial_rows(self.db, it, store.trials(self.db, it)[0])][0], "497.0")
         self.run_trial(it, "r", kind="range")
+        self.run_trial(it, "i", kind="impact")
+        self.assertNotIn("CHECK", self.db.execute("SELECT sql FROM sqlite_master WHERE name='trial'").fetchone()["sql"])
+        with self.assertRaisesRegex(ValueError, "not 'faults'"):
+            self.run_trial(it, "typo", kind="faults")
         self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
     def test_plan_carries_to_the_next_iteration(self):
@@ -743,6 +956,69 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
         self.assertEqual((trials.pick(steps, ["a.py$"]), trials.pick(steps, ["a.py"])), (steps[:1], steps[:2]))
         with self.assertRaisesRegex(ValueError, "no step of the plan"):
             trials.pick(steps, ["b.py"])
+        absent = []  # ranges: a step of another part's plan is left out, not an error
+        self.assertEqual((trials.pick(steps, ["b.py", "a.py$"], absent), absent), (steps[:1], ["b.py"]))
+        absent = []
+        self.assertEqual((trials.pick(steps, ["b.py"], absent), absent), ([], ["b.py"]))
+
+    # ---------------------------------------------------------------- the store's server
+
+    def test_writers_take_turns_through_the_server(self):
+        a, b = store.connect(), store.connect()
+        self.addCleanup(a.close), self.addCleanup(b.close)
+        a.execute("CREATE TABLE n (v INTEGER)")
+        a.commit()
+        a.execute("INSERT INTO n VALUES (1)")          # a is inside a transaction: b must wait for it, not fail
+        done = []
+        t = threading.Thread(target=lambda: (b.execute("INSERT INTO n VALUES (2)"), b.commit(), done.append(1)))
+        t.start()
+        time.sleep(0.5)
+        self.assertEqual(done, [])
+        a.commit()
+        t.join(10)
+        self.assertEqual((done, sorted(r[0] for r in a.execute("SELECT v FROM n"))), ([1], [1, 2]))
+        with self.assertRaises(sqlite3.IntegrityError):  # errors come back as sqlite3's, and `with` rolls back
+            with a:
+                a.execute("INSERT INTO project (id) VALUES ('p')")
+                a.execute("INSERT INTO project (id) VALUES ('p')")
+        self.assertEqual(a.execute("SELECT COUNT(*) FROM project").fetchone()[0], 0)
+        row = a.execute("SELECT 1 AS one, 'x' AS two").fetchone()
+        self.assertEqual((row["two"], row[0], row.keys(), dict(row)), ("x", 1, ["one", "two"], {"one": 1, "two": "x"}))
+
+    def test_an_idle_transaction_is_rolled_back(self):
+        was = storedb.IDLE_S
+        storedb.IDLE_S = 0.3
+        self.addCleanup(setattr, storedb, "IDLE_S", was)
+        self.db.close()
+        web.own()                      # sessions whose reaper starts with the short limit
+        a, b = store.connect(), store.connect()
+        self.addCleanup(b.close)
+        a.execute("INSERT INTO project (id) VALUES ('gone')")   # and never commits, as a process that died
+        b.execute("INSERT INTO project (id) VALUES ('kept')")
+        b.commit()
+        self.assertEqual([r[0] for r in b.execute("SELECT id FROM project")], ["kept"])
+        with self.assertRaisesRegex(sqlite3.OperationalError, "lost this connection"):
+            a.execute("SELECT 1")
+
+    def test_a_server_for_another_store_is_refused(self):
+        with self.assertRaisesRegex(sqlite3.OperationalError, "serves"):
+            storedb.connect(store.ROOT.parent / "elsewhere")
+
+    def test_the_server_starts_when_none_answers(self):
+        import socket
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        root = store.ROOT.parent / "own"
+        was = os.environ["DRONESHIP_URL"]
+        os.environ["DRONESHIP_URL"] = f"http://127.0.0.1:{port}"
+        self.addCleanup(os.environ.__setitem__, "DRONESHIP_URL", was)
+        db = storedb.connect(root)
+        self.addCleanup(lambda: subprocess.run(["pkill", "-f", f"tool serve --port {port}"]))
+        db.execute("INSERT INTO project (id) VALUES ('p')")
+        db.commit()
+        db.close()
+        self.assertEqual(sqlite3.connect(root / "droneship.db").execute("SELECT id FROM project").fetchall(), [("p",)])
 
     # ---------------------------------------------------------------- figures
 
@@ -755,11 +1031,11 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
         store.sync(self.db, a)
         store.add_block(self.db, a, "figure", {"path": "results/a.png", "caption": "c"})
         key = store.add_block(self.db, a, "figure", {"path": "results/photo.png", "caption": "c"})
-        self.assertEqual([p[:35] for p in store.check(self.db, a)], [f"{key}: figure results/photo.png cannot"[:35]])
+        self.assertEqual([p[:35] for p in self.blocking(a)], [f"{key}: figure results/photo.png cannot"[:35]])
         store.edit_block(self.db, a, key, {"path": "results/photo.png", "caption": "c", "source": "photo of the printed part"})
-        self.assertEqual(store.check(self.db, a), [])
+        self.assertEqual(self.blocking(a), [])
         self.write("CAD/craft/gen.py", "import json\nimport params\nx = 2\n")
-        self.assertTrue(any("figure results/a.png is out of date: CAD/craft/gen.py changed" in p for p in store.check(self.db, a)))
+        self.assertTrue(any("figure results/a.png is out of date: CAD/craft/gen.py changed" in p for p in self.blocking(a)))
 
     def test_assign(self):
         text = "a, b = 1, 2.0  # é\nP = {'é': 1, 'wall': 0.8,\n     'q': {'r': (3, 4)}}\n"
@@ -772,6 +1048,90 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
             with self.assertRaises(KeyError):
                 sources.assign(text, name, "1")
 
+
+
+class Speed(unittest.TestCase):
+    """What makes faults and ranges faster: the step cache, leaving out figures, and running several at once."""
+
+    def step(self, root, home, text="python3 s.py"):
+        import stepcache
+        argv = [sys.executable, "s.py"]
+        return stepcache.run(home, root, text, argv, {**os.environ})[0]
+
+    def test_step_cache(self):
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b, tempfile.TemporaryDirectory() as home:
+            for r in (a, b):
+                Path(r, "s.py").write_text("import os, pathlib\n"
+                                           "n = len(os.listdir('d'))\n"
+                                           "pathlib.Path('out.txt').write_text(open('in.txt').read() + str(n))\n")
+                Path(r, "in.txt").write_text("one")
+                Path(r, "other.txt").write_text("x")
+                Path(r, "d").mkdir()
+            self.assertIsNotNone(self.step(a, home))                      # first time: it runs
+            self.assertIsNone(self.step(b, home))                         # another copy, the same files: kept
+            self.assertEqual(Path(b, "out.txt").read_text(), "one0")
+            Path(b, "other.txt").write_text("y")                          # a file it does not read
+            self.assertIsNone(self.step(b, home))
+            Path(b, "in.txt").write_text("two")                           # a file it reads
+            self.assertIsNotNone(self.step(b, home))
+            self.assertEqual(Path(b, "out.txt").read_text(), "two0")
+            Path(b, "d", "new").write_text("")                            # a folder it lists
+            self.assertIsNotNone(self.step(b, home))
+            self.assertEqual(Path(b, "out.txt").read_text(), "two1")
+            self.assertIsNotNone(self.step(b, home, "python3 s.py again"))  # another step
+            Path(a, "s.py").write_text(Path(a, "s.py").read_text() + "# changed\n")  # the script itself
+            self.assertIsNotNone(self.step(a, home))
+
+    def test_failed_step_not_kept(self):
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as home:
+            Path(a, "s.py").write_text("raise SystemExit(3)\n")
+            self.assertEqual(self.step(a, home).returncode, 3)
+            self.assertEqual(self.step(a, home).returncode, 3)
+
+    def test_without_figures(self):
+        steps = ["python3 a.py", "python3 a.py check {iter}/r.json", "python3 b.py {iter}/s.json --figures {iter}/fig",
+                 "python3 a.py figures {iter}/fig"]
+        self.assertEqual(trials.without_figures(steps), steps[:2] + ["python3 b.py {iter}/s.json"])
+
+    def test_pool(self):
+        said = []
+        out = trials.pool(3, [(n, lambda tell, n=n: (tell("hi"), n * 2)[1]) for n in range(5)], said.append)
+        self.assertEqual((out, sorted(said)), ([0, 2, 4, 6, 8], sorted(f"[{n}] hi" for n in range(5))))
+
+
+class Animation(unittest.TestCase):
+    """sim/bicopter/animate.py: what it draws must follow the flight model's servo and the logs' columns."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.append(str(store.REPO / "sim/bicopter"))
+        import animate
+        cls.A = animate
+
+    def test_servo_follows_the_model(self):
+        tilt = {"max_deg": 40, "rate_deg_s": 400, "sign": -1}
+        t = [0.0, 0.01, 0.02, 1.0, 1.01]
+        got = self.A.servo([1.0, 1.0, 1.0, 1.0, 2.0], t, tilt)
+        self.assertAlmostEqual(got[1], -math.radians(4))       # 400°/s for 10 ms, turned by the sign
+        self.assertAlmostEqual(got[3], -math.radians(40))      # then it holds at the limit
+        self.assertAlmostEqual(got[4], -math.radians(40))      # a command past 1 is clipped
+
+    def test_logs_of_both_flights_are_read(self):
+        tilt = {"max_deg": 60, "rate_deg_s": 1e9, "sign": 1}
+        row = lambda t: (t, "climb", 0, 0, -10, 1, 2, -3, 0, 0, 90, 0.4, 0.5, 0.5, -0.5)  # noqa: E731
+        hold = self.A.log([row(0), row(1)], "hold", tilt)
+        row = lambda t: (t, "land", 1, 2, -3, 0, 0, 0.9, 0, 0, 90, 0.4, 0.5, 0.5, -0.5)  # noqa: E731
+        burst = self.A.log([row(0), row(1)], "burst", tilt)
+        for f in (hold, burst):
+            self.assertEqual((f["n"][1], f["e"][1], f["d"][1], f["yaw"][1]), (1, 2, -3, 90))
+            self.assertAlmostEqual(math.degrees(f["tilt_r"][1]), 30)   # the servo starts at rest, so a second later
+        self.assertEqual(burst["v_d"][1], 0.9)
+
+    def test_thrust_points_as_the_model_says(self):
+        f = self.A.log([(t, "x", 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0.5, 0.5) for t in (0, 1)], "hold", {"max_deg": 60, "rate_deg_s": 1e9, "sign": 1})
+        arrow = dict(self.A.craft(f, 1, 1))["thrust"]       # the last thrust arrow, the left rotor's
+        d = arrow[1] - arrow[0]
+        self.assertAlmostEqual(math.atan2(-d[0], -d[2]), math.radians(30))   # body [-sin t, 0, -cos t]
 
 if __name__ == "__main__":
     unittest.main()

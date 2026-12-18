@@ -224,3 +224,49 @@ def unified(old, new):
         out += difflib.unified_diff(old.get(path, "").splitlines(), new.get(path, "").splitlines(),
                                     f"a/{path}", f"b/{path}", lineterm="")
     return "\n".join(out)
+
+
+def _tops(tree):
+    """{top-level name: node} of a module's functions, classes and plain assignments."""
+    out = {}
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            out[n.name] = n
+        elif isinstance(n, ast.Assign):
+            for t in n.targets:
+                if isinstance(t, ast.Name):
+                    out[t.id] = n
+    return out
+
+
+def revert(now, old, names):
+    """Python `now` with the top-level definitions behind `names` (as rules() names them) put back as they are in `old`:
+    a check run as it was locked on the design as it is. A name only `now` has is removed; one only `old` has goes before
+    the first `if` block of the script, or at the end. Raises ValueError for "(script)" or "(file)", which cannot be put back
+    alone."""
+    tops = list(dict.fromkeys(n.split(".")[0] for n in names))
+    if set(tops) & {"(script)", "(file)"}:
+        raise ValueError("the file's script changed, which cannot be put back without its design")
+    a, b = _tops(ast.parse(old)), _tops(ast.parse(now))
+    raw = now.encode()
+    lines = raw.splitlines(keepends=True)
+    at = lambda line, col=0: sum(map(len, lines[:line - 1])) + col  # noqa: E731
+    first = lambda n: min([n.lineno] + [d.lineno for d in getattr(n, "decorator_list", [])])  # noqa: E731
+    seg = lambda text, n: "".join(text.splitlines(keepends=True)[first(n) - 1:n.end_lineno])  # noqa: E731
+    edits = {}  # (start, end) in bytes -> new text
+    for t in tops:
+        if t in b:
+            n = b[t]
+            edits[(at(first(n)), at(n.end_lineno + 1))] = seg(old, a[t]) if t in a else ""
+        elif t in a:
+            tree = ast.parse(now)
+            where = next((n.lineno for n in tree.body if isinstance(n, ast.If)), None)
+            pos = at(where) if where else len(raw)
+            text = seg(old, a[t])
+            edits[(pos, pos)] = edits.get((pos, pos), "") + ("" if pos == len(raw) and raw.endswith(b"\n") else "\n" if pos == len(raw) else "") + text + "\n"
+    out = raw
+    for (s, e), text in sorted(edits.items(), reverse=True):
+        out = out[:s] + text.encode() + out[e:]
+    out = out.decode()
+    ast.parse(out)
+    return out

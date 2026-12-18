@@ -8,6 +8,7 @@ Iterations are addressed as PROJECT/PART/NUMBER, e.g. quad/ducted-motor-mount/4.
 """
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -120,7 +121,7 @@ CREATE TABLE IF NOT EXISTS dropped (       -- why a criterion of the parent iter
 CREATE TABLE IF NOT EXISTS trial (         -- a run of the iteration's plan on a changed design, in a scratch copy (trials.py)
   id INTEGER PRIMARY KEY,
   iteration_id INTEGER NOT NULL REFERENCES iteration(id),
-  kind TEXT NOT NULL CHECK (kind IN ('try', 'fault', 'range')),
+  kind TEXT NOT NULL,                       -- one of TRIAL_KINDS, checked by trials.run()
   name TEXT NOT NULL,
   note TEXT NOT NULL DEFAULT '',
   changes TEXT NOT NULL,                    -- JSON {named value: its source text}
@@ -167,28 +168,45 @@ CREATE TABLE IF NOT EXISTS review (
   iteration_id INTEGER NOT NULL REFERENCES iteration(id),
   reviewer TEXT,
   reviewer_kind TEXT NOT NULL DEFAULT 'human' CHECK (reviewer_kind IN ('human', 'agent')),
-  decision TEXT CHECK (decision IN ('accept', 'revise', 'reject', 'more-data')),
-  doc TEXT NOT NULL,                        -- criteria_comment, changes, date, ...
+  decision TEXT CHECK (decision IN ('accept', 'revise', 'reject', 'more-data', 'abandoned')),  -- NULL for a note; the rest are from before notes
+  doc TEXT NOT NULL,                        -- text, reviewer, date (before notes: criteria_comment, changes)
   created TEXT NOT NULL
 );
 """
 
 
 def connect():
+    """The store's database, through its server (storedb.py), which starts if it is not running."""
+    import storedb
+    return storedb.connect(ROOT)
+
+
+def local_connect():
+    """The SQLite file itself: only the store's server (web.py) opens it, so that it has one owner."""
     ROOT.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(DB)
+    db = sqlite3.connect(DB, check_same_thread=False, timeout=30)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
     db.executescript(SCHEMA)
     made = db.execute("SELECT sql FROM sqlite_master WHERE name='trial'").fetchone()["sql"]
-    if "'range'" not in made:  # a store from before ranges: SQLite changes a CHECK only by copying the table
+    if "CHECK (kind" in made:  # a store that listed the kinds in the table: SQLite drops a CHECK only by copying the table
         db.execute("PRAGMA foreign_keys = OFF")
         with db:
             db.execute("BEGIN IMMEDIATE")
-            db.execute("CREATE TABLE trial_new " + made[made.index("("):].replace("('try', 'fault')", "('try', 'fault', 'range')"))
+            db.execute("CREATE TABLE trial_new " + re.sub(r" CHECK \(kind IN \([^)]*\)\)", "", made[made.index("("):]))
             db.execute("INSERT INTO trial_new SELECT * FROM trial")
             db.execute("DROP TABLE trial")
             db.execute("ALTER TABLE trial_new RENAME TO trial")
+        db.execute("PRAGMA foreign_keys = ON")
+    made = db.execute("SELECT sql FROM sqlite_master WHERE name='review'").fetchone()["sql"]
+    if "'abandoned'" not in made:  # a store from before notes replaced decisions
+        db.execute("PRAGMA foreign_keys = OFF")
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("CREATE TABLE review_new " + made[made.index("("):].replace("'more-data')", "'more-data', 'abandoned')"))
+            db.execute("INSERT INTO review_new SELECT * FROM review")
+            db.execute("DROP TABLE review")
+            db.execute("ALTER TABLE review_new RENAME TO review")
         db.execute("PRAGMA foreign_keys = ON")
     if db.execute("SELECT 1 FROM file WHERE NOT EXISTS (SELECT 1 FROM attempt) LIMIT 1").fetchone():
         with db:  # a store from before attempts were kept: start from what it has
@@ -306,7 +324,8 @@ def evaluate(db, it):
 
 
 def _evaluate(db, it, listed):
-    rows, decided, old, live = [], decision(db, it) is not None, {}, not frozen(db, it)
+    live = not frozen(db, it)
+    rows, decided, old = [], not live, {}
     c = db.execute("SELECT locked_at FROM criteria WHERE iteration_id=?", (it["id"],)).fetchone()
     locked = c["locked_at"] if c and live else None
     for cr in listed:
@@ -540,7 +559,9 @@ def faults(db, it, removed=False):
         out.append({"design": moved[t["id"]], "name": t["name"], "criterion": r["id"], "text": r["text"], "shown": r["shown"], "unit": r.get("unit", ""), "limit": r["limit_text"],
                     "caught": r["result"] == "fail", "stopped": t["failed_step"], "stale": stale,
                     "now": format_value(rows[r["id"]]["measured"], r.get("fmt")) if rows[r["id"]]["measured"] is not None else None})
-    return out
+    doc = file_doc(db, it, "cases/plan.json") or {}
+    order = {f["name"]: i for i, f in enumerate(doc.get("faults", []) + requirements_doc(it["project_id"]).get("faults", []))}
+    return sorted(out, key=lambda f: order.get(f["name"], len(order)))  # in the plan's order, which runs at once do not keep
 
 
 def never_failed(db, it):
@@ -548,6 +569,43 @@ def never_failed(db, it):
     seen = {f["criterion"] for f in faults(db, it) if f["caught"] and not f["stale"]} | \
            {h["id"] for h in history(db, it) if any(r["result"] == "fail" for r in h["runs"])}
     return [r["id"] for r in evaluate(db, it) if r["measured"] is not None and r["id"] not in seen]
+
+
+def named_views(db, it):
+    """The pictures an iteration should show of its assembly: the part's own subassembly ("views" in its cases/plan.json),
+    then the whole craft ("views" in the project's requirements file), each [{"path", "caption", "part"}]."""
+    plan = file_doc(db, it, "cases/plan.json") or {}
+    return [{**v, "part": True} for v in plan.get("views", [])] + \
+        [{**v, "part": False} for v in requirements_doc(it["project_id"]).get("views", [])]
+
+
+def views(db, it):
+    """The named views (named_views) that this iteration has, in that order. Every iteration that runs the craft checks
+    draws the craft's; a part's plan draws its own. The report shows them first."""
+    return [v for v in named_views(db, it) if file_row(db, it, v["path"])]
+
+
+TRIAL_KINDS = ("try", "fault", "range", "impact")  # a variant, a deliberate fault, an estimate's end, the checks as locked
+
+
+VIEWS_MIN = 2  # an assembly is shown from at least two directions, the part's subassembly too when its plan names views
+
+
+def view_problems(db, it):
+    """Views out of date, and an iteration with results but fewer than VIEWS_MIN of the craft's or of its part's named views."""
+    named = named_views(db, it)
+    if not named or not db.execute("SELECT 1 FROM file WHERE iteration_id=? AND path LIKE 'results/%' LIMIT 1", (it["id"],)).fetchone():
+        return []
+    have = views(db, it)
+    out = [f"view {v['path']} is out of date: {'; '.join(why)}. Run the checks again" for v in have
+           if (why := outdated(db, it, v["path"] + ".json")) and why != [UNNAMED]]
+    for part, what, how in ((False, "the assembly", "run the craft checks"), (True, "the part's subassembly", "run the plan")):
+        listed = [v for v in named if v["part"] == part]
+        got = [v for v in have if v["part"] == part]
+        if len(got) < min(VIEWS_MIN, len(listed)):
+            out.append(f"the report shows {what} from {len(got)} direction{'s' * (len(got) != 1)}, at least {min(VIEWS_MIN, len(listed))} needed: "
+                       f"{how}, which draw{'s' * (how == 'run the plan')} {', '.join(v['path'] for v in listed)}")
+    return out
 
 
 def figure_problems(db, it):
@@ -683,6 +741,75 @@ def _checks_changed(old, new, src, first, text_of=object_text):
     return out
 
 
+def check_changes(db, it, root=None):
+    """{path: [names]} of the check rules that differ, in the files of the repository (or the copy at `root`) as they are now,
+    from the files as they were when the criteria were locked. A file that declares CHECK_RULES counts only those names."""
+    c = db.execute("SELECT locked_at FROM criteria WHERE iteration_id=?", (it["id"],)).fetchone()
+    if c is None or not c["locked_at"]:
+        return {}
+    root, out = Path(root or REPO), {}
+    for r in db.execute("SELECT * FROM locked_source WHERE iteration_id=? ORDER BY path", (it["id"],)):
+        k, f = r["path"], Path(root or REPO) / r["path"]
+        if not k.endswith(".py") or not f.is_file() or sha(f) == r["sha256"] or (a := object_text(r["sha256"])) is None:
+            continue
+        b = f.read_text(errors="replace")
+        only = next((x for x in (sources.declared(b), sources.declared(a)) if x is not None), None)
+        names = sources.changed_names(sources.rules(k, a, only), sources.rules(k, b, only))
+        if sources.declared(a) is not None and sources.declared(a) != sources.declared(b):
+            names.append("CHECK_RULES")
+        if names:
+            out[k] = names
+    return out
+
+
+def locked_checks(db, it, root=None):
+    """{path: text} of the changed check files with only their check rules put back as locked, the design as it is now."""
+    root, out = Path(root or REPO), {}
+    locked = {r["path"]: r["sha256"] for r in db.execute("SELECT * FROM locked_source WHERE iteration_id=?", (it["id"],))}
+    for k, names in check_changes(db, it, root).items():
+        old, now_ = object_text(locked[k]), (root / k).read_text(errors="replace")
+        out[k] = old if sources.declared(old) is None and sources.declared(now_) is None else \
+            sources.revert(now_, old, [n for n in names if n != "CHECK_RULES"] + (["CHECK_RULES"] if "CHECK_RULES" in names else []))
+    return out
+
+
+def check_reason(db, it, path):
+    """The note that gives the reason for the check file `path` as it is now, or None."""
+    h = sha(REPO / path) if (REPO / path).is_file() else None
+    for r in db.execute("SELECT doc FROM review WHERE iteration_id=? ORDER BY id DESC", (it["id"],)):
+        d = json.loads(r["doc"] or "{}")
+        if h and (d.get("checks") or {}).get(path) == h:
+            return d
+    return None
+
+
+def impact(db, it):
+    """What the changes to the checks since locking did, from the newest impact trial (`tool impact`): {"changes", "moved":
+    [(id, as locked, now)], "same": [ids], "stale": reason or None}, or None when there are no changes or no such trial."""
+    changes = check_changes(db, it)
+    t = (trials(db, it, "impact") or [None])[-1]
+    if not changes or t is None:
+        return None
+    ran = json.loads(t["note"] or "{}")
+    stale = None
+    if ran.get("changes") != changes or ran.get("sha") != {k: sha(REPO / k) for k in changes}:
+        stale = "the checks changed again since it ran"
+    else:
+        srcs = {r["path"]: r["sha256"] for r in db.execute("SELECT * FROM trial_source WHERE trial_id=?", (t["id"],))}
+        moved_files = [k for k, h in srcs.items() if k not in changes and (REPO / k).is_file() and sha(REPO / k) != h]
+        if moved_files:
+            stale = f"the design changed since it ran ({', '.join(moved_files[:3])})"
+    now_rows = {r["id"]: r for r in evaluate(db, it)}
+    moved, same = [], []
+    for r in trial_rows(db, it, t):
+        n = now_rows.get(r["id"])
+        if n is None or r["result"] == "not run" or n.get("measured") is None:
+            continue
+        shown = format_value(n["measured"], n.get("fmt"))
+        (moved.append((r["id"], r["shown"], shown)) if r["shown"] != shown else same.append(r["id"]))
+    return {"changes": changes, "moved": moved, "same": same, "stale": stale, "failed": t["failed_step"]}
+
+
 def moved_by_check(h):
     """(run before or None, run) where the check changed and the result with it, or before the first run."""
     return [(a, b) for a, b in zip([None, *h["runs"]], h["runs"]) if b["checks"] and (a is None or a["shown"] != b["shown"])]
@@ -723,13 +850,27 @@ def check(db, it):
                 errs.append(f"{where}: reference {m.group(0)} does not resolve: {type(e).__name__} {e}")
     if not any(b["type"] == "assumptions" for b in blocks(db, it)):
         errs.append("no assumptions block: list every estimated and measured input")
-    elif decision(db, it) is None and (lost := unlisted_estimates(db, it)):
+    elif not frozen(db, it) and (lost := unlisted_estimates(db, it)):
         errs.append(f"estimates of {address(parent(db, it))} that the assumptions do not mention: {'; '.join(lost)}. List each again, "
                     'as an "estimate", as "measured", or as "dropped" with the reason in "source"')
+    known = {i["id"] for i in items_left(db, it)}
+    for i in open_items(db, it):
+        if "from" in i:
+            if i["from"] not in known:
+                errs.append(f"{i['id']}: answers {i['from']}, which is not an item left for this iteration")
+            if i.get("status") not in ANSWERS or not str(i.get("how", "")).strip():
+                errs.append(f"{i['id']}: an answer needs a status, one of {', '.join(ANSWERS)}, and \"how\"")
+        elif i.get("kind") not in OPEN_KINDS or not str(i.get("text", "")).strip() or (i.get("kind") == "owed") != bool(i.get("part")):
+            errs.append(f"{i['id']}: a new item needs a kind, one of {', '.join(OPEN_KINDS)}, and \"text\"; an owed one, and only it, the part (PROJECT/PART)")
+    if not frozen(db, it) and (lost := unanswered(db, it)):
+        errs.append("items left for this iteration that its open blocks do not answer: " + "; ".join(f"{i['id']} ({i.get('kind')}: {i.get('text')})" for i in lost)
+                    + '. Answer each in an open block: {"from": ID, "status": "checked" | "carried" | "dropped", "how": ...}')
     if not frozen(db, it):
-        errs += figure_problems(db, it)
+        errs += figure_problems(db, it) + view_problems(db, it)
         errs += [f"fault test \"{f['name']}\" was not caught: {f['criterion']} gave {f['shown'] or 'no result'}, limit {f['limit']}. The check cannot be "
                  "trusted until it fails" for f in faults(db, it) if not f["caught"]]
+    if not frozen(db, it):
+        errs += [f"not finished: {w}" for w in warnings(db, it) if for_agent(w)]
     missing = {"title", "subject", "prepared_by", "summary"} - set(json.loads(it["meta"]))
     if missing:
         errs.append(f"report needs {sorted(missing)}: run `tool iter meta`")
@@ -746,15 +887,24 @@ def _out_of_date(rows):
             for (file, why), ids in by.items()]
 
 
+AGENT = ("`tool ranges", "`tool faults", "`tool impact", "`tool note add", "Run it again", "`tool iter snapshot", "`tool criteria drop", "`tool dep add")
+
+
+def for_agent(note):
+    """True when the note names work the agent can do itself, so it is not for a person to decide."""
+    return any(m in note for m in AGENT)
+
+
 def warnings(db, it):
     """What a reviewer should know but that does not block a report."""
-    out = [f"depends on {d['iteration']}, but {d['newer_accepted']} is newer and accepted"
-           for d in dependencies(db, it) if d["newer_accepted"]]
+    out = []
     if not frozen(db, it):
+        out += [f"depends on {d['iteration']}, which a person marked abandoned" for d in dependencies(db, it) if abandoned(db, find(db, d["iteration"]))]
+        used = {d["iteration"] for d in dependencies(db, it)}
         for d in dependencies(db, it):
-            said = (decision(db, find(db, d["iteration"])) or {}).get("decision")
-            if said != "accept":
-                out.append(f"depends on {d['iteration']}, which " + (f'was reviewed "{said}"' if said else "no person has reviewed"))
+            p, q, n = d["iteration"].split("/")
+            if (m := newest(db, p, q)) and m > int(n) and f"{p}/{q}/{m}" not in used:
+                out.append(f"depends on {d['iteration']}, but {p}/{q}/{m} is newer: `tool dep add {address(it)} {p}/{q}/{m}` if the design uses it")
     fine = {}  # requirements that pass and whose absence is explained, by reason
     for r in uncovered(db, it):
         if r["result"] == "pass" and r["reason"]:
@@ -783,7 +933,7 @@ def warnings(db, it):
     out += [f"fault test \"{n}\" was taken out of the plan after {', '.join(f['criterion'] for f in fs)} did not catch it (gave "
             f"{', '.join(f['shown'] or 'no result' for f in fs)})" for n, fs in missed.items()]
     if (never := never_failed(db, it)) and not frozen(db, it):
-        out.append(f"nothing shows that the checks of {', '.join(never)} can fail: no run or fault test has made them")
+        out.append(f"nothing shows that {len(never)} checks can fail{_names(never, 6)}: no run or fault test has made them. `tool faults {address(it)}`")
     import estimates
     try:
         out = estimates.notes(db, it) + out  # first: they say how far the verdict holds
@@ -793,10 +943,40 @@ def warnings(db, it):
     if not src:
         out.append("no source snapshot: run `tool iter snapshot`")
     out += _out_of_date(r for r in evaluate(db, it) if r.get("outdated") and r["result"] != "out of date")
+    moved = {}  # one line per change of the checks, naming the criteria it reached
     for h in history(db, it):
         for before, after in moved_by_check(h):
             since = f"after it gave {before['shown']} ({before['result']})" if before else "between locking and the first run"
-            out.append(f"{h['id']}: the check changed {since}; it then gave {after['shown']} ({after['result']}): {'; '.join(after['checks'])}")
+            key = ("; ".join(after["checks"]), since if before else "")
+            moved.setdefault(key, []).append((h["id"], after, since))
+    imp = None
+    if not frozen(db, it) and (changed := check_changes(db, it)):
+        what = "; ".join(f"{k}{_names(v)}" for k, v in changed.items())
+        imp = impact(db, it)
+        if imp is None or imp["stale"]:
+            out.append(f"the checks changed since locking: {what}. Which criteria that reaches is not known"
+                       f"{' (' + imp['stale'] + ')' if imp else ''}: `tool impact {address(it)}`")
+            imp = None
+        else:
+            mv = ", ".join(f"{i} ({a} as locked, {b} now)" for i, a, b in imp["moved"][:6]) + \
+                (f" and {len(imp['moved']) - 6} more" if len(imp["moved"]) > 6 else "")
+            failed = f" As locked, the plan fails at `{imp['failed']}`, so the criteria after it cannot be compared." if imp.get("failed") else ""
+            out.append(f"the checks changed since locking: {what}.{failed} Run as locked, " +
+                       (f"it moves {mv}; the other {len(imp['same'])} criteria are the same" if imp["moved"] else
+                        f"no criterion moves ({len(imp['same'])} the same)"))
+        out += [f"{k} changed since locking with no reason given: `tool note add {address(it)} --agent --check {k} <<< WHY`"
+                for k in changed if not check_reason(db, it, k)]
+    for (checks, _), hs in moved.items():
+        res = [a["result"] for _, a, _ in hs]
+        if imp is not None and len(hs) > 1:
+            continue  # the impact run above says which of them the change reached
+        if len(hs) == 1:
+            i, a, since = hs[0]
+            out.append(f"{i}: the check changed {since}; it then gave {a['shown']} ({a['result']}): {checks}")
+        else:
+            tally = ", ".join(f"{res.count(r)} {r}" for r in dict.fromkeys(res))
+            out.append(f"the checks changed {hs[0][2]}: {checks}. {len(hs)} criteria may depend on it{_names([i for i, _, _ in hs], 6)}; "
+                       f"rerun with the change, they gave {tally}")
         for before, after in zip(h["runs"], h["runs"][1:]):
             if before["result"] == "fail" and after["result"] == "pass" and after["checks"] is None:
                 out.append(f"{h['id']} went from {before['shown']} (fail) to {after['shown']} (pass), and the runs do not record whether the check changed")
@@ -831,6 +1011,7 @@ def show(db, ref):
                           "shown": format_value(r["measured"], r.get("fmt")) if r["measured"] is not None else None,
                           "limit": r["limit_text"], "result": r["result"]} for r in rows],
             "reviews": reviews(db, it), "from_parent": carried(db, it),
+            "items_left": [{k: i.get(k) for k in ("id", "kind", "text", "part")} for i in unanswered(db, it)],
             "depends_on": dependencies(db, it), "used_by": dependents(db, it),
             "source_files": len(source_rows(db, it)),
             "blocks": len(blocks(db, it)),
@@ -846,16 +1027,24 @@ def parent(db, it):
 
 
 def reviews(db, it, kind=None):
-    """Reviews, newest first. Only a human one decides; an agent's is advice."""
-    rows = db.execute("SELECT * FROM review WHERE iteration_id=? ORDER BY id DESC", (it["id"],))
-    return [{"kind": r["reviewer_kind"], "decision": r["decision"], "created": r["created"],
-             **{k: v for k, v in json.loads(r["doc"]).items() if k != "decision" and v}}
-            for r in rows if kind in (None, r["reviewer_kind"])]
+    """Notes on the iteration, newest first: {"kind": "human" | "agent", "text", "abandoned", "created", "reviewer"?}. A person
+    goes on by asking for the next iteration, so a note decides nothing; only "abandoned" (or a decision from before notes,
+    "reject") keeps the iteration from being a default parent. Older records' decision and comments are folded into the text."""
+    out = []
+    for r in db.execute("SELECT * FROM review WHERE iteration_id=? ORDER BY id DESC", (it["id"],)):
+        if kind not in (None, r["reviewer_kind"]):
+            continue
+        doc = json.loads(r["doc"])
+        old = [r["decision"]] if r["decision"] not in (None, "abandoned") else []
+        text = " ".join(str(x) for x in [doc.get("text"), *old, doc.get("criteria_comment"), doc.get("changes")] if x)
+        out.append({"kind": r["reviewer_kind"], "text": text, "abandoned": r["decision"] in ("abandoned", "reject"),
+                    "created": r["created"], **({"reviewer": doc["reviewer"]} if doc.get("reviewer") else {})})
+    return out
 
 
-def decision(db, it):
-    """The newest human review, or None."""
-    return next(iter(reviews(db, it, "human")), None)
+def abandoned(db, it):
+    """True when a person marked the iteration abandoned: a dead end that the next iteration should not follow by default."""
+    return any(r["abandoned"] for r in reviews(db, it, "human"))
 
 
 CLOSED = ("measured", "dropped")  # an assumption that the next iteration need not settle
@@ -863,6 +1052,44 @@ CLOSED = ("measured", "dropped")  # an assumption that the next iteration need n
 
 def assumptions(db, it):
     return [a for b in blocks(db, it) if b["type"] == "assumptions" for a in json.loads(b["body"]).get("items", [])]
+
+
+OPEN_KINDS = ("not checked", "next", "owed")    # what an iteration leaves open: unchecked, the next step, work for another part
+ANSWERS = ("checked", "carried", "dropped")     # how a later iteration answers one; "carried" keeps it open
+
+
+def open_items(db, it):
+    """The items of this iteration's open blocks, each with its id "PROJECT/PART/N#k" (k counts from 1 over all its open blocks).
+    An item is new ({"kind", "text"}, and "part" for kind owed) or answers one left before ({"from": id, "status": one of ANSWERS,
+    "how"}); an answer marked carried is open again, for this iteration's children."""
+    out = [i for b in blocks(db, it) if b["type"] == "open" for i in json.loads(b["body"]).get("items", [])]
+    return [{**i, "id": f"{address(it)}#{k}"} for k, i in enumerate(out, 1)]
+
+
+def still_open(item):
+    return "from" not in item or item.get("status") == "carried"
+
+
+def owed_to(db, it):
+    """Items that iterations of other parts owe this one's part, not yet checked or dropped by any iteration of it."""
+    me = f"{it['project_id']}/{it['part_id']}"
+    rows = db.execute("SELECT * FROM iteration WHERE project_id=? AND part_id != ?", (it["project_id"], it["part_id"])).fetchall()
+    owed = [i for r in rows for i in open_items(db, r) if i.get("kind") == "owed" and i.get("part") == me and "from" not in i]
+    mine = db.execute("SELECT * FROM iteration WHERE project_id=? AND part_id=? AND id != ?", (it["project_id"], it["part_id"], it["id"])).fetchall()
+    shut = {i["from"] for r in mine for i in open_items(db, r) if "from" in i and i.get("status") != "carried"}
+    return [i for i in owed if i["id"] not in shut]
+
+
+def items_left(db, it):
+    """What this iteration must answer: its parent's open items (other than those owed to other parts) and items owed to its part."""
+    up = parent(db, it)
+    mine = [i for i in open_items(db, up) if still_open(i) and i.get("kind") != "owed"] if up else []
+    return mine + owed_to(db, it)
+
+
+def unanswered(db, it):
+    said = {i["from"] for i in open_items(db, it) if "from" in i}
+    return [i for i in items_left(db, it) if i["id"] not in said]
 
 
 def shown_text(db, it, text):
@@ -946,9 +1173,8 @@ def source_text(db, it):
 
 
 def frozen(db, it):
-    """True once the snapshot is history: a person reviewed the iteration, or another one follows or uses it."""
-    return decision(db, it) is not None or \
-        db.execute("SELECT 1 FROM iteration WHERE parent_id=? UNION SELECT 1 FROM dependency WHERE on_id=?",
+    """True once the snapshot is history: another iteration follows or uses it, or a person marked it abandoned."""
+    return abandoned(db, it) or db.execute("SELECT 1 FROM iteration WHERE parent_id=? UNION SELECT 1 FROM dependency WHERE on_id=?",
                    (it["id"], it["id"])).fetchone() is not None
 
 
@@ -1049,10 +1275,10 @@ def compare(db, it, base, everything=False):
 # ---------------------------------------------------------------- writing
 
 def newest(db, project, part):
-    """Number of the part's newest iteration that no person rejected, or None."""
+    """Number of the part's newest iteration that no person marked abandoned, or None."""
     return next((r["number"] for r in db.execute("""SELECT * FROM iteration WHERE project_id=? AND part_id=?
                                                     ORDER BY number DESC""", (project, part)).fetchall()
-                 if (decision(db, r) or {}).get("decision") != "reject"), None)
+                 if not abandoned(db, r)), None)
 
 
 def new_iteration(db, project, part, parent=None, source=None, source_format=None, root=False):
@@ -1073,10 +1299,12 @@ def new_iteration(db, project, part, parent=None, source=None, source_format=Non
                    (project, part, n, up and up["id"], source, source_format, now()))
     it = find(db, f"{project}/{part}/{n}")
     if up:
-        with db:  # references to this part's own iterations are not parts used
-            db.execute("""INSERT INTO dependency SELECT ?, d.on_id, d.role, ? FROM dependency d JOIN iteration i
-                          ON i.id=d.on_id WHERE d.iteration_id=? AND NOT (i.project_id=? AND i.part_id=?)""",
-                       (it["id"], now(), up["id"], project, part))
+        used = db.execute("""SELECT i.project_id, i.part_id, i.number, d.role FROM dependency d JOIN iteration i ON i.id=d.on_id
+                             WHERE d.iteration_id=? AND NOT (i.project_id=? AND i.part_id=?)""", (up["id"], project, part)).fetchall()
+        with db:  # each part used, at its newest iteration: the parent's may be out of date (references to this part's own are not parts used)
+            for u in used:
+                on = find(db, f"{u['project_id']}/{u['part_id']}/{newest(db, u['project_id'], u['part_id']) or u['number']}")
+                db.execute("INSERT OR IGNORE INTO dependency (iteration_id, on_id, role, created) VALUES (?,?,?,?)", (it["id"], on["id"], u["role"], now()))
         for f in db.execute("SELECT path, sha256 FROM file WHERE iteration_id=? AND path LIKE 'cases/%'", (up["id"],)).fetchall():
             if f["path"] == "cases/plan.json" or f["path"].endswith(".py"):  # the plan and its scripts carry over
                 (workspace(it) / f["path"]).parent.mkdir(parents=True, exist_ok=True)
@@ -1096,13 +1324,10 @@ def criteria(db, it):
 
 
 def dependencies(db, it):
-    """Iterations `it` depends on, each with the newest iteration of its part a person accepted, if that is later."""
+    """Iterations `it` depends on, each with the newest iteration of its part, if that is later."""
     return [{"iteration": address(r), "role": r["role"], "url": url(r),
-             "newer_accepted": r["acc"] and r["acc"] > r["number"] and f"{r['project_id']}/{r['part_id']}/{r['acc']}" or None}
-            for r in db.execute("""SELECT i.*, d.role, (SELECT MAX(j.number) FROM iteration j
-                                     WHERE j.project_id=i.project_id AND j.part_id=i.part_id AND (SELECT decision
-                                     FROM review WHERE iteration_id=j.id AND reviewer_kind='human'
-                                     ORDER BY id DESC LIMIT 1)='accept') acc
+             "newer": (m := newest(db, r["project_id"], r["part_id"])) and m > r["number"] and f"{r['project_id']}/{r['part_id']}/{m}" or None}
+            for r in db.execute("""SELECT i.*, d.role
                                    FROM dependency d JOIN iteration i ON i.id=d.on_id
                                    WHERE d.iteration_id=? ORDER BY i.project_id, i.part_id""", (it["id"],))]
 
@@ -1350,13 +1575,24 @@ def _version(db, it, key):
     return db.execute("SELECT MAX(version) FROM block WHERE iteration_id=? AND key=?", (it["id"], key)).fetchone()[0]
 
 
-def add_review(db, it, data, kind="human"):
-    from compose import DECISIONS
-    if data.get("decision") not in DECISIONS:
-        raise ValueError(f"decision must be one of {sorted(DECISIONS)}")
+def add_note(db, it, data, kind="human"):
+    """A note on the iteration, {"text", "abandoned"?, "reviewer"?}. The next iteration reads it; only a person's
+    "abandoned" changes anything: the part's next iteration no longer follows this one by default."""
+    if not str(data.get("text", "")).strip():
+        raise ValueError('a note needs "text"')
+    keys = {"text", "abandoned", "reviewer", "date", "checks"}
+    if set(data) - keys:
+        raise ValueError(f'a note takes {", ".join(sorted(keys))}, not {sorted(set(data) - keys)}')
+    for k in data.get("checks") or ():  # why a check file was changed after locking: the note holds the file as it is now
+        if k not in check_changes(db, it):
+            raise ValueError(f"{k} has no check rules changed since {address(it)} was locked")
+    if data.get("checks"):
+        data = {**data, "checks": {k: sha(REPO / k) for k in data["checks"]}}
+    if data.get("abandoned") and kind != "human":
+        raise ValueError("only a person marks an iteration abandoned")
     with db:
         db.execute("""INSERT INTO review (iteration_id, reviewer, reviewer_kind, decision, doc, created)
-                      VALUES (?,?,?,?,?,?)""", (it["id"], data.get("reviewer"), kind, data["decision"],
+                      VALUES (?,?,?,?,?,?)""", (it["id"], data.get("reviewer"), kind, "abandoned" if data.get("abandoned") else None,
                                                 json.dumps(data), now()))
 
 
