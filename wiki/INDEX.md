@@ -33,6 +33,7 @@
 - [Airframes](wiki/articles/airframes/airframes.md) — Frame classes, materials, construction types, and size conventions
 - [Rotor Configurations](wiki/articles/airframes/rotor-configurations.md) — Motor count, quadcopter geometry layouts, spin direction, and tradeoffs
 - [Bicopter Design](wiki/articles/airframes/bicopter-design.md) — Hover power against mass, tilt-axis height, gyroscopic joint loads, servo selection, and adding a balloon
+- [Bearings for Tilt Joints](wiki/articles/airframes/bearings-for-tilt-joints.md) — Ball bearings from MR84 to thin 6701 and polymer xiros; how friction becomes servo dead band (μ·r decides), bushing options from printed ABS to iglide, PTFE and bronze, with friction data and availability
 
 ## Propulsion
 - [Brushless Motors](wiki/articles/propulsion/motors.md) — KV rating, stator sizing, frame-to-motor matching, construction details, selection workflow

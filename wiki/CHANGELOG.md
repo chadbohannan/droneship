@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-12-19 — Friction costs rotor power; parallel FEM solves
+
+- `airframes/bearings-for-tilt-joints.md`: simulated flights tally rotor power. The greased printed shaft's 1.34° dead band costs 21 % more rotor power than ball bearings, through a limit cycle (servos travel 3.5× as far). The printed shaft on 6701 bearings matches the axle.
+- `cad-tooling/design-iteration-store.md`: ccx threads gain about 10 %; running a step's solves side by side gains 25 %. Plan steps run side by side by the step cache's records (a full trial 567 s → 258 s); import-path folder listings must count only their direct children. `FIGURES` keeps drawing-only changes from making results out of date; keep-out figures; trial pages lead with their question and what changed.
+
+## 2026-12-19 — Bearings for tilt joints
+
+- New `airframes/bearings-for-tilt-joints.md`: rolling bearings (MR84, MR104, F684, 6701, 6801, igus xiros glass-ball, ceramic hybrid, needle) with ratings, masses and suppliers; a thin 6701 lets the printed 12 mm shaft run on ball bearings. Also: dead band scales with μ·r, so a 12 mm printed shaft cannot get much below 0.5° in any plain bushing. Includes friction data for iglide J, G300 and F2, PTFE, igus tribo-filament, SAE 841 bronze and printed polymers, and where to get each. The bought-bushing data is all against steel shafts. The airframe/9 shaft trial at 1.34° diverged in 4 of 15 simulated flights; the axle at 0.13° flew 12 of 12 cleanly.
+- `builds/bicopter-airframe.md`: links the new article from the plain-bushing paragraph.
+
+## 2026-12-19 — Trial pages; a shorter reach
+
+- `cad-tooling/design-iteration-store.md`: trials have their own web pages with their figures; exploded, labelled views; faults go stale when the design moves; flight results vary by about ±0.005 m run to run.
+- `builds/bicopter-airframe.md`: moving the servo inboard shortens the reach by 10 mm with the same parts; bearing loads do not fall with the reach; the owner rules the wire feet's drag negligible.
+
+## 2026-12-18 — Rotor span: layout on one datum
+
+- `builds/bicopter-airframe.md`: Rotor Span section. The owner's span is the bulkhead-to-duct reach (a first body-narrowing trial misread it); R10 against the downwash; whole-craft 3D CFD shows the body takes no downwash load with pods level, and the pod's own parts cost about 4 % of thrust.
+- `cad-tooling/design-iteration-store.md`: `--only` can leave a trial measuring stale geometry.
+
+## 2026-12-18 — Trial and range fixes
+
+- `cad-tooling/design-iteration-store.md`: trials take a snapshot first; estimates outside a plan are no longer counted as untested; stopped steps print their error; parallel fault stops not reproduced.
+
+## 2026-12-18 — Simpler tilt joint (tilt-joint/6)
+
+- `builds/bicopter-airframe.md`: Tilt Servo: fasteners were most of the joint's parts; two servo screws and thread-forming screws into the block cut it from 18 parts to 12; plain bushings lose to their friction's dead band.
+- `cad-tooling/design-iteration-store.md`: trials made before a snapshot name no changes; judge effects with the criteria's own flights.
+
+## 2026-12-18 — Measures in trials; joint free play in the flight model
+
+- `cad-tooling/design-iteration-store.md`: trials compared only criteria; criteria now carry measures, compared and not judged, and parts report part and step counts.
+- `builds/bicopter-airframe.md`: Tilt Servo: free play and dead band in the joint, large with ideal sensors and modest with the modelled ones (corrected the same day by tilt-joint/6's trials).
+
+## 2026-12-18 — Printability check
+
+- `builds/bicopter-airframe.md`: new Printability section, airframe/8's parts measured on a 220 mm bed: all fit and are one solid, four of five structural parts need support, and the design changes that would avoid it.
+- `cad-tooling/design-iteration-store.md`: printability had been assumed; `report/printable.py` and `CAD/bicopter/prints.py` now measure it, and two lessons on measuring meshes.
+
 ## 2026-12-18 — Flight animations drawn from the evidence's logs
 
 - `cad-tooling/design-iteration-store.md`: `balloon_flights.py` keeps the logs the plan names and `animate.py` draws them instead of flying again; the general drawing is `report/flightgif.py`.

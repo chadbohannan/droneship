@@ -173,6 +173,24 @@ Three versions differ in their mounts: the X08H Plus has side lugs with screws a
 
 The duct's moment in edgewise wind is included only as a rough estimate and is probably the largest servo load. It is the main uncertainty in this choice.
 
+**Free play and dead band: large with perfect sensors, modest with the modelled ones.** The craft yaws by tilting the two pods opposite ways, so an angle the servo cannot hold precisely becomes yaw. With ideal sensors (one hold, 125 g, 1.3 m/s draught from the east; 2026-12-18, a smoke test) the effect is large:
+
+| Joint | Hold error, m | Yaw turned, ° | Checks failed |
+|-------|---------------|---------------|---------------|
+| Ideal | 0.007 | 0.8 | none |
+| 0.5° free play | 0.017 | 8 | none |
+| 1° free play | 0.034 | 17 | overshoot |
+| 2° free play | 0.107 | 33 | hold, overshoot, yaw |
+| 2° dead band | 0.121 | 34 | hold, overshoot, yaw |
+
+The balloon check flies with the modelled sensor errors instead, and they already make the craft wander: with an ideal joint the twelve holds drift up to 26° in yaw and 0.2 m in position. In tilt-joint/6's trials, 1° of free play (the high end of the servo's estimate) raised yaw drift in some holds (3° to 18° in one with weak rotors) but left the worst of all twelve unchanged. So the joint's play matters less than the sensors for now, and more once they improve; do not size a joint to the ideal-sensor tolerance above. The servo's backlash is not published; a servo maker gives metal gears within 0.2° and counts 0.5° as worn.
+
+**A shorter reach: move the servo inboard, not the bearings apart (tilt-joint/7 trials, 2026-12-19).** The 19 mm coupling was most of the 33.4 mm reach. Moving the servo, coupling and bearings 10 mm inboard, so the coupling sits inside the body, cuts the reach to 23.4 mm (R1 266 → 246) with the same 12 parts. Two fits had to follow: the coupling's axle clamp then lies in the block's plate, so its driver window is cut through the plate, and the coupling runs under the bulkhead's tube socket, so the bulkhead's clearance cut runs inboard along it (a bulkhead change). Every joint and craft check then passes except the downwash keep-out, which only the wire feet enter (60 mm³ each at ±30°). The two servo motors meet at the centreline at about 10.9 mm inboard, which bounds this route. Shortening the reach does not lower the bearing loads: the outer seat carries the rotor's moment about the inner one, and most of that arm is the pod's own 58.6 mm from boss to rotor axis, so the load stays about 60 N whatever the reach. Plain bushings 20 mm apart (9 parts, 12 steps) still leave a 0.77° dead band and about 2.4 MPa on ABS.
+
+**A simpler joint: count before simplifying (tilt-joint/6, 2026-12-18).** The joint looked complex, and the drive (coupling, axle, two bearings, collar) drew the eye, but counting showed fasteners were 12 of its 18 parts and 16 of its 22 assembly steps. Holding the servo by two screws across a diagonal and the block by four M2.5 thread-forming screws driven from inside the bulkhead into its plate (no nuts) cut it to 12 parts and 16 steps with every check kept. A thread-forming screw in the block's 4.5 mm plate holds about 190 N by a hand model (half the engaged ABS sheared across the layers, at 19 MPa / √3) against 23 N of tension at full thrust, a factor of 8.6. Replacing the drive's coupling by the servo's horn would have added parts (horn, screws, a hub), not removed them.
+
+Plain bushings in the printed block were the other simplification. The pod's thrust acts 74 mm out from bearings 12 mm apart, so the seats carry about 52 and 60 N; dry ABS on steel (friction about 0.35) at the 2 mm axle radius makes 0.08 N·m, 15 % of the servo's stall torque, and a position servo answers friction with a dead band, about 1.2° if it reaches stall 4° off its target. Ball bearings make 0.01°. In the flights with modelled sensors the bushings cost about 0.04 m of worst hold error, and ABS at nearly 4 MPa bearing pressure would wear and creep; the bearings stayed. The airframe/9 trial of the pod's printed arm as a 12 mm shaft in a greased boss (1.34° modelled dead band) diverged in 4 of 15 simulated flights where the axle flew 12 of 12 cleanly; dead band scales with μ·r, so a large shaft needs a far slipperier bushing ([Bearings for Tilt Joints](../airframes/bearings-for-tilt-joints.md)).
+
 ## Duct Weight
 
 In the current flow model the v3 duct saves 5% of power at equal thrust, a lower bound, but its weight made the quad need 12% more hover power than open props. At a 5% saving the duct breaks even at about 6 g per rotor; the 0.8 mm duct weighs 15.8 g. Duct weight is therefore the lever to work on, not its shape.
@@ -221,6 +239,23 @@ Two things together fix it, and neither works alone:
 - **Each leg column must reach up to the enclosure's lower screw**, so the moment travels up the column and not through the truss. A short 11 mm leg with the floor tie still gives 71 MPa, and a 5 mm truss instead of 3 mm only 47.
 
 An 8 × 8 mm column 52 mm tall gives 12.9 MPa (layer pull 7.0) for 19.6 g a bulkhead. It is sensitive: ending 8 mm lower gives 22.8 MPa. The general lesson is that a load applied outside a flat printed part's plane has to be given a stiff path to a hold point. Check where each load's moment goes, not only the size of the force.
+
+## Rotor Span
+
+R1's 266 mm came from the test-bench quad, not from the bicopter. In December 2026 the owner chose to shorten the **reach**: the distance from the bulkhead's outer face to the duct's inner edge, about 30 mm (y 41 to 71.5). The body stays as it is; R1 falls by twice the cut. The reach is set by the tilt joint: its 5 mm plate, two bearings 12 mm apart, and the pod's boss and stop. A shorter reach needs a more compact joint. A shorter reach also costs control authority in proportion: about 9 % of roll and yaw moment for 12 mm off each side. Yaw drift was already 26° against a 30° limit (airframe/9).
+
+R10's sideways stance meets the downwash first. The feet's tips must be at y ≥ 75 (a 150 mm stance), while the downwash's edge is at `rotor_span/2 − 53.9`. Bringing each duct in by more than about 4 mm puts the feet in the downwash at ±30° tilt. The owner ruled on 2026-12-19 that the round-wire feet's drag there is negligible, so this overlap does not bound the reach; whatever else enters the jet at tilt still does.
+
+A first attempt (airframe/9) misread span as the body's width and moved the bulkheads in with the ducts. That showed the Pi (56 mm wide, 2 mm from the enclosure's side rails) would limit any narrower body, but it is not the question asked. `params.py` places the side assemblies from `wall_y`. That datum still anchors them to the body, so it must be re-anchored to the bulkhead's outer face before reach trials.
+
+### Airflow round the whole craft (sim/flow3d.py)
+
+A 3D simulation of the half craft in hover (pods level, 3 N on each disk, 2.9 million cells; `sim/results/craft3d_266`, December 2026) gave these results. They come from the actuator-disk model, which underpredicts a flared duct's thrust, so read them as comparisons, not absolute values.
+
+- **The body takes no measurable force from the downwash with the pods level.** The joints, bulkheads, enclosure, bay and feet each carry under 0.5 mN, against 7.6 N of thrust. The jets fall clear of the body, as the downwash keep-out check assumed. A shorter reach therefore changes hover thrust only once a jet reaches the body. Tilt and the feet are where to look.
+- **The pod's own parts cost more than the body.** Each installed duct gives 0.80 N against 0.95 N for the bare duct at the same disk thrust: about 0.15 N, or 4 % of a rotor's thrust. That is the motor, beam, spokes and ESC in the jet. Disk power is 59 W against 54 W (+10 %), partly because the motor's hub blocks the disk's centre.
+
+The 3D model was first checked against the axisymmetric one on the bare v3 duct (`sim/results/duct3d_v3`). It agreed within 0.7 % on power and 2.9 % on duct thrust, and its momentum balance closed to 0.1 %.
 
 ## Enclosure and Battery Bay
 
@@ -277,6 +312,21 @@ Compared on 2026-12-16 from UltiMaker's data sheets, which test printed pieces f
 - **Every printed part as designed is within the lower ABS limit:** pod 9.8, joint 4.4, bulkhead 13.9 MPa.
 - **ABS also stands the motor's heat better.** PETG's softening point is near what a motor seat can reach; it has not been estimated.
 - **The figures come from UltiMaker's printers.** Strength across the layers depends on the printer, and ABS needs an enclosure against draughts to reach it.
+
+## Printability
+
+Measured on 2026-12-18 with `report/printable.py` on airframe/8's parts, each in the pose its notes give, on an assumed 220 × 220 × 250 mm bed (the printer is not yet named). Overhang is area facing down more steeply than 45° from the vertical, above the first layer.
+
+| Part | Footprint, mm | Overhang, mm² (largest patch) | Thinnest wall, mm | What needs support |
+|------|---------------|-------------------------------|-------------------|--------------------|
+| Pod, on its axis | 123 × 123 × 47 | ~2,900 (~1,900) | 0.79 (the 0.8 duct) | The duct's flared lip, all round; the other way up the beam and boss hang instead |
+| Bulkhead, flat | 124 × 90 × 17 | ~3,200 (~2,700) | 2.4 | It stands only on its two bosses: the truss and joint plate float above the bed |
+| Joint block, nose down | 40 × 28 × 41 | ~750 (~630) | 1.5 | Flat ceilings inside |
+| Tray, floor down | 90 × 76 × 34 | ~1,600 (~630) | 1.0 | The rails along the top of the side walls |
+| Bay floor | 86 × 76 × 7 | ~1,700 (~430) | 1.0 | Ribs or rails off the bed side |
+| Bay web, on its face | 76 × 44 × 1.5 | 0 | 1.5 | None |
+
+All fit the bed with room to spare (the largest uses 56 % of its width) and each is one solid. Support costs material, print time and a rough face, and the bulkhead's and tray's would sit under load paths. The cheaper fix is in the design: make the bulkhead's truss and plate flush with one face so that it lies flat on it, chamfer the tray's rails to 45°, and shape the pod's lip so that it prints from its own wall. Not measured: whether small holes and slots resolve, bridge lengths, and warping, which in ABS matters most for the large flat bulkhead and tray floor.
 
 ## Open Questions
 
