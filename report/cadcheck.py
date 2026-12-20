@@ -6,6 +6,7 @@ A part's script builds lists of commands (cmd, box, rod, pin, prism) and describ
   overlaps(cmds, bodies, against)      pairs of bodies that share volume
   gaps(cmds, bodies, against)          nearest distance from each body
   access(cmds, steps)                  every assembly step's swept path or tool against what is already in place
+  counts(parts, steps)                 how many things the part is made of and how many steps assemble it
   Moving(...)                          a set of bodies moved against another, with the CAD of each built once
   first_contact(overlap, lo, hi)       where a motion first meets something, by bisection
   figure(out, cmds, ...)               an image, cut open if wanted, with a record of the design it shows
@@ -138,6 +139,13 @@ def access(cmds, steps):
     return out
 
 
+def counts(parts, steps):
+    """{"part_count", "step_count"}: how many separate things a part is made of and how many steps put it together, measures of
+    how simple it is. `parts` names the part's own bodies, one per thing handled (not neighbours, stand-ins or a body split to
+    weigh it); `steps` is access()'s result."""
+    return {"part_count": len(set(parts)), "step_count": len(steps)}
+
+
 def blocked(steps, allow_mm3=1.0):
     """How many of access()'s steps touch more than `allow_mm3`, which is numerical noise."""
     return sum(s["overlap_mm3"] > allow_mm3 for s in steps)
@@ -203,6 +211,9 @@ def report(values, steps=(), hide=()):
 
 # ---------------------------------------------------------------- figures
 
+FIGURES = ("crop", "snapshot", "exploded", "_id_colours", "anchors", "labelled", "cut_open", "figure")  # draw only: see sources.figures
+
+
 def crop(png, pad=20):
     """Trim a transparent image to its contents."""
     import matplotlib.image as mpimg
@@ -212,10 +223,131 @@ def crop(png, pad=20):
     mpimg.imsave(png, img[max(ys.min() - pad, 0):ys.max() + pad, max(xs.min() - pad, 0):xs.max() + pad])
 
 
-def snapshot(out, script, view="iso", size=(1800, 1200)):
+def snapshot(out, script, view="iso", size=(1800, 1200), bodies=None):
+    """Draw the script to the PNG `out`. `bodies` maps body names to how each is drawn, as snapshot's --body takes it
+    ("opacity=0.3,color=#rrggbb")."""
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    solidcraft("snapshot", script, "--out", out, "--width", size[0], "--height", size[1], "--view", view, "--transparent", "--no-grid", "--no-axes")
+    style = [a for b, how in (bodies or {}).items() for a in ("--body", f"{b}:{how}")]
+    solidcraft("snapshot", script, "--out", out, "--width", size[0], "--height", size[1], "--view", view, "--transparent", "--no-grid", "--no-axes", *style)
     crop(out)
+
+
+def exploded(cmds, shifts, axis=1):
+    """The commands with each body named in `shifts` moved that far (mm) along `axis` (0 x, 1 y, 2 z): an exploded view."""
+    out = list(cmds)
+    for b, d in shifts.items():
+        t = [0.0, 0.0, 0.0]
+        t[axis] = d
+        out.append(cmd("solid.move", bodies=[b], translate=t))
+    return out
+
+
+def _id_colours(n):
+    """`n` colours of distinct hue at full saturation, as #rrggbb and as chromaticity (r, g, b over their sum)."""
+    import colorsys
+    out = []
+    for i in range(n):
+        r, g, b = colorsys.hsv_to_rgb(i / n, 1.0, 1.0)
+        out.append(("#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255)), (r, g, b)))
+    return out
+
+
+def anchors(script, bodies, view, size):
+    """{body: (x, y) pixel} where a leader line should end: the visible point of each body deepest inside its outline, from a
+    render with every body in its own colour (shading keeps the hue). A body hidden in this view is left out."""
+    import matplotlib.image as mpimg
+    import numpy as np
+    from scipy import ndimage
+    cols = _id_colours(len(bodies))
+    with tempfile.TemporaryDirectory() as t:
+        png = Path(t) / "id.png"
+        args = ["snapshot", script, "--out", png, "--width", size[0], "--height", size[1], "--view", view, "--no-grid", "--no-axes",
+                "--transparent"]
+        for b, (hexc, _) in zip(bodies, cols):
+            args += ["--body", f"{b}:color={hexc}"]
+        solidcraft(*args)
+        img = mpimg.imread(png)
+    rgb, alpha = img[..., :3].astype(float), img[..., 3]
+    chroma = rgb / np.maximum(rgb.sum(axis=2, keepdims=True), 1e-6)
+    ref = np.array([np.array(c) / sum(c) for _, c in cols])
+    dist = np.linalg.norm(chroma[:, :, None, :] - ref[None, None], axis=3)
+    owner = np.where((alpha > 0.9) & (dist.min(axis=2) < 0.12) & (rgb.max(axis=2) > 0.25), dist.argmin(axis=2), -1)
+    out = {}
+    for i, b in enumerate(bodies):
+        mask = owner == i
+        if mask.sum() < 30:
+            continue
+        depth = ndimage.distance_transform_edt(mask)
+        y, x = np.unravel_index(depth.argmax(), depth.shape)
+        out[b] = (float(x), float(y))
+    return out
+
+
+def labelled(out, cmds, view="right", labels=None, size=(2400, 1200), tool=None, inputs=(), pad=20):
+    """Draw the commands to the PNG `out` with each body named in the margins above and below, joined to it by a leader line
+    ending in a dot on the body. `labels` maps body names to the text shown (default: the name with underscores as spaces);
+    a body mapped to None is left unlabelled. Labels alternate above and below in the order of their parts across the
+    picture, so that the lines do not cross."""
+    import evidence
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.image as mpimg
+    import matplotlib.pyplot as plt
+    import numpy as np
+    labels = labels or {}
+    bodies = [b for b in names(cmds) if labels.get(b, b) is not None]
+    with tempfile.TemporaryDirectory() as t:
+        script, png = Path(t) / "in.json", Path(t) / "shot.png"
+        script.write_text(json.dumps(cmds))
+        solidcraft("snapshot", script, "--out", png, "--width", size[0], "--height", size[1], "--view", view, "--transparent",
+                   "--no-grid", "--no-axes")
+        img = mpimg.imread(png)
+        at = anchors(script, bodies, view, size)
+    ys, xs = np.nonzero(img[..., 3] > 0.02)
+    y0, y1, x0, x1 = max(ys.min() - pad, 0), ys.max() + pad, max(xs.min() - pad, 0), xs.max() + pad
+    img = img[y0:y1, x0:x1]
+    h, w = img.shape[:2]
+    groups = {}   # one label per text, with a line to every body that bears it
+    for bd, (x, y) in at.items():
+        groups.setdefault(labels.get(bd) or bd.replace("_", " "), []).append((x - x0, y - y0))
+    order = sorted(groups, key=lambda k: sum(p[0] for p in groups[k]) / len(groups[k]))
+    margin = max(90, h // 4)
+    fig = plt.figure(figsize=(w / 100, (h + 2 * margin) / 100), dpi=100)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, w)
+    ax.set_ylim(h + margin, -margin)
+    ax.axis("off")
+    ax.imshow(img, extent=(0, w, h, 0))
+    rend = fig.canvas.get_renderer()
+
+    def width(t):   # px; the axes map one unit to one pixel
+        m = ax.text(0, 0, t, fontsize=15)
+        out = m.get_window_extent(rend).width
+        m.remove()
+        return out
+    for side, row in (("up", order[0::2]), ("down", order[1::2])):
+        # each label over the mean of its parts, then pushed right until it clears the one before, and back left if it ran off
+        want = [sum(p[0] for p in groups[k]) / len(groups[k]) for k in row]
+        half = [width(k) / 2 + 14 for k in row]
+        xs_ = []
+        for i, x in enumerate(want):
+            x = max(x, half[i])
+            if xs_:
+                x = max(x, xs_[-1] + half[i - 1] + half[i])
+            xs_.append(x)
+        for i in range(len(xs_) - 1, -1, -1):
+            hi = w - half[i] if i == len(xs_) - 1 else xs_[i + 1] - half[i + 1] - half[i]
+            xs_[i] = min(xs_[i], hi)
+        ly = -margin * 0.45 if side == "up" else h + margin * 0.45
+        for k, lx in zip(row, xs_):
+            for x, y in groups[k]:
+                ax.plot([x, lx], [y, ly + (12 if side == "up" else -12)], color="#666666", lw=1.2)
+                ax.plot([x], [y], "o", color="#222222", ms=5)
+            ax.text(lx, ly, k, ha="center", va="bottom" if side == "up" else "top", fontsize=15, color="#1b1f24")
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, transparent=True)
+    plt.close(fig)
+    evidence.write(f"{out}.json", tool or "cadcheck.labelled", inputs, view=view, labels=sorted(at))
 
 
 def cut_open(cmds, keep, hide=()):

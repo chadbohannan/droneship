@@ -51,5 +51,80 @@ class Checks(unittest.TestCase):
         self.assertAlmostEqual(half, (2000 - math.pi * 4 * 5) / 2, places=3)
 
 
+    def test_exploded_view_is_labelled_on_each_part(self):
+        moved = cad.exploded(PLATE + PEG, {"peg": 40.0}, axis=2)
+        self.assertAlmostEqual(cad.volumes(moved + [box((-100, 100), (-100, 100), (20, 100), operation="cut", targets=["plate"])])["plate"],
+                               2000 - math.pi * 4 * 5, places=3)  # the plate stayed; the peg left it
+        with tempfile.TemporaryDirectory() as t:
+            script = Path(t) / "s.json"
+            script.write_text(json.dumps(moved))
+            at = cad.anchors(script, ["plate", "peg"], "front", (1200, 900))
+            self.assertEqual(set(at), {"plate", "peg"})
+            self.assertLess(at["peg"][1], at["plate"][1])   # the raised peg is drawn above the plate
+            cad.labelled(f"{t}/x.png", moved, "front", {"plate": "base plate", "peg": None})
+            self.assertEqual(json.loads(Path(f"{t}/x.png.json").read_text())["labels"], ["plate"])   # the peg was left unlabelled
+
+
+def cuboid(lo, hi):
+    """A box's twelve triangles, wound outward."""
+    import numpy as np
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    v = np.array([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], float)
+    quads = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    return np.array([v[[a, b, c]] for a, b, c, d in quads] + [v[[a, c, d]] for a, b, c, d in quads])
+
+
+class Counts(unittest.TestCase):
+    def test_counts_each_thing_once_and_every_step(self):
+        steps = [{"step": "press", "overlap_mm3": 0, "hits": []}, {"step": "screw", "overlap_mm3": 0, "hits": []}]
+        self.assertEqual(cad.counts(["block", "screw_0", "screw_1", "block"], steps), {"part_count": 3, "step_count": 2})
+
+
+class Printable(unittest.TestCase):
+    """report/printable.py on meshes made here: no SolidCraft needed."""
+
+    def test_a_ledge_is_overhang_and_a_second_piece(self):
+        import numpy as np
+        import printable as pr
+        t = np.concatenate([cuboid((0, 0, 0), (10, 10, 10)), cuboid((0, 0, 20), (30, 10, 22))])
+        m = pr.measure(t)
+        self.assertEqual(m["pieces"], 2)
+        self.assertAlmostEqual(m["overhang_flat_mm2"], 300.0)
+        self.assertAlmostEqual(m["overhang_patch_mm2"], 300.0)
+        self.assertAlmostEqual(pr.measure(cuboid((0, 0, 0), (10, 10, 10)))["overhang_mm2"], 0.0)
+
+    def test_turning_the_part_moves_the_overhang(self):
+        import numpy as np
+        import printable as pr
+        cup = np.concatenate([cuboid((0, 0, 0), (20, 20, 2)), cuboid((0, 0, 0), (2, 20, 12))])
+        self.assertAlmostEqual(pr.overhang(pr.turn(cup, (0, 0, -1)))[0], 0.0)
+        self.assertGreater(pr.overhang(pr.turn(cup, (0, 0, 1)))[0], 300.0)
+        self.assertEqual(min(pr.best_down(cup), key=pr.best_down(cup).get), "-z")
+
+    def test_a_long_part_fits_turned_on_the_bed_until_it_cannot(self):
+        import printable as pr
+        m = pr.measure(cuboid((0, 0, 0), (250, 10, 5)))
+        self.assertTrue(m["fits"])
+        self.assertEqual(m["turn_deg"], 45)
+        self.assertFalse(pr.measure(cuboid((0, 0, 0), (320, 10, 5)))["fits"])
+        self.assertFalse(pr.measure(cuboid((0, 0, 0), (10, 10, 260)))["fits"])
+
+    def test_wall_thickness_and_thin_area(self):
+        import printable as pr
+        self.assertAlmostEqual(pr.measure(cuboid((0, 0, 0), (40, 40, 1.5)))["wall_min_mm"], 1.5, places=3)
+        thin = pr.measure(cuboid((0, 0, 0), (40, 40, 0.5)))
+        self.assertGreater(thin["thin_mm2"], 2 * 40 * 40 * 0.9)
+        self.assertEqual(pr.measure(cuboid((0, 0, 0), (40, 40, 1.5)))["thin_mm2"], 0.0)
+
+    def test_stl_is_read_back(self):
+        import numpy as np
+        import printable as pr
+        t = cuboid((0, 0, 0), (1, 2, 3)).astype(np.float32)
+        rec = np.zeros(len(t), np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]))
+        rec["v"] = t
+        data = bytes(80) + np.uint32(len(t)).tobytes() + rec.tobytes()
+        self.assertTrue(np.allclose(pr.read_stl(data), t))
+
+
 if __name__ == "__main__":
     unittest.main()

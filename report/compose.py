@@ -359,7 +359,7 @@ def trials_table(d, trials):
     esc = lambda s: html.escape(str(s))  # noqa: E731
     d.heading("Design trials")
     d.parts.append("<p>Variants run on a copy of the design. They are not evidence for the criteria. “Differs by” compares each with the design as it "
-                   "is now; criteria that every variant left alone are not shown.</p>")
+                   "is now; criteria that every variant left alone are not shown. Measures are compared, not judged: the best of each is in bold.</p>")
     def cell(r, c):
         """The value, shaded by how much of the criterion's margin it uses: red past the limit, amber within 10 % of it."""
         if r is None or r["shown"] is None:
@@ -367,13 +367,23 @@ def trials_table(d, trials):
         p = margin_pct(c, r["measured"]) if isinstance(r.get("measured"), (int, float)) and isinstance(c.get("limit"), (int, float, list)) else None
         heat = "bad" if r["result"] == "fail" else "near" if p is not None and p < 10 else "ok" if p is not None else ""
         return f'<span class="heat {heat}">{esc(r["shown"])}</span>'
-    rows = [["<b>This design</b>", "—", *(cell(r, r) for r in trials["now"])]]
-    for t in trials["rows"]:
-        said = f"<b>{esc(t['name'])}</b>" + (f'<div class="src">{esc(t["note"])}</div>' if t["note"] else "")
-        cells = [cell(r, c) for r, c in zip(t["cells"], trials["now"])]
+    ms, top = trials.get("measures", []), trials.get("best", [])
+
+    def measure(r, i, col):
+        """A measure's value; the best of its row in bold."""
+        if not r or r.get("shown") is None:
+            return "—"
+        return f"<b>{esc(r['shown'])}</b>" if col in top[i] else esc(r["shown"])
+    rows = [["<b>This design</b>", "—", *(cell(r, r) for r in trials["now"]), *(measure(m, i, 0) for i, m in enumerate(ms))]]
+    for n, t in enumerate(trials["rows"], 1):
+        said = (f'<b><a href="{esc(t["href"])}">{esc(t["name"])}</a></b>' if t.get("href") else f"<b>{esc(t['name'])}</b>") + (f'<div class="src">{esc(t["note"])}</div>' if t["note"] else "")
+        cells = [cell(r, c) for r, c in zip(t["cells"], trials["now"])] + [measure(r, i, n) for i, r in enumerate(t.get("measures", []))]
         rows.append([said, "<br>".join(t["differs"]) or "nothing", *cells]
                     if not t["failed"] else [said, "<br>".join(t["differs"]) + f"<br>stopped at <code>{esc(t['failed'])}</code>", *cells])
-    d.table(["Variant", "Differs by", *(f"{r['id']} {r['text']} ({r['limit_text']})" for r in trials["now"])], rows, cls="trials")
+    unit = lambda m: f", {m['unit']}" if m.get("unit") else ""  # noqa: E731
+    d.table(["Variant", "Differs by", *(f"{r['id']} {r['text']} ({r['limit_text']})" for r in trials["now"]),
+             *(f"{m['id']} {m['text']}{unit(m)} ({m['better']} is better)" if m.get("better") else f"{m['id']} {m['text']}{unit(m)}" for m in ms)],
+            rows, cls="trials")
 
 
 def ranges_tables(d, fx):
@@ -524,11 +534,17 @@ def render(d, rep, crit, lock_data, rows, review, prov, rebuild, review_where, a
     shown = {b.get("path") for b in rep["blocks"] if b["type"] == "figure"}
     views = [v for v in views if v["path"] not in shown]
     for part, head in ((True, "The part's subassembly"), (False, "Assembly")):  # the part's own views, then the craft's
-        if vs := [v for v in views if bool(v.get("part")) == part]:
+        vs = [v for v in views if bool(v.get("part")) == part]
+        if grid := [v for v in vs if not v.get("section")]:
             d.heading(head)
             P('<div class="views">')
-            for v in vs:
+            for v in grid:
                 d.figure(v["path"], v["caption"])
+            P("</div>")
+        for v in (v for v in vs if v.get("section")):   # a view with its own section, full width below the grid
+            d.heading(v["section"])
+            P('<div class="view-wide">')
+            d.figure(v["path"], v["caption"])
             P("</div>")
     folded = []  # author blocks that hold bulk detail, shown in a folded section
     for b in rep["blocks"]:

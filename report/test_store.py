@@ -24,6 +24,7 @@ import store
 import storedb
 import trials
 import web
+import urllib.request
 
 CRITERIA = {"intent": "lighter", "hypothesis": "it is lighter", "criteria": [
     {"id": "C1", "text": "Mass", "value": "results/m.json:mass_g", "op": "<=", "limit": 580, "limit_text": "≤ 580 g",
@@ -629,6 +630,92 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         self.assertTrue(any("changed again" in w for w in said), said)
         self.assertTrue(any("no reason given" in w and "params.py" in w for w in said))
 
+    def test_a_trial_names_its_changes_before_any_snapshot(self):
+        self.craft()
+        it = self.new()
+        self.wrote(it, criteria=CRITERIA["criteria"])
+        self.assertEqual(store.source_rows(self.db, it), [])
+        self.run_trial(it, "light", {"limit": "500.0"})
+        self.assertEqual(store.trial_changes(self.db, it, store.trials(self.db, it)[0]), [("limit", "500.0", "580.0")])
+
+    def test_measures_are_compared_across_trials_not_judged(self):
+        self.craft()
+        it = self.new()
+        ms = [{"id": "M1", "text": "Mass", "value": "results/m.json:mass_g", "unit": "g", "fmt": ".1f", "better": "lower"},
+              {"id": "M2", "text": "Gap", "value": "results/m.json:gap_mm", "fmt": ".1f"}]
+        for bad, said in (([{**ms[0], "id": "C1"}], "a criterion has that id"), ([{**ms[0], "better": "less"}], "lower or higher"),
+                          ([{"id": "M3", "text": "x"}], "missing"), ([{**ms[0], "value": "try/a/m.json:x"}], "not of a trial")):
+            with self.assertRaisesRegex(ValueError, said):
+                self.wrote(it, criteria=CRITERIA["criteria"], measures=bad)
+        self.wrote(it, criteria=CRITERIA["criteria"], measures=ms)
+        store.drop_criterion(self.db, it, "craft-fit", "for the test")
+        self.measure(it)
+        store.lock_criteria(self.db, it)
+        self.measure(it)
+        self.assertEqual([(m["id"], m["shown"], m["result"]) for m in store.measured(self.db, it)], [("M1", "577.0", "measure"), ("M2", "3.0", "measure")])
+        self.run_trial(it, "light", {"limit": "500.0", "B.tray.wall": "0.5"})
+        light = store.trials(self.db, it)[0]
+        self.assertEqual([(r["id"], r["shown"]) for r in store.trial_rows(self.db, it, light) if r["result"] == "measure"], [("M1", "497.0"), ("M2", "3.0")])
+        self.assertEqual(store.best([580.0, 497.0], "lower"), {1})
+        self.assertEqual(store.best([3.0, 3.0], "lower"), set())
+        self.assertEqual(store.best([1.0, 2.0], None), set())
+        summary = web.trial_summary(self.db, it)
+        self.assertEqual(summary["best"], [{1}, set()])
+        self.assertIn("<b>497.0</b>", web.report_page(self.db, it))
+        self.assertIn("M1 Mass, g (lower is better)", web.report_page(self.db, it))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            import importlib.machinery
+            import importlib.util
+            loader = importlib.machinery.SourceFileLoader("tool_cli", str(store.HERE / "tool"))
+            tool = importlib.util.module_from_spec(importlib.util.spec_from_loader("tool_cli", loader))
+            loader.exec_module(tool)
+            tool.print_trials(self.db, it)
+        self.assertRegex(out.getvalue(), r"M1\s+Mass\s+lower is better\s+577\.0\s+497\.0\+")
+
+    def test_a_view_with_a_section_is_drawn_full_width_after_the_grid(self):
+        import compose
+        d = compose.Doc(".")
+        compose.render(d, {"title": "t", "subject": "s", "prepared_by": "p", "summary": "", "id": "x/y/1", "blocks": []},
+                       {"intent": "", "hypothesis": "", "criteria": []}, {"locked_at": None, "sha256": None}, [], [],
+                       lambda used: "", "cmd", "note", views=[{"path": "a.png", "caption": "A", "part": True},
+                                                              {"path": "e.png", "caption": "E", "part": True, "section": "Exploded"},
+                                                              {"path": "b.png", "caption": "B", "part": True}])
+        page = "".join(d.parts)
+        grid, wide = page.index('<div class="views">'), page.index('<div class="view-wide">')
+        self.assertLess(page.index("a.png"), page.index("b.png"))
+        self.assertLess(page.index("b.png"), wide)               # the grid's views first, the sectioned one after
+        self.assertLess(grid, page.index("Exploded"))
+        self.assertGreater(page.index("e.png"), wide)
+
+    def test_a_trial_has_its_own_page_linked_from_the_iteration(self):
+        it = self.tried()
+        self.run_trial(it, "light", {"limit": "500.0", "B.tray.wall": "0.5"}, note="thinner")
+        light = store.trials(self.db, it)[0]
+        png = self.repo / "fig.png"
+        png.write_bytes(b"\x89PNG fake")
+        self.db.execute("INSERT INTO trial_file (trial_id, path, sha256) VALUES (?, ?, ?)", (light["id"], "results/fig/joint.png", store.put_object(png)))
+        self.db.commit()
+        n = store.address(it).split("/")[-1]
+        report = web.report_page(self.db, it)
+        self.assertIn(f'href="{n}/try/light"', report)              # the trials table and the list at the top
+        self.assertIn('class="trial-list"', report)
+        page = web.trial_page(self.db, it, "light")
+        self.assertIn("<code>limit</code>: 500.0, not 580.0", page)
+        self.assertIn('src="light/files/results/fig/joint.png"', page)   # relative to /P/Q/N/try/light
+        self.assertIn("<p class='lead'>thinner</p>", page)             # the question leads, before anything else
+        self.assertLess(page.index("class='lead'"), page.index("It is not evidence"))
+        self.assertIn("<h2>Changed from the design</h2>", page)          # what moved comes before the full table
+        self.assertLess(page.index("Changed from the design"), page.index("All criteria and measures"))
+        url = os.environ["DRONESHIP_URL"] + "/" + store.address(it)
+        with urllib.request.urlopen(url + "/try/light/files/results/fig/joint.png") as r:
+            self.assertEqual(r.read(), b"\x89PNG fake")
+        with urllib.request.urlopen(url + "/try/light") as r:
+            self.assertIn(b"Trial light", r.read())
+        with self.assertRaises(KeyError):
+            web.trial_page(self.db, it, "nothing")
+        self.assertNotIn("/try/", web.render(self.db, it))           # the PDF's report has no links to trial pages
+
     def test_revert_puts_back_only_the_check(self):
         old = "X = 1\nlim = 5\ndef check():\n    return lim\n\nif __name__ == '__main__':\n    print(check())\n"
         now_ = "X = 2\nlim = 9\ndef check():\n    return lim * 2\ndef extra():\n    pass\n\nif __name__ == '__main__':\n    print(check())\n"
@@ -758,9 +845,12 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
 
     def test_an_estimate_whose_steps_the_plan_lacks_is_named(self):
         it = self.estimated({"id": "battery", "low": 4, "high": 8, "sets": ["M.a"], "steps": ["other.py"]})
-        said = []
-        trials.ranges(self.db, it, say=said.append)
-        self.assertTrue(any("this plan has none of its steps (other.py)" in s for s in said))
+        trials.ranges(self.db, it, say=lambda s: None)
+        self.assertEqual(store.trials(self.db, it, "range"), [])  # not tried: the plan could not show its effect
+        battery = estimates.effects(self.db, it)["estimates"][0]
+        self.assertTrue(battery["outside"])
+        self.assertEqual(estimates.how(battery), ["not in this plan: none of its steps (other.py) is one of the plan's"])
+        self.assertFalse(any("not tested on this design" in w for w in store.warnings(self.db, it)))  # nothing left to run here
 
     def test_estimates_that_only_fail_together_are_run_together(self):
         it = self.estimated({"id": "battery", "low": 4, "high": 12, "sets": ["M.a"]}, {"id": "motor", "low": 2, "high": 14, "sets": ["M.b.0"]})
@@ -894,7 +984,7 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
         it = self.estimated({"id": "parts", "times": True, "low": 0.5, "high": 2, "sets": ["M.a", "M.b.0"], "steps": ["nothing here"]})
         self.assertEqual(estimates.listed(self.db, it)[0]["ends"], {"low": {"M.a": "2.5", "M.b.0": "3"}, "high": {"M.a": "10", "M.b.0": "12"}})
         fx = trials.ranges(self.db, it, say=lambda s: None)
-        self.assertEqual(fx["estimates"][0]["missing"], ["low", "high"])  # no step of this plan reads it
+        self.assertEqual((fx["estimates"][0]["missing"], fx["estimates"][0]["outside"]), ([], True))  # no step of this plan reads it
 
     def test_a_wrong_estimates_file_is_refused(self):
         it = self.estimated({"id": "motor", "low": 2, "high": 14, "sets": ["M.b.0"]})
@@ -1054,6 +1144,26 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
 
 
 
+class Figures(unittest.TestCase):
+    """A change only to a function a check file declares in FIGURES does not put its results out of date, nor count as a changed check."""
+
+    def test_figure_only_change_keeps_meaning(self):
+        import sources
+        base = ("FIGURES = ('draw',)\nCHECK_RULES = ('measure', 'draw')\n\ndef measure(x):\n    return x * 2\n\n"
+                "def draw(folder):\n    print('picture', folder)\n\ndef main():\n    measure(1)\n    draw('f')\n")
+        drawn = base.replace("print('picture', folder)", "print('a better picture', folder)")
+        measured = base.replace("return x * 2", "return x * 3")
+        self.assertEqual(sources.meaning("c.py", base), sources.meaning("c.py", drawn))
+        self.assertNotEqual(sources.meaning("c.py", base), sources.meaning("c.py", measured))
+        self.assertEqual(sources.changed_names(sources.rules("c.py", base), sources.rules("c.py", drawn)), [])
+
+    def test_a_figure_function_a_measurement_uses_still_counts(self):
+        import sources
+        text = ("FIGURES = ('draw',)\n\ndef draw(folder):\n    return 4\n\ndef measure():\n    return draw('x') + 1\n")
+        self.assertEqual(sources.figures(text), frozenset())
+        self.assertNotEqual(sources.meaning("c.py", text), sources.meaning("c.py", text.replace("return 4", "return 5")))
+
+
 class Speed(unittest.TestCase):
     """What makes faults and ranges faster: the step cache, leaving out figures, and running several at once."""
 
@@ -1097,10 +1207,90 @@ class Speed(unittest.TestCase):
                  "python3 a.py figures {iter}/fig"]
         self.assertEqual(trials.without_figures(steps), steps[:2] + ["python3 b.py {iter}/s.json"])
 
+    def test_independent_steps_run_side_by_side_and_dependent_ones_wait(self):
+        """Steps whose recorded files do not meet overlap in time; one that reads another's output starts after it; an unknown one runs alone."""
+        import stepcache
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as ws:
+            stamp = "import pathlib, sys, time\nt0 = time.time(); time.sleep(0.6)\n"
+            Path(root, "gen.py").write_text("import pathlib\npathlib.Path('model.txt').write_text('m')\n")
+            for n in ("a", "b"):   # two checks of the model, each writing its own result and the times it ran
+                Path(root, f"{n}.py").write_text(stamp + f"m = open('model.txt').read()\npathlib.Path('{n}.out').write_text(f'{{t0}} {{time.time()}}')\n")
+            Path(root, "c.py").write_text(stamp + "open('a.out').read()\npathlib.Path('c.out').write_text(f'{t0} {time.time()}')\n")
+            steps = ["python3 gen.py", "python3 a.py", "python3 b.py", "python3 c.py"]
+            env = {"DRONESHIP_TRIAL": "1"}
+            self.assertEqual(trials.run_steps(root, ws, steps, env, lambda m: None, cache=home, jobs=1), (None, ""))  # records them
+            for f in ("model.txt", "a.out", "b.out", "c.out"):
+                Path(root, f).unlink()
+            self.assertEqual(trials.run_steps(root, ws, steps, env, lambda m: None, deps=home, jobs=4), (None, ""))
+            span = {n: tuple(map(float, Path(root, f"{n}.out").read_text().split())) for n in "abc"}
+            self.assertLess(span["b"][0], span["a"][1])     # a and b overlapped
+            self.assertGreaterEqual(span["c"][0], span["a"][1])  # c waited for a, whose output it reads
+            feet = {s: stepcache.footprint(home, s, {**os.environ, **env}) for s in steps}
+            self.assertTrue(stepcache.depends(feet["python3 gen.py"], feet["python3 a.py"]))
+            self.assertFalse(stepcache.depends(feet["python3 a.py"], feet["python3 b.py"]))
+            self.assertTrue(stepcache.depends(None, feet["python3 b.py"]))  # nothing known: it waits
+
+    def test_a_listed_folder_sees_only_its_own_names(self):
+        """Every Python step lists the folders on its import path; a file written deeper down must not make it wait."""
+        import stepcache
+        lister = ({"report/", "a.py"}, set())
+        self.assertFalse(stepcache.depends(({"x.py"}, {"report/store/work/r.json"}), lister))
+        self.assertTrue(stepcache.depends(({"x.py"}, {"report/new.py"}), lister))
+
+    def test_a_step_that_reads_more_than_its_record_runs_again_in_order(self):
+        """In a traced run, a step that started before a step whose output it now reads is run again, in order, from there."""
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as ws:
+            Path(root, "a.py").write_text("import pathlib, time\ntime.sleep(0.5)\npathlib.Path('a.out').write_text('new')\n")
+            Path(root, "b.py").write_text("import pathlib\npathlib.Path('b.out').write_text('b')\n")
+            steps, env, said = ["python3 a.py", "python3 b.py"], {"DRONESHIP_TRIAL": "1"}, []
+            trials.run_steps(root, ws, steps, env, lambda m: None, cache=home, jobs=1)
+            Path(root, "b.py").write_text("import pathlib, os\nv = open('a.out').read() if os.path.exists('a.out') else 'none'\n"
+                                          "pathlib.Path('b.out').write_text(v)\n")   # b now reads a's output; its old record says not
+            Path(root, "a.out").unlink()
+            self.assertEqual(trials.run_steps(root, ws, steps, env, said.append, cache=home, deps=home, jobs=2), (None, ""))
+            self.assertEqual(Path(root, "b.out").read_text(), "new")
+            self.assertTrue(any("running again in order" in m for m in said))
+
     def test_pool(self):
         said = []
         out = trials.pool(3, [(n, lambda tell, n=n: (tell("hi"), n * 2)[1]) for n in range(5)], said.append)
         self.assertEqual((out, sorted(said)), ([0, 2, 4, 6, 8], sorted(f"[{n}] hi" for n in range(5))))
+
+
+class ServoModel(unittest.TestCase):
+    """The flight model's tilt servo: free play between servo and pod, and a dead band the servo leaves alone."""
+
+    def craft(self, **tilt):
+        sys.path.append(str(store.REPO / "sim/bicopter"))
+        import balloon_control
+        import model
+        p = balloon_control.params()[0]
+        p["tilt"] = {**p["tilt"], "max_deg": 40.0, "rate_deg_s": 400.0, "backlash_deg": 0.0, "deadband_deg": 0.0, **tilt}  # not the craft's own
+        c = model.Bicopter(p)
+        c.reset()
+        return c
+
+    def fly(self, c, deg, seconds=0.2):
+        pwm = [1000, 1000, 1500 + 500 * deg / 40.0, 1500] + [1500] * 12
+        for _ in range(int(seconds / 0.0025)):
+            c.step(pwm, 0.0025)
+        return math.degrees(c.servo["right"]), math.degrees(c.tilt["right"])
+
+    def test_without_play_or_band_the_pod_follows_the_command(self):
+        servo, pod = self.fly(self.craft(), 10.0)
+        self.assertAlmostEqual(servo, 10.0, places=6)
+        self.assertAlmostEqual(pod, 10.0, places=6)
+
+    def test_the_pod_lags_by_half_the_free_play_and_waits_on_reversal(self):
+        c = self.craft(backlash_deg=2.0)
+        self.assertEqual([round(x, 6) for x in self.fly(c, 10.0)], [10.0, 9.0])
+        self.assertEqual([round(x, 6) for x in self.fly(c, 9.5)], [9.5, 9.0])   # back within the play: the pod stays
+        self.assertEqual([round(x, 6) for x in self.fly(c, 5.0)], [5.0, 6.0])
+
+    def test_the_servo_leaves_an_error_within_half_its_band(self):
+        c = self.craft(deadband_deg=2.0)
+        self.assertEqual(self.fly(c, 0.8), (0.0, 0.0))
+        self.assertEqual([round(x, 6) for x in self.fly(c, 10.0)], [9.0, 9.0])
 
 
 class Animation(unittest.TestCase):

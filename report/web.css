@@ -45,3 +45,13 @@
   .err { border-left: 3px solid var(--bad); background: #fbeceb; padding: 10px 14px; white-space: pre-wrap; }
 }
 @media print { nav.bar, .anchor { display: none; } }
+.trial-list { margin: 8px 0 0; font-size: 0.9em; }
+.trial-list ul { display: inline; margin: 0; padding: 0 0 0 8px; }
+.trial-list li { display: inline; margin-right: 12px; }
+.trial-figs { display: flex; flex-wrap: wrap; gap: 12px; }
+.trial-figs figure { margin: 0; max-width: 480px; }
+.trial-figs img { max-width: 100%; border: 1px solid var(--rule); }
+td.bad { color: var(--bad); font-weight: bold; }
+p.lead { font-size: 1.15em; border-left: 3px solid #3b8fe0; padding-left: 0.7em; }
+details > summary { cursor: pointer; }
+details > summary h2 { display: inline; }

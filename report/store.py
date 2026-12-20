@@ -366,12 +366,31 @@ def own_id(db, it, req_id):
     return next((c["id"] for c in (criteria(db, it) or {"criteria": []})["criteria"] if req and covers(c, req)), req_id)
 
 
-def requirements(db, it):
+def requirements(db, it, key="requirements"):
     """What every iteration of the project is held to: the file as it is now or, for history, as it was then."""
     if not frozen(db, it):
-        return requirements_doc(it["project_id"]).get("requirements", [])
+        return requirements_doc(it["project_id"]).get(key, [])
     text = source_text(db, it).get(f"CAD/{it['project_id']}/{REQUIREMENTS}")
-    return json.loads(text).get("requirements", []) if text else []
+    return json.loads(text).get(key, []) if text else []
+
+
+def measures(db, it):
+    """What is compared but not judged: the iteration's own `measures`, then the project's that it does not name again.
+    They are shown beside the criteria, for trials above all, where the choice between variants rests on them."""
+    own = (criteria(db, it) or {}).get("measures", [])
+    return own + [m for m in requirements(db, it, "measures") if m["id"] not in {x["id"] for x in own}]
+
+
+def measured(db, it):
+    """Each measure with its present value (None when not run), result "measure" or "not run"."""
+    out = []
+    for m in measures(db, it):
+        try:
+            v = value(db, it, m["value"])[0]
+            out.append({**m, "measured": v, "shown": format_value(v, m.get("fmt")), "result": "measure"})
+        except (FileNotFoundError, KeyError, IndexError, TypeError):
+            out.append({**m, "measured": None, "shown": None, "result": "not run"})
+    return out
 
 
 def covers(c, req):
@@ -505,7 +524,7 @@ def trial_changes(db, it, trial, own=True):
 
 
 def trial_rows(db, it, trial):
-    """The criteria, and requirements beyond them, as the trial measured them."""
+    """The criteria, requirements beyond them, then the measures, as the trial measured them."""
     docs = {r["path"]: json.loads(r["doc"]) for r in db.execute("SELECT * FROM trial_file WHERE trial_id=? AND doc IS NOT NULL", (trial["id"],))}
     out = []
     for c in (criteria(db, it) or {"criteria": []})["criteria"] + [u for u in uncovered(db, it)]:
@@ -515,7 +534,23 @@ def trial_rows(db, it, trial):
             out.append({**c, "measured": v, "shown": format_value(v, c.get("fmt")), "result": "pass" if judge(c, v) else "fail"})
         except (KeyError, IndexError, TypeError):
             out.append({**c, "measured": None, "shown": None, "result": "not run"})
+    for m in measures(db, it):
+        file, path = m["value"].split(":", 1)
+        try:
+            v = lookup(docs[file], path)
+            out.append({**m, "measured": v, "shown": format_value(v, m.get("fmt")), "result": "measure"})
+        except (KeyError, IndexError, TypeError):
+            out.append({**m, "measured": None, "shown": None, "result": "not run"})
     return out
+
+
+def best(values, better):
+    """Indices of the best of `values` (numbers or None) by `better`, "lower" or "higher"; none when they are all equal."""
+    nums = [v for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    if not better or len(set(nums)) < 2:
+        return set()
+    top = (min if better == "lower" else max)(nums)
+    return {i for i, v in enumerate(values) if v == top}
 
 
 def _without(trial, text, old, new):
@@ -1432,6 +1467,7 @@ def checkout(db, it):
 
 
 CRITERION_KEYS = {"id", "text", "value", "op", "limit", "limit_text", "basis"}
+MEASURE_KEYS = {"id", "text", "value"}  # and optionally unit, fmt, better ("lower" or "higher")
 
 
 def set_criteria(db, it, text):
@@ -1447,7 +1483,19 @@ def set_criteria(db, it, text):
             raise ValueError(f"criterion {cr['id']}: op must be <=, >= or between")
         if cr["value"].startswith("try/"):
             raise ValueError(f"criterion {cr['id']}: a trial is not evidence; use a result of the iteration")
-    record_refs(db, it, [cr["value"].split(":", 1)[0] for cr in data["criteria"]])
+    ids = {cr["id"] for cr in data["criteria"]}
+    for m in data.get("measures", []):
+        missing = MEASURE_KEYS - set(m)
+        if missing:
+            raise ValueError(f"measure {m.get('id')} is missing {sorted(missing)}")
+        if m["id"] in ids:
+            raise ValueError(f"measure {m['id']}: a criterion has that id")
+        if m.get("better") not in (None, "lower", "higher"):
+            raise ValueError(f"measure {m['id']}: better must be lower or higher")
+        if m["value"].startswith("try/"):
+            raise ValueError(f"measure {m['id']}: use a result of the iteration, not of a trial")
+        ids.add(m["id"])
+    record_refs(db, it, [cr["value"].split(":", 1)[0] for cr in data["criteria"] + data.get("measures", [])])
     with db:
         db.execute("""INSERT INTO criteria (iteration_id, doc) VALUES (?, ?)
                       ON CONFLICT (iteration_id) DO UPDATE SET doc=excluded.doc""", (it["id"], text))

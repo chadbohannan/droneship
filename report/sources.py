@@ -149,11 +149,35 @@ def assign(text, name, value):
 
 
 def meaning(path, text):
-    """The text without what cannot change a result: comments and layout in Python, layout in JSON."""
+    """The text without what cannot change a result: comments and layout in Python, layout in JSON, and the bodies of the functions
+    a Python file declares in FIGURES (figures())."""
     try:
-        return ast.dump(ast.parse(text)) if path.endswith(".py") else json.loads(text) if path.endswith(".json") else text
+        if not path.endswith(".py"):
+            return json.loads(text) if path.endswith(".json") else text
+        tree, draw = ast.parse(text), figures(text)
+        tree.body = [n for n in tree.body if not (isinstance(n, ast.FunctionDef) and n.name in draw)]
+        return ast.dump(tree)
     except (SyntaxError, ValueError):
         return text
+
+
+@functools.lru_cache(maxsize=4096)
+def figures(text):
+    """The names in a Python file's FIGURES, a tuple of its top-level functions that only draw, whose changes cannot change a result.
+    A name counts only if nothing outside those functions and main() uses it: a function that a measurement calls is not a figure's."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return frozenset()
+    named = next((n.value for n in tree.body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "FIGURES" for t in n.targets)), None)
+    try:
+        names = frozenset(ast.literal_eval(named)) if named is not None else frozenset()
+    except ValueError:
+        return frozenset()
+    rest = [n for n in tree.body if not (isinstance(n, ast.FunctionDef) and (n.name in names or n.name == "main"))]
+    used = {x.id for n in rest for x in ast.walk(n) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Load)} \
+        | {x.attr for n in rest for x in ast.walk(n) if isinstance(x, ast.Attribute)}
+    return frozenset(names - used)
 
 
 @functools.lru_cache(maxsize=4096)
@@ -179,8 +203,10 @@ def _rules(path, text, only):
         tree = ast.parse(text)
     except SyntaxError:
         return {"(file)": text}
-    out, script = parameters(path, text), []
+    out, script, draw = parameters(path, text), [], figures(text)
     for n in tree.body:
+        if isinstance(n, ast.FunctionDef) and n.name in draw:
+            continue
         if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
             for f in ast.walk(n):
                 if isinstance(f, (ast.FunctionDef, ast.ClassDef)) and ast.get_docstring(f) is not None:

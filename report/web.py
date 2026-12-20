@@ -6,6 +6,8 @@
   /PROJECT/PART/N.json      store.show()
   /PROJECT/PART/N.pdf       the report printed by headless Chrome
   /PROJECT/PART/N/files/P   a stored file
+  /PROJECT/PART/N/try/NAME  a design trial: what it changed, its criteria and measures, and every figure it made
+  /PROJECT/PART/N/try/NAME/files/P   a file of that trial
   /PROJECT/PART/N/events    server-sent events: 'change' when the iteration's data changes
 """
 import html
@@ -52,14 +54,19 @@ def parts_used(db, it):
     return rows
 
 
-def trial_summary(db, it, most=6):
-    """The design trials for the report: the criteria whose value some variant changed, and each variant's. None without trials."""
+def trial_summary(db, it, most=6, link=None):
+    """The design trials for the report: the criteria whose value some variant changed, every measure, and each variant's.
+    `best` gives, per measure, the columns (0 the design, then each trial) that do best. None without trials. With `link`, a
+    prefix such as "7/try/", each variant carries the address of its own page (the web view; the PDF has no trial pages)."""
     ts = store.trials(db, it)
     if not ts:
         return None
     reqs = store.uncovered(db, it)
     now = [{**r, "shown": format_value(r["measured"], r.get("fmt")) if r["measured"] is not None else None} for r in store.evaluate(db, it) + reqs]
-    cells = [store.trial_rows(db, it, t) for t in ts]
+    rows = [store.trial_rows(db, it, t) for t in ts]
+    cells = [r[:len(now)] for r in rows]
+    ms = store.measured(db, it)
+    mcells = [r[len(now):] for r in rows]
     differ = [i for i, r in enumerate(now) if any(c[i]["shown"] not in (None, r["shown"]) for c in cells)]
     esc, short = (lambda s: html.escape(str(s))), (lambda v: v if len(v) < 60 else v[:57] + "...")
 
@@ -67,8 +74,10 @@ def trial_summary(db, it, most=6):
         out = [f"<code>{esc(n)}</code>" + (f" {esc(short(a))}, not {esc(short(b))}" if a and b else " changed" if not a and not b else " added" if a else " missing")
                for n, a, b in store.trial_changes(db, it, t)]
         return out[:most] + ([f"and {len(out) - most} more"] if len(out) > most else [])
-    return {"now": [now[i] for i in differ], "rows": [{"name": t["name"], "note": t["note"], "failed": t["failed_step"], "differs": differs(t),
-                                                         "cells": [c[i] for i in differ]} for t, c in zip(ts, cells)]}
+    best = [store.best([m["measured"]] + [c[i]["measured"] for c in mcells], m.get("better")) for i, m in enumerate(ms)]
+    return {"now": [now[i] for i in differ], "measures": ms, "best": best,
+            "rows": [{"name": t["name"], "href": link and link + t["name"], "note": t["note"], "failed": t["failed_step"], "differs": differs(t),
+                      "cells": [c[i] for i in differ], "measures": m} for t, c, m in zip(ts, cells, mcells)]}
 
 
 def behind(db, it):
@@ -81,7 +90,7 @@ def behind(db, it):
             "rules": [(store.address(b), c) for b in store.builds_on(db, it) if (c := store.rule_changes(db, it, b))]}
 
 
-def render(db, it, img="", full=False):
+def render(db, it, img="", full=False, link=None):
     """Report HTML of a store iteration; figure URLs are `img` + path; `full` opens the folded sections."""
     meta = json.loads(it["meta"])
     c = db.execute("SELECT * FROM criteria WHERE iteration_id=?", (it["id"],)).fetchone()
@@ -105,7 +114,7 @@ def render(db, it, img="", full=False):
                           f"report/tool report build {store.address(it)}", "<code>tool note add</code>",
                           anchors=True, parts=parts_used(db, it),
                           compare=store.compare(db, it, up) if up else None, carried=store.carried(db, it), runs=store.notable(db, it),
-                          notes=store.warnings(db, it), trials=trial_summary(db, it), behind=said, views=store.views(db, it))
+                          notes=store.warnings(db, it), trials=trial_summary(db, it, link=link), behind=said, views=store.views(db, it))
 
 
 def build(db, it, out=None, full=False):
@@ -222,9 +231,68 @@ def report_page(db, it):
             + f'<a class="act" href="/{addr}.pdf">PDF</a><a class="act" href="/{addr}.json">JSON</a>'
             '<span class="live">connecting</span>')
     bar = nav([("store", "/"), (p, None), (q, f"/{p}/{q}"), (n, None)], acts)
-    out = render(db, it, img=f"{n}/files/")
+    out = render(db, it, img=f"{n}/files/", link=f"{n}/try/")
+    ts = store.trials(db, it)
+    if ts:   # a short list near the top, so the trials' own pages are one click away
+        items = "".join(f'<li><a href="{n}/try/{html.escape(t["name"])}">{html.escape(t["name"])}</a>'
+                        f'{" — stopped" if t["failed_step"] else ""}</li>' for t in ts)
+        bar += f'<div class="trial-list"><b>Trials</b><ul>{items}</ul></div>'
     out = out.replace("</head>", f"<style>{(HERE / 'web.css').read_text()}</style></head>", 1)
     return out.replace("<body>", "<body>" + bar, 1).replace("</body>", LIVE + "</body>")
+
+
+FIGURE = (".png", ".gif", ".jpg", ".jpeg", ".svg")
+
+
+def trial_page(db, it, name):
+    """A design trial's own page: what it changed, where it stopped, its criteria and measures, and every figure it made, grouped
+    by folder. Web only: the iteration's trials table links here."""
+    t = next((t for t in store.trials(db, it) if t["name"] == name), None)
+    if t is None:
+        raise KeyError(f"{store.address(it)}: no trial {name}")
+    addr, esc = store.address(it), (lambda v: html.escape(str(v)))
+    p, q, n = addr.split("/")
+    others = "".join(f'<a class="act" href="{esc(o["name"])}">{esc(o["name"])}</a>' for o in store.trials(db, it) if o["name"] != name)
+    out = [nav([("store", "/"), (p, None), (q, f"/{p}/{q}"), (n, f"/{addr}"), ("try", None), (name, None)], others),
+           f"<h1>Trial {esc(name)} of {esc(addr)}</h1>"]
+    if t["note"]:   # the question the trial asks leads the page
+        out.append(f"<p class='lead'>{esc(t['note'])}</p>")
+    out.append("<p>A variant run on a copy of the design. It is not evidence for the criteria.</p>")
+    rows = store.trial_rows(db, it, t)
+    design = {r["id"]: r for r in store.evaluate(db, it) + list(store.uncovered(db, it))}
+    moved = [r for r in rows if r["result"] != "not run" and r["id"] in design and design[r["id"]].get("measured") is not None
+             and (r["measured"] != design[r["id"]]["measured"] or r["result"] != design[r["id"]]["result"])]
+    if moved:
+        def shown(d):
+            return d.get("shown") if d.get("shown") is not None else store.format_value(d["measured"], d.get("fmt"))
+        out.append("<h2>Changed from the design</h2><table class='trials'><tr><th>Id</th><th>Criterion</th><th>Limit</th>"
+                   "<th>Design</th><th>Trial</th></tr>" + "".join(
+                       f'<tr><td>{esc(r["id"])}</td><td>{esc(r["text"])}</td><td>{esc(r.get("limit_text") or "")}</td>'
+                       f'<td class="{"bad" if design[r["id"]]["result"] == "fail" else ""}">{esc(shown(design[r["id"]]))}</td>'
+                       f'<td class="{"bad" if r["result"] == "fail" else ""}">{esc(r["shown"])}</td></tr>' for r in moved) + "</table>")
+    elif not any(d.get("measured") is not None for d in design.values()):
+        out.append("<p>The design has no results yet to compare with.</p>")
+    ch = store.trial_changes(db, it, t)
+    out.append("<h2>Differs from the design by</h2>" + ("<ul>" + "".join(
+        f"<li><code>{esc(k)}</code>" + (f": {esc(a)}, not {esc(b)}" if a is not None and b is not None else " changed") + "</li>"
+        for k, a, b in ch) + "</ul>" if ch else "<p>nothing</p>"))
+    if t["failed_step"]:
+        out.append(f"<h2>Stopped</h2><p>at <code>{esc(t['failed_step'])}</code></p><pre>{esc(t['log'][-4000:])}</pre>")
+    body = "".join(f'<tr><td>{esc(r["id"])}</td><td>{esc(r["text"])}</td><td>{esc(r.get("limit_text") or r.get("better", "") + " is better")}</td>'
+                   f'<td class="{"bad" if r["result"] == "fail" else ""}">{esc(r["shown"]) if r["shown"] is not None else "—"}</td>'
+                   f'<td>{esc(r["result"])}</td></tr>' for r in rows)
+    out.append(f"<details><summary><h2>All criteria and measures</h2></summary><table class='trials'><tr><th>Id</th>"
+               f"<th>Criterion</th><th>Limit</th><th>Value</th><th>Result</th></tr>{body}</table></details>")
+    files = [r["path"] for r in db.execute("SELECT path FROM trial_file WHERE trial_id=? ORDER BY path", (t["id"],))
+             if r["path"].lower().endswith(FIGURE)]
+    out.append("<h2>Figures</h2>" if files else "<h2>Figures</h2><p>The trial made none.</p>")
+    for folder in sorted({f.rsplit("/", 1)[0] if "/" in f else "" for f in files}):
+        out.append(f"<h3>{esc(folder or '(top)')}</h3><div class='trial-figs'>")
+        for f in (f for f in files if (f.rsplit("/", 1)[0] if "/" in f else "") == folder):
+            src = f"{esc(name)}/files/{esc(f)}"
+            out.append(f'<figure><a href="{src}"><img src="{src}" loading="lazy"></a><figcaption>{esc(f.rsplit("/", 1)[-1])}</figcaption></figure>')
+        out.append("</div>")
+    return page(f"{addr} trial {name}", "".join(out))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -271,6 +339,13 @@ class Handler(BaseHTTPRequestHandler):
             it = store.find(db, ref)
             if len(p) == 3:
                 return self.send(report_page(db, it))
+            if p[3:4] == ["try"] and len(p) == 5:
+                return self.send(trial_page(db, it, p[4]))
+            if p[3:4] == ["try"] and p[5:6] == ["files"]:
+                row = store.file_row(db, it, "/".join(["try", p[4]] + p[6:]))
+                if row:
+                    return self.send(store.object_path(row["sha256"]).read_bytes(),
+                                     mimetypes.guess_type(row["path"])[0] or "application/octet-stream")
             if p[3:4] == ["events"]:
                 return self.events(db, it)
             if p[3:4] == ["files"]:

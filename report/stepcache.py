@@ -104,3 +104,28 @@ def run(home, root, step, argv, env):
     body = json.dumps(entry, sort_keys=True)
     (folder / f"{hashlib.sha256(body.encode()).hexdigest()[:16]}.json").write_text(body)
     return r, r.stdout
+
+
+def footprint(home, step, env):
+    """(read, wrote) of the step, relative paths, as every entry it has under either kind of run (a trial's or `tool run`'s) recorded
+    them; a folder the step listed counts as read. None if no entry has them: then nothing is known of what the step touches."""
+    reads, writes, seen = set(), set(), False
+    for trial in ("1", ""):
+        for f in (Path(home) / key(step, {**env, "DRONESHIP_TRIAL": trial})).glob("*.json"):
+            entry, seen = json.loads(f.read_text()), True
+            reads |= set(entry["reads"]) | {d + "/" for d in entry["dirs"]}
+            writes |= set(entry["writes"])
+    return (reads, writes) if seen else None
+
+
+def depends(a, b):
+    """Must the later step b wait for the earlier step a? Yes if either's footprint is unknown, if a writes what b reads or a file
+    directly in a folder b lists, if b overwrites what a reads, or if both write one file."""
+    if a is None or b is None:
+        return True
+    (ra, wa), (rb, wb) = a, b
+
+    def meets(reads, writes):   # a listed folder sees only the names directly in it
+        return bool(reads & writes) or any(r.endswith("/") and any(str(Path(w).parent) + "/" == r for w in writes) for r in reads)
+    return meets(rb, wa) or meets(ra, wb) or bool(wa & wb)
+

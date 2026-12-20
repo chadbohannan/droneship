@@ -425,7 +425,7 @@ def cmd_run(a):
     steps = check if a.project else trials.pick(trials.plan(it)["steps"], a.only)
     if not steps:
         raise ValueError(f"{store.address(it)} has no plan: write its steps to {store.workspace(it) / 'cases/plan.json'} (see trials.py)")
-    failed, log = trials.run_steps(REPO, store.workspace(it), steps, say=lambda s: print(s, flush=True))
+    failed, log = trials.run_steps(REPO, store.workspace(it), steps, say=lambda s: print(s, flush=True), deps=store.ROOT / "cache/steps")
     store.sync(db, it)
     if failed:
         sys.exit(f"stopped at: {failed}\n{log}")
@@ -459,7 +459,7 @@ def cmd_trials(a):
 
 
 def print_trials(db, it):
-    """One column per variant, one row per criterion; `*` marks a failure."""
+    """One column per variant, one row per criterion; `*` marks a failure. Then the measures, `+` marking the best."""
     import store
     from common import format_value
     ts = store.trials(db, it)
@@ -474,6 +474,15 @@ def print_trials(db, it):
     for r in now:
         print(f"{r['id']:8.8} {r['text'][:28]:28} {r['limit_text'][:16]:16}" + "".join(
             ((v := c[r["id"]])[0] + ("*" if v[1] == "fail" else " ")).rjust(k) for (_, c), k in zip(cols, w)))
+    ms = store.measured(db, it)
+    if ms:
+        rows = [ms] + [[r for r in store.trial_rows(db, it, t) if r["result"] in ("measure", "not run") and "op" not in r] for t in ts]
+        print(f"{'measures (+ best)':54}")
+        for i, m in enumerate(ms):
+            cells = [next((r for r in col if r["id"] == m["id"]), {}) for col in rows]
+            top = store.best([c.get("measured") for c in cells], m.get("better"))
+            print(f"{m['id']:8.8} {m['text'][:28]:28} {(m.get('better') or '') + ' is better' if m.get('better') else '':16}" + "".join(
+                ((c.get("shown") or "-") + ("+" if j in top else " ")).rjust(k) for j, (c, k) in enumerate(zip(cells, w))))
     for t in ts:
         said = [n + (f" = {x}" if x else "") for n, x, _ in store.trial_changes(db, it, t)]
         print(f"{t['name']}: " + ("; ".join(said[:6]) + (f"; and {len(said) - 6} more" if len(said) > 6 else "") or "the design as it is")

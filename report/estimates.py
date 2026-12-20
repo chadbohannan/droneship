@@ -175,9 +175,15 @@ def effects(db, it):
         g["todo"] = bool(why) and not single
         g["enough"] = not single and not why and not t["failed_step"] and not any(x["flips"] or x["used"] >= NEAR for x in g["effects"])
 
-    counted = set()
+    import trials  # here, as trials imports this module
+    steps, counted = trials.plan(it)["steps"], set()
     for e in every:
-        row = {**e, "ran": [], "missing": [], "skipped": [], "calculated": [], "with": [], "stale": [], "stopped": [], "effects": []}
+        row = {**e, "ran": [], "missing": [], "skipped": [], "calculated": [], "with": [], "stale": [], "stopped": [], "effects": [],
+               "outside": not e.get("command") and not e.get("group") and not steps_of(e, steps)}
+        if row["outside"]:  # the plan has none of its steps: nothing here can show its effect, so nothing is left to run
+            row.update(untested=[], used=0.0)
+            out.append(row)
+            continue
         tested, g = None, grouped.get(e.get("group"))
         if g and g["enough"]:
             row["with"], row["ran"], tested = [m for m in g["members"] if m != e["id"]], [e["worse"]], set(g["got"])
@@ -266,6 +272,8 @@ def span(e):
 
 def how(e):
     """What of an estimate's range was not run in full, as phrases."""
+    if e.get("outside"):
+        return [f"not in this plan: none of its steps ({', '.join(e['steps'])}) is one of the plan's"]
     out = [f"not run: {', '.join(e['missing'])}"] if e["missing"] else []
     out += [f"calculated, for {', '.join(e['calculated'])} only"] if e["calculated"] else []
     out += [f"run together with {' and '.join(e['with'])}, each at its worse end, so this is the effect of all"] if e["with"] else []

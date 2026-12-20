@@ -104,20 +104,72 @@ def pick(steps, parts, absent=None):
     return [s for s in steps if not parts or any(has(s, p) for p in parts)] if parts or absent is None or not absent else []
 
 
-def run_steps(root, ws, steps, env=None, say=print, cache=None, done=None):
+STEP_JOBS = int(os.environ.get("DRONESHIP_STEP_JOBS") or max(1, min(4, (os.cpu_count() or 4) // 4)))  # steps of one run at a time
+
+
+def run_steps(root, ws, steps, env=None, say=print, cache=None, done=None, deps=None, jobs=None):
     """Run the steps in `root`; through the step cache in the folder `cache` if one is given. `done(later steps)` says when to stop early.
-    Returns (the step that failed or None, the end of its output)."""
+    With `deps`, a step cache's folder, steps whose recorded files do not meet run side by side, `jobs` at a time (stepcache.depends);
+    a step with no record runs alone, after those before it. Returns (the step that failed or None, the end of its output)."""
+    jobs = STEP_JOBS if jobs is None else jobs
+    if deps and not done and jobs > 1 and len(steps) > 1:
+        return run_side_by_side(root, ws, steps, env, say, cache, deps, jobs)
+    return run_in_order(root, ws, steps, env, say, cache, done)
+
+
+def one_step(root, ws, s, env, cache):
+    """Run one step: (CompletedProcess, or None if the cache gave it, its output, seconds)."""
     import time
+    argv = [a.replace("{iter}", str(ws)) for a in shlex.split(s)]
+    argv[0] = sys.executable if argv[0] == "python3" else argv[0]
+    full, t = {**os.environ, **(env or {})}, time.monotonic()
+    if cache:
+        r, out = stepcache.run(cache, root, s, argv, full)
+    else:
+        r = subprocess.run(argv, cwd=root, env=full, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        out = r.stdout
+    return r, out, time.monotonic() - t
+
+
+def run_side_by_side(root, ws, steps, env, say, cache, deps, jobs):
+    """Each step starts once every earlier step it depends on has finished; the first failure, in the plan's order, stops new starts."""
+    import concurrent.futures as cf
+    full = {**os.environ, **(env or {})}
+    feet = [stepcache.footprint(deps, s, full) for s in steps]
+    need = [{i for i in range(k) if stepcache.depends(feet[i], feet[k])} for k in range(len(steps))]
+    finished, failed, running, before = set(), {}, {}, {}
+    with cf.ThreadPoolExecutor(jobs) as ex:
+        while True:
+            if not failed:
+                for k, s in enumerate(steps):
+                    if k not in finished and k not in running.values() and need[k] <= finished and len(running) < jobs:
+                        running[ex.submit(one_step, root, ws, s, env, cache)] = k
+                        before[k] = set(finished)
+            if not running:
+                break
+            for f in cf.wait(running, return_when=cf.FIRST_COMPLETED).done:
+                k = running.pop(f)
+                r, out, t = f.result()
+                say(f"  {steps[k]}  ({'kept' if r is None else f'{t:.0f} s'})")
+                finished.add(k)
+                if r is not None and r.returncode:
+                    failed[k] = out[-3000:]
+    if failed:
+        k = min(failed)
+        return steps[k], failed[k]
+    if cache and deps:   # traced just now: a step may read what its old record did not say, so check the order against the new records
+        feet = [stepcache.footprint(deps, s, full) for s in steps]
+        late = [k for k in range(len(steps)) if any(stepcache.depends(feet[i], feet[k]) and i not in before[k] for i in range(k))]
+        if late:
+            say(f"  {steps[min(late)]} started before a step it reads had finished: running again in order from there")
+            return run_in_order(root, ws, steps[min(late):], env, say, None)
+    return None, ""
+
+
+def run_in_order(root, ws, steps, env=None, say=print, cache=None, done=None):
     for k, s in enumerate(steps):
-        argv = [a.replace("{iter}", str(ws)) for a in shlex.split(s)]
-        argv[0] = sys.executable if argv[0] == "python3" else argv[0]
-        full, t = {**os.environ, **(env or {})}, time.monotonic()
-        if cache:
-            r, out = stepcache.run(cache, root, s, argv, full)
-        else:
-            r = subprocess.run(argv, cwd=root, env=full, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            out = r.stdout
-        say(f"  {s}  ({'kept' if r is None else f'{time.monotonic() - t:.0f} s'})")
+        r, out, t = one_step(root, ws, s, env, cache)
+        say(f"  {s}  ({'kept' if r is None else f'{t:.0f} s'})")
         if r is not None and r.returncode:
             return s, out[-3000:]
         if done and done(steps[k + 1:]):
@@ -178,6 +230,8 @@ def run(db, it, name, changes=None, note="", steps=None, kind="try", must_fail=N
         todo = without_figures(todo)
     if not todo:
         raise ValueError(f"{store.address(it)} has no plan: write its steps to {store.workspace(it) / 'cases/plan.json'} (see trials.py)")
+    if not store.source_rows(db, it) and not store.frozen(db, it):
+        store.snapshot(db, it)  # what the trial's changes are told against; without it, a trial could not say what it changed
     with scratch(it) as (root, ws):
         for k, v in (changes or {}).items():
             change(it, root, k, str(v))
@@ -186,7 +240,9 @@ def run(db, it, name, changes=None, note="", steps=None, kind="try", must_fail=N
         used = {f: store.put_object(root / f) for f in store.source_now(db, it) if (root / f).is_file()}
         env = {"DRONESHIP_TRIAL": "1", "DRONESHIP_STORE": str(root / "report/store"), "DRONESHIP_CACHE": str(store.ROOT / "cache")}
         failed, log = run_steps(root, ws, todo, env, say, None if again else store.ROOT / "cache/steps",
-                                (lambda later: caught(it, ws, must_fail, later)) if kind == "fault" else None)
+                                (lambda later: caught(it, ws, must_fail, later)) if kind == "fault" else None, deps=store.ROOT / "cache/steps")
+        if failed:  # say why, not only where: a stop is either the design breaking a step or a fault in the tools
+            say(f"  stopped at {failed}:\n" + "\n".join("    " + x for x in log.strip().splitlines()[-12:]))
         made = [f for f in sorted((ws / "results").rglob("*")) if f.is_file() and f.suffix in KEEP
                 and not store.SKIP_DIRS & set(f.relative_to(ws).parts)]
         for f in made:  # keep the text of the files each result names, to show later what changed

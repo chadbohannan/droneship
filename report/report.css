@@ -59,3 +59,4 @@ details.more[open] > summary h2::before { content: "▾ "; }
 @media print { h2.detail { display: none; } details.more:not([open]) { break-inside: avoid; } }
 table.criteria { break-inside: auto; } table.criteria tr { break-inside: avoid; }
 div.views { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } div.views figure img { max-height: 80mm; }
+div.view-wide figure { margin: 0; } div.view-wide figure img { width: 100%; max-height: none; }
