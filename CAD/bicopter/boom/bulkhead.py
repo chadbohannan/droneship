@@ -73,10 +73,15 @@ def bulkhead(name="bulkhead_r"):
     c += [rod(B["socket_r"], (IN - B["socket_l"], OUT), 0, TUBE_Z, **join)]
     fx, fy, fz = B["foot"]
     c += [box((s * B["foot_x"] - fx / 2, s * B["foot_x"] + fx / 2), (LOW - 0.5, IN + 3 + fy), (bot, bot + fz), **join) for s in (-1, 1)]
-    y, g, J = (IN - B["socket_l"] - 1, OUT + 1), B["window_gap"], K.J
-    c += [box((J["ear_aft"][0] - g, J["ear_fore"][1] + g), (IN - 1, OUT + 1), (-J["ear_z"] - g, J["ear_z"] + g), **cut),
-          rod(J["coupling_r"] + B["coupling_gap"], (IN - 1, OUT + 1), **cut), rod(P.boom_od / 2 + B["tube_gap"], y, 0, TUBE_Z, **cut)]
-    c += [rod(B["bolt_hole_r"], (IN - 1, OUT + 1), x, z, **cut) for x, z in K.BOLTS]
+    if K.SHAFT:   # airframe/9: the bushing's boss, the servo's ears and the stop are printed here; no window, no joint screws
+        y = (IN - B["socket_l"] - 1, OUT)   # ends at the face: beyond it the cut would nick the boss's top and leave a sliver
+        c += K.housing(name) + [rod(P.boom_od / 2 + B["tube_gap"], y, 0, TUBE_Z, **cut)] + K.bore(name)
+    else:
+        y, g, J = (IN - B["socket_l"] - 1, OUT + 1), B["window_gap"], K.J
+        # the coupling's clearance runs inboard along it when the servo sits inside the body (tilt-joint/7), under the tube's socket
+        c += [box((J["ear_aft"][0] - g, J["ear_fore"][1] + g), (IN - 1, OUT + 1), (-J["ear_z"] - g, J["ear_z"] + g), **cut),
+              rod(J["coupling_r"] + B["coupling_gap"], (min(IN, K.COUPLING[0]) - 1, OUT + 1), **cut), rod(P.boom_od / 2 + B["tube_gap"], y, 0, TUBE_Z, **cut)]
+        c += [rod(B["bolt_hole_r"], (IN - 1, OUT + 1), x, z, **cut) for x, z in K.BOLTS]
     c += [rod(B["bolt_hole_r"], (IN - 1, LOW + 1), x, z, **cut) for x, z in B["tray_holes"]]
     c += [pin(B["foot_hole_r"], s * B["foot_x"], IN + 3 + fy / 2, (bot - 1, bot + GEAR["socket_l"] + 0.5), **cut) for s in (-1, 1)]   # the wire foot's blind hole
     return c
@@ -102,16 +107,16 @@ def frame():
 
 
 def joint():
-    return K.block() + K.bought() + K.fasteners()
+    return ([] if K.SHAFT else K.block()) + K.bought() + K.fasteners()   # the shaft drive's boss is this part
 
 
 def steps():
     far, y0, G_R = 60, IN, GEAR["wire_d"] / 2
     unit = [box((K.J["ear_aft"][0], K.J["ear_fore"][1]), (y0 - 30, y0 + 20), (-K.J["ear_z"], K.J["ear_z"])), rod(K.J["coupling_r"], (K.COUPLING[0], y0 + 25))]
     s = [("slide the tube into its socket from inside", [rod(P.boom_od / 2, (0, OUT), 0, TUBE_Z)], ["bulkhead_r"]),
-         ("pass the joint through the window", unit, ["bulkhead_r", "boom"])]
+         *([] if K.SHAFT else [("pass the joint through the window", unit, ["bulkhead_r", "boom"])])]
     s += [(f"hold joint nut {i + 1} from inside", [rod(3.2, (IN - 20, IN), x, z)], ["bulkhead_r", "boom", "servo", "servo_motor", "joint_block"]) for i, (x, z) in enumerate(K.BOLTS)]
-    s += [(f"drive enclosure screw {i + 1} from outside", [rod(2.5, (LOW, LOW + 25), x, z)], ["bulkhead_r", "joint_block"]) for i, (x, z) in enumerate(B["tray_holes"])]
+    s += [(f"drive enclosure screw {i + 1} from outside", [rod(2.5, (LOW, LOW + 25), x, z)], ["bulkhead_r"] + ([] if K.SHAFT else ["joint_block"])) for i, (x, z) in enumerate(B["tray_holes"])]
     s += [(f"push wire foot {i + 1} up into its leg", [pin(G_R, x, IN + 3 + B["foot"][1] / 2, (B["bottom"] - far, B["bottom"]))], ["bulkhead_r"]) for i, x in enumerate((-B["foot_x"], B["foot_x"]))]
     m, (x, y, z), (a, b, h) = P.STANDINS["battery-rail"]["battery"]
     return s + [("slide the battery out forward", [box((x - a / 2, x + a / 2 + 100), (y - b / 2, y + b / 2), (z - h / 2, z + h / 2))], ["bulkhead_r"])]
@@ -122,7 +127,7 @@ def check(out):
     v = cad.volumes(every, ["bulkhead_r", "boom", *cad.names(joint())])
     over, st = cad.overlaps(every, ["bulkhead_r", "boom"], ["bulkhead_r", "boom", *cad.names(joint())]), cad.access(every, steps())
     d = dict(volume_mm3=v["bulkhead_r"], mass_g=v["bulkhead_r"] * PRINT / 1000, overlap_mm3=cad.total(over), overlaps=[[i["a"], i["b"], i["volume_mm3"]] for i in over],
-             coupling_gap_mm=cad.gaps(every, ["coupling"], ["bulkhead_r"])["coupling"], blocked_steps=cad.blocked(st), steps=st)
+             coupling_gap_mm=cad.gaps(every, [K.COUPLING_BODY], ["bulkhead_r"])[K.COUPLING_BODY], blocked_steps=cad.blocked(st), steps=st)
     evidence.write(out, "CAD/bicopter/boom/bulkhead.py check", **d)
     cad.report(d, st)
 

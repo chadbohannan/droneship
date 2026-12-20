@@ -23,7 +23,7 @@
    ],
    "axis": "Y",
    "radius": 9.0,
-   "height": 19.6,
+   "height": 9.600000000000009,
    "targets": [
     "joint_block"
    ],
@@ -53,12 +53,12 @@
   "params": {
    "base": [
     0.0,
-    60.6,
+    50.60000000000001,
     0.0
    ],
    "axis": "Y",
    "radius": 8.0,
-   "height": 9.800000000000004,
+   "height": 9.79999999999999,
    "targets": [
     "joint_block"
    ],
@@ -70,7 +70,7 @@
   "params": {
    "base": [
     0.0,
-    70.4,
+    60.4,
     0.0
    ],
    "axis": "Y",
@@ -88,7 +88,7 @@
    "plane": {
     "origin": [
      0,
-     73.4,
+     63.4,
      0
     ],
     "x_dir": [
@@ -331,11 +331,11 @@
   "params": {
    "center": [
     8.65,
-    37.1,
+    32.1,
     0.0
    ],
    "length": 4.7,
-   "width": 8.799999999999997,
+   "width": 18.8,
    "height": 8.8,
    "targets": [
     "joint_block"
@@ -348,11 +348,11 @@
   "params": {
    "center": [
     -19.950000000000003,
-    37.1,
+    32.1,
     0.0
    ],
    "length": 4.699999999999999,
-   "width": 8.799999999999997,
+   "width": 18.8,
    "height": 8.8,
    "targets": [
     "joint_block"
@@ -365,12 +365,12 @@
   "params": {
    "base": [
     0.0,
-    38.0,
+    28.0,
     0.0
    ],
    "axis": "Y",
    "radius": 7.0,
-   "height": 20.6,
+   "height": 20.60000000000001,
    "targets": [
     "joint_block"
    ],
@@ -382,12 +382,12 @@
   "params": {
    "base": [
     0.0,
-    57.6,
+    47.60000000000001,
     0.0
    ],
    "axis": "Y",
    "radius": 4.5,
-   "height": 16.800000000000004,
+   "height": 16.799999999999997,
    "targets": [
     "joint_block"
    ],
@@ -399,12 +399,12 @@
   "params": {
    "base": [
     0.0,
-    31.700000000000003,
+    21.7,
     0.0
    ],
    "axis": "Y",
    "radius": 6.55,
-   "height": 6.799999999999997,
+   "height": 6.800000000000001,
    "targets": [
     "joint_block"
    ],
@@ -416,29 +416,12 @@
   "params": {
    "base": [
     7.6,
-    31.700000000000003,
+    21.7,
     -2.5
    ],
    "axis": "Y",
    "radius": 0.55,
-   "height": 6.200000000000003,
-   "targets": [
-    "joint_block"
-   ],
-   "operation": "cut"
-  }
- },
- {
-  "command": "solid.cylinder",
-  "params": {
-   "base": [
-    7.6,
-    31.700000000000003,
-    2.5
-   ],
-   "axis": "Y",
-   "radius": 0.55,
-   "height": 6.200000000000003,
+   "height": 6.199999999999999,
    "targets": [
     "joint_block"
    ],
@@ -450,29 +433,12 @@
   "params": {
    "base": [
     -18.9,
-    31.700000000000003,
-    -2.5
-   ],
-   "axis": "Y",
-   "radius": 0.55,
-   "height": 6.200000000000003,
-   "targets": [
-    "joint_block"
-   ],
-   "operation": "cut"
-  }
- },
- {
-  "command": "solid.cylinder",
-  "params": {
-   "base": [
-    -18.9,
-    31.700000000000003,
+    21.7,
     2.5
    ],
    "axis": "Y",
    "radius": 0.55,
-   "height": 6.200000000000003,
+   "height": 6.199999999999999,
    "targets": [
     "joint_block"
    ],
@@ -488,7 +454,7 @@
     -10.5
    ],
    "axis": "Y",
-   "radius": 1.4,
+   "radius": 1.05,
    "height": 7.0,
    "targets": [
     "joint_block"
@@ -505,7 +471,7 @@
     10.5
    ],
    "axis": "Y",
-   "radius": 1.4,
+   "radius": 1.05,
    "height": 7.0,
    "targets": [
     "joint_block"
@@ -522,7 +488,7 @@
     -10.5
    ],
    "axis": "Y",
-   "radius": 1.4,
+   "radius": 1.05,
    "height": 7.0,
    "targets": [
     "joint_block"
@@ -539,7 +505,7 @@
     10.5
    ],
    "axis": "Y",
-   "radius": 1.4,
+   "radius": 1.05,
    "height": 7.0,
    "targets": [
     "joint_block"
@@ -552,11 +518,11 @@
   "params": {
    "center": [
     4.2,
-    41.724999999999994,
+    36.725,
     -7.5
    ],
    "length": 5.5,
-   "width": 3.4499999999999957,
+   "width": -6.549999999999997,
    "height": 15.0,
    "targets": [
     "joint_block"
@@ -569,12 +535,12 @@
   "params": {
    "center": [
     4.2,
-    55.0,
-    -5.0
+    45.00000000000001,
+    -7.5
    ],
    "length": 5.5,
    "width": 5.5,
-   "height": 10.0,
+   "height": 15.0,
    "targets": [
     "joint_block"
    ],
@@ -586,7 +552,7 @@
   "params": {
    "base": [
     0,
-    67.5,
+    57.50000000000001,
     -9.0
    ],
    "axis": "Z",
@@ -621,7 +587,7 @@
      0,
      -1,
      0,
-     73.4
+     63.4
     ]
    ]
   }

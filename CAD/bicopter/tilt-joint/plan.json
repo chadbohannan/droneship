@@ -4,7 +4,8 @@
   "python3 CAD/bicopter/tilt-joint/joint.py",
   "python3 CAD/bicopter/gen_standins.py",
   "python3 CAD/bicopter/tilt-joint/joint.py check {iter}/results/fit.json",
-  "python3 CAD/bicopter/tilt-joint/strength.py {iter}/results/strength.json --figures {iter}/results/fig"
+  "python3 CAD/bicopter/tilt-joint/strength.py {iter}/results/strength.json --figures {iter}/results/fig",
+  "python3 CAD/bicopter/tilt-joint/joint.py figures {iter}/results/fig"
  ],
  "faults": [
   {
@@ -56,9 +57,9 @@
    ]
   },
   {
-   "name": "thrust of 43 N",
+   "name": "thrust of 38.5 N",
    "set": {
-    "FLIGHT.max_thrust_N": "43.0"
+    "FLIGHT.max_thrust_N": "38.5"
    },
    "must_fail": [
     "J4"
@@ -66,6 +67,92 @@
    "steps": [
     "joint/strength.py"
    ]
+  },
+  {
+   "name": "block's plate 2.6 mm thinner: screws engage 1.9 mm",
+   "set": {
+    "JOINT.plate_t": "2.4"
+   },
+   "must_fail": [
+    "J6"
+   ],
+   "steps": [
+    "joint.py check"
+   ]
+  },
+  {
+   "name": "axle 0.15 mm loose in a plain bore",
+   "set": {
+    "JOINT.pivot": "\"plain\"",
+    "JOINT.bore_gap": "0.15"
+   },
+   "must_fail": [
+    "K7"
+   ],
+   "steps": [
+    "joint.py$",
+    "craft.py",
+    "layout"
+   ]
+  },
+  {
+   "name": "bulkhead's clearance round the coupling 0.25 mm, under the tube socket",
+   "set": {
+    "BULKHEAD.coupling_gap": "0.25"
+   },
+   "must_fail": [
+    "J2"
+   ],
+   "steps": [
+    "joint.py check"
+   ]
+  },
+  {
+   "name": "wire feet no longer excused from the downwash",
+   "set": {
+    "WASH_EXEMPT": "{}"
+   },
+   "must_fail": [
+    "K8"
+   ],
+   "steps": [
+    "pod.py",
+    "joint.py$",
+    "gen_standins",
+    "bulkhead.py",
+    "gear.py",
+    "tray.py",
+    "bay.py",
+    "craft.py",
+    "layout"
+   ]
+  }
+ ],
+ "views": [
+  {
+   "path": "results/fig/joint.png",
+   "caption": "The joint: block, servo, coupling and fasteners, as it screws to the bulkhead's outer face"
+  },
+  {
+   "path": "results/fig/joint_front.png",
+   "caption": "Along the tilt axis, from inside the body: the block's plate with its four screws, the servo's ears behind it"
+  },
+  {
+   "path": "results/fig/joint_top.png",
+   "caption": "From above: the servo inboard (below), the plate, and the block's nose outboard (above)"
+  },
+  {
+   "path": "results/fig/joint_right.png",
+   "caption": "From the side, across the tilt axis: servo, block and nose in line"
+  },
+  {
+   "path": "results/fig/joint_section.png",
+   "caption": "Cut along the tilt axis: the pivot, the coupling and the screws into the block"
+  },
+  {
+   "path": "results/fig/joint_exploded.png",
+   "caption": "Exploded along the tilt axis in assembly order, from the servo (inside the body) to the outer bearing (next to the pod)",
+   "section": "The joint exploded"
   }
  ]
 }

@@ -55,6 +55,11 @@ def renamed(script, prefix):
     return out
 
 
+def wash_exempt(i):
+    """An interference with a downwash keep-out that params.WASH_EXEMPT excuses: either body's name, after its part, starts with a key."""
+    return any(b.split(".")[-1].startswith(k) for b in (i["a"], i["b"]) for k in P.WASH_EXEMPT)
+
+
 def wash_commands(name):
     """The keep-out: the duct's exit circle carried WASH_LENGTH downstream, in the pod's frame."""
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "quad/ducted-motor-mount"))
@@ -120,6 +125,31 @@ def placement(name, zrot, tilt):
     return [R[0] + [0], R[1] + [y], R[2] + [0]]
 
 
+FIGURES = ("wash_figures",)   # draws only: see report/sources.py
+WASH_LOOK = {"keepout": "opacity=0.22,color=#3b8fe0", "intruder": "color=#e0302a", "excused": "color=#f0a030"}
+
+
+def wash_figures(folder, t, placed, sweep, files):
+    """End-on pictures of the craft with each duct's downwash keep-out drawn see-through in blue, the parts inside one in red and
+    those inside but excused (params.WASH_EXEMPT) in orange: pods level ("level"), and at the tilt with the most volume inside, if any
+    ("worst"; its tilt is in the picture's record)."""
+    worst = max(sweep, key=lambda s: s["wash_overlap_mm3"] + s["wash_exempt_mm3"])
+    for tilt in sorted({0, worst["tilt_deg"]} if worst["wash_overlap_mm3"] + worst["wash_exempt_mm3"] > 0 else {0}):
+        s = next(x for x in sweep if x["tilt_deg"] == tilt)
+        within = s["wash_within"]
+        style = {w: WASH_LOOK["keepout"] for w in ("wash_r.wash", "wash_l.wash")}
+        part = lambda i: i["b"] if i["a"].startswith("wash_") else i["a"]  # noqa: E731  (the pair comes in either order)
+        for i in within:
+            style[part(i)] = WASH_LOOK["excused" if wash_exempt(i) else "intruder"]
+        (t / f"wash{tilt:+.0f}.json").write_text(json.dumps(placed[tilt]))
+        for view in ("right", "front"):   # end-on, and along the tilt axis, where the tilt shows
+            png = folder / f"layout_wash_{'level' if tilt == 0 else 'worst'}_{view}.png"
+            cad.snapshot(png, t / f"wash{tilt:+.0f}.json", view, (1400, 900), style)
+            evidence.write(f"{png}.json", "CAD/bicopter/airframe/check.py layout", made_from(files), view=view, tilt_deg=tilt,
+                           inside_mm3=s["wash_overlap_mm3"], excused_mm3=s["wash_exempt_mm3"],
+                           inside=sorted({part(i) for i in within if not wash_exempt(i)}), excused=sorted({part(i) for i in within if wash_exempt(i)}))
+
+
 def cmd_layout(a):
     given = dict(s.split("=", 1) for s in a.part)
     if set(given) - set(P.PLACEMENTS):
@@ -145,6 +175,8 @@ def cmd_layout(a):
         rest = [b for n in bodies if not n.startswith("pod") for b in bodies[n]]
         compass = [b for bs in bodies.values() for b in bs if b.split(".")[1] == P.COMPASS]
         sources = [b for bs in bodies.values() for b in bs if b.split(".")[1] in P.MAGNETIC]
+        placed = {}   # tilt -> the script of the placed parts and the keep-outs, for the keep-out figures
+
         def at(tilt):
             """SolidCraft's results at one tilt; the tilts are independent, so they run at once."""
             script = [{"command": "component.insert_design",
@@ -159,6 +191,7 @@ def cmd_layout(a):
                     png = Path(a.figures) / f"layout_tilt{tilt:+.0f}_{view}.png"
                     cad.snapshot(png, t / f"place{tilt:+.0f}.json", view, (1400, 900))
                     evidence.write(f"{png}.json", "CAD/bicopter/airframe/check.py layout", made_from(files), view=view, tilt_deg=tilt)
+            placed[tilt] = script + washes
             script += washes + [{"command": "assembly.mass_properties", "params": {}},
                        {"command": "inspect.interference", "params": {"bodies": pods, "against": rest}},
                        {"command": "inspect.clearance", "params": {"bodies": pods_clear, "against": rest,
@@ -206,18 +239,23 @@ def cmd_layout(a):
                           "overlaps": [{"pod": i["a"], "part": i["b"], "volume_mm3": i["volume_mm3"]}
                                        for i in itf["interferences"]],
                           "nearest": near,
-                          "wash_overlap_mm3": sum(i["volume_mm3"] for i in wash["interferences"]),
+                          "wash_overlap_mm3": sum(i["volume_mm3"] for i in wash["interferences"] if not wash_exempt(i)),
                           "wash_overlaps": [{"wash": i["a"], "part": i["b"], "volume_mm3": i["volume_mm3"]}
-                                            for i in wash["interferences"]],
+                                            for i in wash["interferences"] if not wash_exempt(i)],
+                          "wash_exempt_mm3": sum(i["volume_mm3"] for i in wash["interferences"] if wash_exempt(i)),
+                          "wash_within": [{"a": i["a"], "b": i["b"], "volume_mm3": i["volume_mm3"]} for i in wash["interferences"]],
                           "compass": {n["body"].split(".")[1]: min(x["distance_mm"] for x in mag["nearest"][compass[0]]
                                                                   if x["body"].split(".")[1] == n["body"].split(".")[1])
                                       for n in mag["nearest"][compass[0]]}})
+        if a.figures:
+            wash_figures(Path(a.figures), t, placed, sweep, files)
     zero = next(s for s in sweep if s["tilt_deg"] == 0)
     evidence.write(a.out, "CAD/bicopter/airframe/check.py layout (solidcraft-cli run)", made_from(files), parts=parts,
                 mass_g=zero["mass_g"], com_below_axis_mm=zero["com_below_axis_mm"],
                 overlap_max_mm3=max(s["overlap_mm3"] for s in sweep),
                 gap_min_mm=min(s["nearest"]["gap_mm"] for s in sweep),
                 wash_overlap_max_mm3=max(s["wash_overlap_mm3"] for s in sweep),
+                wash_exempt_max_mm3=max(s["wash_exempt_mm3"] for s in sweep), wash_exempt=P.WASH_EXEMPT,
                 attach_gap_max_mm=max(x["gap_mm"] for x in attach), attach=attach,
                 clash_mm3=sum(x["volume_mm3"] for x in clash), clashes=clash,
                 undeclared_overlap_mm3=cad.total(undeclared), undeclared_overlaps=undeclared, allowances=allowed,

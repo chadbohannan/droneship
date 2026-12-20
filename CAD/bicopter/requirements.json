@@ -16,6 +16,14 @@
   {
    "path": "results/layout/layout_tilt+0_right.png",
    "caption": "End-on, along the fore-aft axis, pods level"
+  },
+  {
+   "path": "results/layout/layout_wash_level_right.png",
+   "caption": "Each duct's downwash keep-out (blue) end-on, pods level: parts inside it red, excused ones orange"
+  },
+  {
+   "path": "results/layout/layout_wash_worst_front.png",
+   "caption": "The keep-out along the tilt axis, at the tilt that puts most inside it"
   }
  ],
  "check": [
@@ -122,7 +130,7 @@
    "limit_text": "≤ 1 mm³",
    "unit": "mm³",
    "fmt": ".2f",
-   "basis": "check.py keep-out, two exit diameters long; not a plan requirement"
+   "basis": "check.py keep-out, two exit diameters long; not a plan requirement. The wire feet are excused by the owner's ruling (params.WASH_EXEMPT, 2026-12-19)"
   },
   {
    "id": "craft-thrust",
@@ -220,29 +228,35 @@
    ]
   },
   {
-   "name": "rotors 4 mm closer, the parts unchanged",
+   "name": "rotors 4 mm closer than at reach 23.4, the parts unchanged",
    "set": {
-    "rotor_span": "258.0"
+    "reach": "19.4"
    },
    "must_fail": [
     "craft-gap",
     "craft-sweep"
    ],
    "steps": [
+    "pod.py",
+    "joint.py$",
     "gen_standins.py",
+    "craft.py",
     "airframe/check.py layout"
    ]
   },
   {
-   "name": "a foot's tip 2.5 mm further out, into the downwash at 30° of tilt",
+   "name": "rotors 6 mm closer than at reach 23.4, the parts unchanged: the downwash meets the joint at 30° of tilt (the feet are excused)",
    "set": {
-    "GEAR.tip_y": "79.0"
+    "reach": "17.4"
    },
    "must_fail": [
     "craft-wash"
    ],
    "steps": [
-    "gear.py",
+    "pod.py",
+    "joint.py$",
+    "gen_standins.py",
+    "craft.py",
     "airframe/check.py layout"
    ]
   },

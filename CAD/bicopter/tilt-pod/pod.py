@@ -33,6 +33,8 @@ BOLTS = [(sx * P.motor_pattern / 2 / math.sqrt(2), sy * P.motor_pattern / 2 / ma
 FACE, SPIGOT, TIP = (D[k] - HALF for k in ("boss_face", "spigot_face", "tab_tip"))
 R = P.axle_d / 2
 AXLE = (P.JOINT["axle_end"] - HALF, D["grip_end"] - D["axle_gap"])
+SHAFT = K.SHAFT   # airframe/9: the arm goes on as a printed shaft through the bulkhead's bushing; no axle, grub screws or nuts
+SHAFT_END = K.HORN[1] - HALF if SHAFT else None    # the shaft's inner end, against the horn
 SLOT = (-R - D["nut_skin"] - D["nut_slot"][1], -R - D["nut_skin"])   # the nuts' slots, z
 FLOOR = SLOT[0] - D["grub_floor"]
 
@@ -53,7 +55,7 @@ def beam(name="beam"):
     gx, gy = D["gusset"]
     c += prism([[-w, y1 - gy], [w, y1 - gy], [w + gx, y1 + 4], [-w - gx, y1 + 4]], [0, 0, BOTTOM], [1, 0, 0], [0, 1, 0], TOP - BOTTOM, **join)
     c += [pin(D["hub_r"], 0, 0, (BOTTOM, TOP), **join),
-          box((-D["grub_boss_w"] / 2, D["grub_boss_w"] / 2), D["grub_boss_y"], (FLOOR, -h + 0.5), **join)]
+          *([] if SHAFT else [box((-D["grub_boss_w"] / 2, D["grub_boss_w"] / 2), D["grub_boss_y"], (FLOOR, -h + 0.5), **join)])]
     s, z, reach = D["spoke_w"] / 2, D["spoke_z"], 53.9  # ends inside the duct wall
     c += [box((-s, s), (D["hub_r"] - 1, reach), z, **join), box((D["hub_r"] - 1, reach), (-s, s), z, **join),
           box((-reach, 1 - D["hub_r"]), (-s, s), z, **join)]
@@ -63,6 +65,12 @@ def beam(name="beam"):
 def boss(name="boss"):
     """Outside the duct: the axle's boss, the spigot that bears on the outer bearing, and the stop's tab."""
     join, t, (ri, ro) = dict(operation="join", targets=[name]), math.radians(K.J["tab_half_deg"]), D["tab_r"]
+    if SHAFT:   # the shaft from the horn to inside the duct wall, and the stop's tab hanging under the boss's end
+        c = [rod(K.J["shaft_r"], (SHAFT_END, -53.8), body_name=name)]
+        c.append(box((-D["tab_web_w"] / 2, D["tab_web_w"] / 2), (FACE, FACE + D["tab_web_t"]), (-ro + 0.1, 0), **join))
+        arc = [math.radians(-90) - t + 2 * t * i / 8 for i in range(9)]
+        ring = [[r * math.cos(a), r * math.sin(a)] for r, aa in ((ro, arc), (ri, arc[::-1])) for a in aa]
+        return c + prism(ring, [0, FACE + 1, 0], [1, 0, 0], [0, 0, 1], FACE + 1 - TIP, **join)
     c = [rod(D["boss_r"], (FACE, -53.8), body_name=name), rod(D["spigot_r"], (SPIGOT, FACE + 1), **join),
          box((-D["tab_web_w"] / 2, D["tab_web_w"] / 2), (FACE, FACE + D["tab_web_t"]), (-ro + 0.1, 0), **join)]
     arc = [math.radians(-90) - t + 2 * t * i / 8 for i in range(9)]
@@ -74,9 +82,11 @@ def boss(name="boss"):
 def holes(*targets):
     cut = dict(operation="cut", targets=list(targets))
     sw, sl = D["nut_slot"][0] / 2, D["grub_boss_w"] / 2
-    c = [rod(R, (SPIGOT - 1, D["grip_end"]), **cut), pin(D["hub_hole_r"], 0, 0, (BOTTOM - 0.5, TOP + 1), **cut)]
-    c += [pin(D["bolt_hole_r"], x, y, (BOTTOM - 1, TOP + 1), **cut) for x, y in BOLTS]
-    for y in D["grub_y"]:
+    c = [pin(D["hub_hole_r"], 0, 0, (BOTTOM - 0.5, TOP + 1), **cut)] + [pin(D["bolt_hole_r"], x, y, (BOTTOM - 1, TOP + 1), **cut) for x, y in BOLTS]
+    if SHAFT:   # pilot holes for the horn's screws in the shaft's end
+        return c + [rod(K.J["screw_pilot_r"] + 0.15, (SHAFT_END - 1, SHAFT_END + 6), x, z, **cut) for x, z in K.HORN_SCREWS]
+    c.append(rod(R, (SPIGOT - 1, D["grip_end"]), **cut))
+    for y in D["grub_y"]:   # (the shaft drive returned above: no grub screws)
         c += [pin(1.6, 0, y, (FLOOR - 1, -R + 0.3), **cut), box((-sw, sl + 1), (y - sw, y + sw), SLOT, **cut)]
     return c
 
@@ -89,13 +99,14 @@ def printed(name="pod"):
 def bought():
     """Motor, axle with its flat, screws, nuts and ESC in place. Propeller and bell are the volumes they sweep."""
     c = [pin(D["prop_r"], 0, 0, D["prop_z"], body_name="prop"), pin(P.motor_d / 2, 0, 0, D["bell_z"], body_name="bell"),
-         pin(D["base_r"], 0, 0, (TOP, D["bell_z"][0]), body_name="motor_base"), rod(R, AXLE, body_name="axle"),
-         box((-3, 3), (D["grub_boss_y"][0], AXLE[1] + 1), (-3, -R + D["flat"]), operation="cut", targets=["axle"])]
+         pin(D["base_r"], 0, 0, (TOP, D["bell_z"][0]), body_name="motor_base")]
+    if not SHAFT:
+        c += [rod(R, AXLE, body_name="axle"), box((-3, 3), (D["grub_boss_y"][0], AXLE[1] + 1), (-3, -R + D["flat"]), operation="cut", targets=["axle"])]
     (n, nt), (ex, ey, ez) = D["nut"], D["esc"]
     for i, (x, y) in enumerate(BOLTS):
         c += [pin(1.5, x, y, (BOTTOM, TOP - 0.01), body_name=f"bolt_{i}"),
               pin(D["bolt_head_r"], x, y, (BOTTOM - D["bolt_head_h"], BOTTOM), operation="join", targets=[f"bolt_{i}"])]
-    for i, y in enumerate(D["grub_y"]):
+    for i, y in enumerate(() if SHAFT else D["grub_y"]):
         c += [box((-n / 2, n / 2), (y - n / 2, y + n / 2), (SLOT[0], SLOT[0] + nt), body_name=f"nut_{i}"),
               pin(1.5, 0, y, (SLOT[0] - 1, SLOT[0] + nt + 1), operation="cut", targets=[f"nut_{i}"]),
               pin(1.5, 0, y, (-R + D["flat"] - 5, -R + D["flat"]), body_name=f"grub_{i}")]
@@ -108,7 +119,7 @@ def masses():
     v = cad.volumes(printed() + bought())
     shank = len(BOLTS) * math.pi * 1.35 ** 2 * (D["bolt_l"] - D["plate_t"])  # the length in the motor
     steel = sum(x for b, x in v.items() if b.startswith(("bolt_", "nut_", "grub_"))) + shank
-    return v["pod"] * PRINT / 1000, steel * STEEL / 1000, v["axle"] * STEEL / 1000
+    return v["pod"] * PRINT / 1000, steel * STEEL / 1000, v.get("axle", 0.0) * STEEL / 1000
 
 
 def assembly():
@@ -117,7 +128,7 @@ def assembly():
     c += [cmd("solid.cylinder", base=[0, 0, TOP], axis="Z", radius=P.motor_d / 2, height=30 - 7, body_name="motor_prop")]
     c += [x for x in bought() if "axle" in (x["params"].get("body_name"), *x["params"].get("targets", ())) or x["params"].get("body_name") == "esc"]
     v, (m_print, m_steel, m_axle) = cad.volumes(c), masses()
-    m = {"shroud": v["shroud"] * PRINT / 1000, "boss": v["boss"] * PRINT / 1000, "axle": m_axle,
+    m = {"shroud": v["shroud"] * PRINT / 1000, "boss": v["boss"] * PRINT / 1000, **({} if SHAFT else {"axle": m_axle}),
          "motor_prop": P.STANDINS["tilt-pod"]["motor_prop"][0], "esc": P.STANDINS["tilt-pod"]["esc"][0]}
     m["beam"] = m_print - m["shroud"] - m["boss"] + m_steel
     for b, g in m.items():
@@ -130,6 +141,11 @@ def assembly():
 SWEPT = 64.0    # deg each way that the pod must turn freely: the servo's travel and some (R3)
 
 def joint():
+    """What the pod turns against. For the shaft drive, the bulkhead's boss with its stop, as the body joint_block."""
+    if SHAFT:
+        plate = box(K.J["plate_x"], (K.J["case_top"], K.J["bulkhead_out"]), (-K.J["plate_z"], K.J["plate_z"]), operation="join", targets=["joint_block"])
+        return K.housing("joint_block", join=False) + [plate] + K.bore("joint_block") + K.bought() + K.fasteners()   # with a patch of the
+        # bulkhead's plate, which joins the aft ear to the boss as the print does
     return K.block() + K.bought() + K.fasteners()
 
 
@@ -142,12 +158,15 @@ def tilted(deg):
 def steps():
     """(step, swept volume of what moves or of the tool, bodies already in place), in the pod's frame."""
     far, n = 80, D["nut"]
-    s = [(f"slide nut {i + 1} in from the side", [box((-n[0] / 2, far), (y - n[0] / 2, y + n[0] / 2), (SLOT[0], SLOT[0] + n[1]))], ["pod"])
-         for i, y in enumerate(D["grub_y"])]
-    s += [("slide the axle in from the joint's side", [rod(R, (AXLE[0] - 60, AXLE[1]))], ["pod"])]
-    s += [(f"drive grub screw {i + 1} from below", [pin(1.5, 0, y, (-far, -R + D["flat"]))], ["pod", "axle"]) for i, y in enumerate(D["grub_y"])]
+    if SHAFT:
+        s = []
+    else:
+        s = [(f"slide nut {i + 1} in from the side", [box((-n[0] / 2, far), (y - n[0] / 2, y + n[0] / 2), (SLOT[0], SLOT[0] + n[1]))], ["pod"])
+             for i, y in enumerate(D["grub_y"])]
+        s += [("slide the axle in from the joint's side", [rod(R, (AXLE[0] - 60, AXLE[1]))], ["pod"])]
+        s += [(f"drive grub screw {i + 1} from below", [pin(1.5, 0, y, (-far, -R + D["flat"]))], ["pod", "axle"]) for i, y in enumerate(D["grub_y"])]
     s += [("lower the motor in from above", [pin(P.motor_d / 2, 0, 0, (D["bell_z"][0], far)), pin(D["base_r"], 0, 0, (TOP, far))], ["pod"])]
-    s += [(f"drive motor screw {i + 1} from below", [pin(D["bolt_head_r"], x, y, (-far, BOTTOM))], ["pod", "axle"]) for i, (x, y) in enumerate(BOLTS)]
+    s += [(f"drive motor screw {i + 1} from below", [pin(D["bolt_head_r"], x, y, (-far, BOTTOM))], ["pod"] + ([] if SHAFT else ["axle"])) for i, (x, y) in enumerate(BOLTS)]
     s += [("lower the propeller in from above", [pin(D["prop_r"], 0, 0, (D["prop_z"][0], far))], ["pod", "bell"])]
     ex, ey, ez = D["esc"]
     s += [("lift the ESC in from below", [box((D["spoke_w"] / 2, D["spoke_w"] / 2 + ex), (D["esc_y"] - ey / 2, D["esc_y"] + ey / 2), (-far, D["esc_top"]))],
@@ -158,6 +177,8 @@ def steps():
 def mounted():
     """Steps with the pod on the joint: (step, tool, bodies in its way), in the pod's frame."""
     far, c, y = 60, K.J, lambda cad_y: cad_y - HALF
+    if SHAFT:   # the horn's screws are driven from inside the body (joint.py's steps)
+        return []
     return [("tighten the joint's collar, pod on, from below", [pin(0.75, 0, y(sum(K.COLLAR) / 2), (-far, -c["collar_r"]))], ["pod", "esc"]),
             ("tighten the coupling on the axle, pod on, from below", [pin(1.25, c["clamp_x"], y(K.CLAMP_AXLE), (-far, -4.8))], ["pod", "esc"])]
 
@@ -167,7 +188,7 @@ def check(out):
     v, (m_print, m_steel, m_axle) = cad.volumes(every, ["pod", *things]), masses()
     fit, spin = cad.overlaps(every, ["pod"], things), cad.gaps(every, ["prop", "bell"], ["pod"])
     st = cad.access(every, steps())
-    fixed = [b for b in cad.names(joint()) if b != "axle"]
+    fixed = [b for b in cad.names(joint()) if b not in ("axle", "horn", "horn_screw_0", "horn_screw_1")]   # the horn turns with the pod
     with cad.Moving(joint(), tilted) as m:
         sweep = []
         for a in [s * x for s in (-1, 1) for x in (*range(0, int(P.servo_travel), 15), P.servo_travel, SWEPT)]:
@@ -176,18 +197,21 @@ def check(out):
         stops = {w: cad.first_contact(lambda a: cad.total(m.overlaps("boss", boss(), sign * a, ["joint_block"])), SWEPT - 14, SWEPT + 16)  # noqa: B023
                  for w, sign in (("plus", 1), ("minus", -1))}
         # the pod goes onto the joint along the axis: its tab, spigot and axle, swept outboard from where they end
-        on = (boss("slide") + [rod(D["spigot_r"], (SPIGOT, SPIGOT + 40), operation="join", targets=["slide"])]
+        on = (boss("slide") + ([] if SHAFT else [rod(D["spigot_r"], (SPIGOT, SPIGOT + 40), operation="join", targets=["slide"])])
               + prism([[x, z] for x, z in ((-2.33, -D["tab_r"][1]), (2.33, -D["tab_r"][1]), (1.65, -D["tab_r"][0]), (-1.65, -D["tab_r"][0]))],
                       [0, TIP + 40, 0], [1, 0, 0], [0, 0, 1], 40, operation="join", targets=["slide"]))
         h = m.overlaps("slide", on, 0, fixed)
         st.append({"step": "slide the pod's boss over the joint's nose", "overlap_mm3": cad.total(h), "hits": sorted({x for i in h for x in (i["a"], i["b"])} - {"slide"})})
     st += cad.access(every, mounted())
-    d = dict(printed_volume_mm3=v["pod"], printed_mass_g=m_print, fasteners_g=m_steel, axle_g=m_axle, axle_length_mm=AXLE[1] - AXLE[0],
+    d = dict(printed_volume_mm3=v["pod"], printed_mass_g=m_print, fasteners_g=m_steel, axle_g=m_axle, axle_length_mm=0.0 if SHAFT else AXLE[1] - AXLE[0],
              spin_gap_min_mm=min(spin.values()), spin_gaps=spin, fit_overlap_mm3=cad.total(fit), fit_overlaps=[[i["a"], i["b"], i["volume_mm3"]] for i in fit],
              stops_deg=stops, stop_min_deg=min(stops.values()), stop_max_deg=max(stops.values()),
              sweep_overlap_mm3=max(s["overlap_mm3"] for s in sweep), sweep=sweep, blocked_steps=cad.blocked(st), steps=st)
     evidence.write(out, "CAD/bicopter/tilt-pod/pod.py check", **d)
     cad.report(d, st, hide=["sweep"])
+
+
+FIGURES = ("figures",)   # draws only: changing it does not put results out of date (report/sources.py)
 
 
 def figures(folder):

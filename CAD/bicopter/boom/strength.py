@@ -43,8 +43,15 @@ def hole(x, z, r, y=(H.IN, H.OUT)):
 
 
 def through_bolts(axis):
-    """Nodal loads on the joint's bolt holes for full thrust along `axis`, with the gyroscopic moment added to its bending."""
+    """Nodal loads on the joint's bolt holes for full thrust along `axis`, with the gyroscopic moment added to its bending.
+    With the shaft drive (airframe/9), on the bushing's two seats in the bulkhead's boss instead, as the boss's own FEM loads them."""
     axis = np.array(axis, float)
+    if K.SHAFT:
+        yi, yo = sum(K.IN) / 2, sum(K.OUT) / 2
+        out = (T * (P.rotor_span / 2 - yi) + P.LOADS["gyro_Nmm"]) / (yo - yi)
+        r = K.SEAT_R
+        seat = lambda y: [{"axis": "y", "cylinder": [0, 0, r + 0.05], "r_min": r - 0.05, "along": list(y)}]  # noqa: E731
+        return [{"nodes": seat(K.OUT), "force_N": list(map(float, out * axis))}, {"nodes": seat(K.IN), "force_N": list(map(float, (T - out) * axis))}]
     at = np.array([[x, MID, z] for x, z in K.BOLTS])
     c, f = at.mean(0), T * axis
     m = np.cross(np.array([0, P.rotor_span / 2, 0]) - c, f) + P.LOADS["gyro_Nmm"] * np.cross([0, 1, 0], axis)
@@ -114,7 +121,11 @@ def buckling():
 
 def lean(r):
     x, u = r["nodes"], r["disp"]
-    i = np.unique(np.concatenate([fem.select(x, hole(*b, B["bolt_hole_r"])) for b in K.BOLTS]))
+    if K.SHAFT:   # how far the bushing's bore turns, in place of the joint's bolt holes
+        r_ = K.SEAT_R
+        i = fem.select(x, {"axis": "y", "cylinder": [0, 0, r_ + 0.05], "r_min": r_ - 0.05, "along": list(K.BOSS)})
+    else:
+        i = np.unique(np.concatenate([fem.select(x, hole(*b, B["bolt_hole_r"])) for b in K.BOLTS]))
     q = x[i] - x[i].mean(0)
     rows = np.zeros((3 * len(q), 6))
     for k in range(3):

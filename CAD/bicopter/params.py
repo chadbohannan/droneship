@@ -4,8 +4,18 @@ CAD frame: origin at the midpoint of the tilt axes, x forward, y right, z UP (PL
 FRD, z down; "below the axis" here is negative z). Lengths in mm, masses in g.
 """
 # what airframe/check.py tests and how; every other value here is the design (report/README.md, Evidence)
-CHECK_RULES = ("ATTACH", "CLEARANCE_EXEMPT", "COMPASS", "MAGNETIC", "OVERLAP_ALLOWED", "WASH_LENGTH", "tilt_sweep")
-rotor_span = 266.0          # R1
+CHECK_RULES = ("ATTACH", "CLEARANCE_EXEMPT", "COMPASS", "MAGNETIC", "OVERLAP_ALLOWED", "WASH_EXEMPT", "WASH_LENGTH", "tilt_sweep")
+# The body is fixed: wall_y is the bulkhead's inner face, and the enclosure, bay, bulkheads and servo are placed from it. The reach,
+# from the bulkhead's outer face to the pod's boss face, is the joint's length; the pod and the rotor axis follow from it, so R1 is
+# derived. 33.4 mm gave 266 mm; tilt-joint/7 moved the servo inboard for 23.4 mm and 246 mm (the owner wants it short, 2026-12-18);
+# airframe/9 makes the pod's arm the shaft, on 6701 bearings in the bulkhead's boss: 11.5 mm and 222 mm (owner, 2026-12-19)
+wall_y = 38.0
+reach = 11.5
+# tilt-joint/7: the servo, coupling and bearings move inboard together by servo_in, so the coupling sits inside the body; the reach
+# must shorten by as much to keep the pod on the axle (joint.py check measures boss_gap_mm). The two servo motors meet at about 10.9
+servo_in = 10.0
+POD_BOSS_TO_AXIS = 58.6     # the pod's boss face to its rotor axis, fixed by the pod's beam and duct
+rotor_span = 2 * (wall_y + 3.0 + reach + POD_BOSS_TO_AXIS)   # R1
 tilt_max, tilt_range, tilt_stop = 40.0, 60.0, 65.0  # deg: commanded without the balloon; hardware, which balloon flight uses in full; stops (R2, R3)
 servo_travel = 60.0         # deg each way at 1000-2000 us: KST X08H Plus / X08 Plus, provisional (wiki, Bicopter Airframe: Tilt Servo)
 servo_v = 8.2               # V, BEC setting; the servo's maximum is 8.4, and its speed at 7.4 is too low
@@ -23,28 +33,56 @@ FLIGHT = {
     "max_omega_rad_s": 3040.0,      # 80% of the no-load speed at 14.8 V
     "torque_to_thrust_m": 0.010, "motor_time_constant_s": 0.03, "rotor_inertia_kg_m2": 7.0e-6,
     "servo_rate_deg_s": 435.0,      # the KST X08 Plus under the estimated load at 8.2 V (airframe/7)
+    "tilt_backlash_deg": 0.5,       # free play between servo and pod: the servo's gears, the clamped coupling adding none (estimates.json)
+    "tilt_deadband_deg": 0.12,      # the servo's own dead band; craft.py adds the joint's friction (tilt-joint/joint.py friction())
+    "servo_stall_error_deg": 4.0,   # the error at which the servo gives its stall torque (estimates.json)
+    "servo_stall_Nmm": 510.0,       # KST X08 Plus: 5.3 kg·cm at 8.4 V, 4.8 at 7.4 V, read at 8.2 V
     "body_CdA_m2": 0.010,
 }
 LOADS = {"gyro_Nmm": 130.0, "lip_share": 0.56, "touchdown_m_s": 1.0, "landing_kg": 0.88}  # gyroscopic moment of tilting at 600°/s at hover speed (wiki, Bicopter Design: Loads); thrust on the duct's lip
 # Every printed part is ABS (owner's decision, 2026-12-16). UltiMaker ABS, printed pieces: stiffness 1962 MPa flat, 1699 upright;
 # break 33.9 MPa along the layers, 19.0 across. Stress limits are half of those (wiki, Bicopter Airframe: PETG or ABS)
-PRINT = {"density_g_cm3": 1.10, "E_MPa": 1950.0, "poisson": 0.35}   # printed solid
+PRINT = {"density_g_cm3": 1.10, "E_MPa": 1950.0, "poisson": 0.35, "break_along_MPa": 33.9, "break_across_MPa": 19.0}   # printed solid
+# How each printed part lies on the bed (prints.py): the script that builds it alone, its body, the side down in that
+# script's frame, and how many are printed. The parts' own notes give the layer direction; where they leave the side open
+# (pod, bay floor, web) the side with less overhang was taken (2026-12-18)
+PRINTS = {"pod": ("tilt-pod/print.json", "pod", (0, 0, 1), 2),               # standing on the duct's axis
+          "bulkhead": ("boom/print.json", "bulkhead_r", (0, 0, -1), 2),      # laid flat; the left one is its mirror
+          "joint block": ("tilt-joint/block.json", "joint_block", (0, 0, -1), 2),  # nose down
+          "tray": ("tray/tray.json", "tray", (0, 0, -1), 1),                 # floor down
+          "bay floor": ("battery-rail/bay.json", "floor", (0, 0, 1), 1),     # flat
+          "bay web": ("battery-rail/bay.json", "web_f", (-1, 0, 0), 1)}      # flat on its face
 TUBE_E_MPa = 20000.0    # glass-fibre tube along its length; a low figure, as wound tube is softer than pultruded
 
 # Tilt joint (tilt-joint/joint.py), right side, in the CAD frame. Servo: KST X08 Plus datasheet, 2021/03.
 JOINT = {
-    "case_top": 38.0, "case_h": 16.8, "case_x": (-17.4, 6.1),   # the servo's output face, at the bulkhead's inner face
+    "case_top": wall_y, "servo_in": servo_in, "case_h": 16.8, "case_x": (-17.4, 6.1),   # the servo's output face at the bulkhead's inner
+    # face, less servo_in
     "flange_below_top": 5.3, "flange_t": 1.0, "flange_x": (-20.4, 9.1), "flange_holes_x": (7.6, -18.9), "flange_hole_z": 2.5,
     "spline_r": 1.95, "spline_l": 3.2,
     # beam coupling, 4 mm bores, clamp type: 12.7 x 19.1 mm (Ruland, Huco). One hub clamps straight onto the spline
     "coupling_r": 6.35, "coupling_l": 19.1, "coupling_gap": 0.3, "clamp_from_end": 2.4, "clamp_x": 4.2,
-    "bearing_gap": 0.6, "collar_r": 4.0, "collar_l": 5.0, "axle_end": 48.0,
-    "bulkhead_out": 41.0, "plate_t": 5.0, "plate_x": (-24.5, 15.0), "plate_z": 14.0,
+    "bearing_gap": 0.6, "collar_r": 4.0, "collar_l": 5.0, "axle_end": wall_y + 10.0 - servo_in,
+    "bulkhead_out": wall_y + 3.0, "plate_t": 5.0, "plate_x": (-24.5, 15.0), "plate_z": 14.0,
     "bolt_x": (11.0, -20.5), "bolt_z": 10.5, "bolt_hole_r": 1.4,  # M2.5
     "barrel_r": 9.0, "cavity_r": 7.0, "ear_relief_r": 6.55, "skirt_r": 12.0, "skirt_h": 8.0, "nose_r": 8.0,
     "nose_thin_r": 6.0, "stop_l": 3.0, "tab_half_deg": 15.0,
     "ear_fore": (6.3, 11.0), "ear_aft": (-22.3, -17.6), "ear_z": 4.4, "screw_pilot_r": 0.55, "screw_depth": 5.2,  # M1.4
     "clamp_window": 5.5, "collar_hole_r": 1.5, "window_gap": 0.3, "window_coupling_gap": 0.65,
+    # variants (tilt-joint/6): "ball" bearings with a collar, or "plain": the axle turns in the printed block, the pod's boss and the
+    # coupling hold it along its axis. Servo held by 4 screws or 2 across a diagonal. The block "bolt"ed through the bulkhead into nuts,
+    # or held by thread-forming "screw"s driven from inside the bulkhead into pilot holes in its plate
+    "pivot": "ball", "servo_screws": 2, "mount": "screw", "bore_gap": 0.1, "pilot_r": 1.05,   # pilot: M2.5 thread-forming in ABS
+    # airframe/9: "axle" (a steel axle in the block's bearings, through a beam coupling) or "shaft": the pod's arm goes on as a
+    # printed shaft through a greased bushing bored in a boss of the bulkhead, and the servo's horn is screwed to its end. The
+    # boss, the servo's ears and the stop's sector are then printed with the bulkhead; there is no block, axle, bearing or coupling
+    "drive": "shaft", "shaft_r": 6.05, "boss_in": 6.0, "boss_out": 8.0, "boss_wall": 2.8, "shaft_gap": 0.1, "seat_l": 4.0,
+    # airframe/9: with "shaft_bearing", the shaft turns in two 6701 ball bearings (12 x 18 x 4 mm) pressed into pockets at the boss's
+    # ends, in place of the greased bore (wiki: bearings-for-tilt-joints)
+    "shaft_bearing": True, "shaft_bearing_d": 18.0, "shaft_bearing_w": 4.0,
+    # shaft_r: 6.0 left a surface of the pod exactly tangent to the shaft, which Gmsh could not mesh
+    "horn_r": 8.0, "horn_t": 2.0, "horn_hub": 1.5, "horn_screw_r": 4.5, "slab_r": 20.0,
+    "friction": {"ball": 0.003, "plain": 0.35, "shaft": 0.12},   # shaft: greased ABS on ABS (estimates.json)   # at the axle's radius: shielded ball bearings; dry ABS on steel (estimates.json)
 }
 
 # Tilt pod (tilt-pod/pod.py), right side, in the pod's frame: the origin on the tilt axis under the rotor, y outboard
@@ -56,8 +94,8 @@ POD = {
     "hump_z": 7.0, "hump_y": (-37.0, -11.5),               # the beam's top past the axle, below the motor's bell
     "gusset": (4.0, 8.0),                                  # flare each side where the beam meets the seat: across, along
     "keel_w": 5.0, "keel_end": 11.0,                       # the beam goes on under the seat, between the screw heads
-    "grip_end": -33.0, "axle_gap": 0.5, "boss_r": 4.5, "boss_face": 74.4, "spigot_r": 2.9, "spigot_face": 74.05,  # faces in the CAD frame
-    "tab_tip": 71.0, "tab_r": (6.4, 9.0), "tab_web_t": 3.0, "tab_web_w": 6.0,      # the stop, hanging under the joint's nose
+    "grip_end": -33.0, "axle_gap": 0.5, "boss_r": 4.5, "boss_face": wall_y + 3.0 + reach, "spigot_r": 2.9, "spigot_face": wall_y + 2.65 + reach,  # faces in the CAD frame
+    "tab_tip": wall_y + reach - 0.4, "tab_r": (6.4, 9.0), "tab_web_t": 3.0, "tab_web_w": 6.0,      # the stop, hanging under the joint's nose
     "grub_y": (-49.0, -41.0), "flat": 0.5, "nut": (5.5, 1.8), "nut_slot": (5.7, 2.0), "nut_skin": 0.8, "grub_floor": 2.5,  # M3 x 5 grubs, DIN 562 nuts
     "grub_boss_w": 9.0, "grub_boss_y": (-53.0, -37.0),
     "spoke_w": 1.2, "spoke_z": (-1.0, 4.0),                # at fore, aft and outboard
@@ -68,7 +106,7 @@ POD = {
 # Bulkhead (boom/bulkhead.py), right side, in the CAD frame: one print, flat. Above z = low_top it is a solid plate round the joint;
 # below, members of width `w` and depth `t_low` between the nodes, with `skin` left in the bays (0: open)
 BULKHEAD = {
-    "in": 38.0, "t": 3.0, "t_low": 3.0, "w": 3.0, "skin": 0.0, "low_top": -15.5,
+    "in": wall_y, "t": 3.0, "t_low": 3.0, "w": 3.0, "skin": 0.0, "low_top": -15.5,
     "low_x": 45.0, "bottom": -102.0, "up_x": (-28.0, 18.5), "up_top": 22.0,
     "window_gap": 0.3, "coupling_gap": 0.65, "bolt_hole_r": 1.4,
     "socket_r": 7.5, "socket_l": 6.0, "tube_gap": 0.1,       # the tie tube's socket, inboard, bonded
@@ -146,20 +184,20 @@ STANDINS = {
                  "beam": (5.5 * PRINT["density_g_cm3"] + 4.1, [0, -28, 0], [7, 62, 11]),
                  "esc": (8.0, [3.1, 31, -0.5], [5, 30, 10]),  # on edge against the outboard spoke
                  "axle": (4.9, [0, -59.25, 0], None)},  # 4 mm steel, 51.5 mm: from the beam through both bearings into the coupling
-    "tilt-joint": {"joint_block": (11.5, [-4.75, 53, 0], [39.5, 40.7, 28]),  # box round joint.py's block; standin.json only
-                   "bearing_in": (1.0, [0, 60, 0], [10.3, 4, 10.3]), "bearing_out": (1.0, [0, 72, 0], [10.3, 4, 10.3]),
-                   "collar": (1.5, [0, 67.5, 0], [8, 5, 8]),
-                   "coupling": (5.0, [0, 47.85, 0], [12.7, 19.1, 12.7]),  # on the servo's spline, through the bulkhead. Mass estimated
+    "tilt-joint": {"joint_block": (11.5, [-4.75, wall_y + 15 - servo_in / 2, 0], [39.5, 40.7, 28]),  # box round joint.py's block; standin.json only
+                   "bearing_in": (1.0, [0, wall_y + 22 - servo_in, 0], [10.3, 4, 10.3]), "bearing_out": (1.0, [0, wall_y + 34 - servo_in, 0], [10.3, 4, 10.3]),
+                   "collar": (1.5, [0, wall_y + 29.5 - servo_in, 0], [8, 5, 8]),
+                   "coupling": (5.0, [0, wall_y + 9.85 - servo_in, 0], [12.7, 19.1, 12.7]),  # on the servo's spline, through the bulkhead. Mass estimated
                    # KST X08H Plus / X08 Plus, 9 g by its datasheet, split 6 + 3 by estimate. Shaft on the axis, 6.1 mm
                    # from the case's end; the case's top is on the bulkhead's inner face; the motor reaches 27.1 mm
                    # from that top. Its long side points aft on the right and, turned with the placement, forward on
                    # the left; in the build both can point aft, as the case is symmetrical in z.
-                   "servo": (6.0, [-5.65, 29.6, 0], [23.5, 16.8, 8]),
-                   "servo_motor": (3.0, [-13.2, 16.05, 0], [7.5, 10.3, 7.5])},
+                   "servo": (6.0, [-5.65, wall_y - 8.4 - servo_in, 0], [23.5, 16.8, 8]),
+                   "servo_motor": (3.0, [-13.2, wall_y - 21.95 - servo_in, 0], [7.5, 10.3, 7.5])},
     # the bulkheads themselves are boom/bulkhead.py's
-    "boom": {"boom": (7.3, [0, 0, 14.0], None),  # glass-fibre tube 10 × 1 mm through the bulkhead tops, y ±41
+    "boom": {"boom": (7.3, [0, 0, 14.0], None),  # glass-fibre tube 10 × 1 mm through the bulkhead tops, y ±(wall_y + 3)
              # bolts and inserts (housings, servos, tray, floor, bars), about 16 M2–M2.5, spread on the bulkheads
-             "hardware_r": (3.0, [0, 39.5, -43], [90, 3, 20]), "hardware_l": (3.0, [0, -39.5, -43], [90, 3, 20])},
+             "hardware_r": (3.0, [0, wall_y + 1.5, -43], [90, 3, 20]), "hardware_l": (3.0, [0, -wall_y - 1.5, -43], [90, 3, 20])},
     "tray": {"tray": (12.0, [0, 0, -32.5], [90, 76, 35]),  # lid (structural) and floor; the bulkheads are its sides
              "pi_navio": (69.0, [0, 0, -29], [85, 56, 27]),  # Navio2 on top, near the tilt axis (R8)
              "power_wiring": (35.0, [0, 0, -47], [60, 42, 6]),   # between the Pi's standoffs
@@ -183,6 +221,26 @@ ATTACH = {"beam": "shroud", "boss": "beam", "motor_prop": "beam", "esc": "beam",
           "hardware_r": "bulkhead_r", "hardware_l": "bulkhead_l",
           "foot_fr_stem": "bulkhead_r", "foot_ar_stem": "bulkhead_r", "foot_fl_stem": "bulkhead_l", "foot_al_stem": "bulkhead_l",
           "foot_fr": "foot_fr_stem", "foot_ar": "foot_ar_stem", "foot_fl": "foot_fl_stem", "foot_al": "foot_al_stem"}
+if JOINT["pivot"] == "plain":   # no bearings or collar: the axle turns in the block
+    for _b in ("bearing_in", "bearing_out", "collar"):
+        STANDINS["tilt-joint"].pop(_b)
+        ATTACH.pop(_b)
+    ATTACH["axle"] = "joint_block"
+if JOINT["drive"] == "shaft":   # the arm is the shaft: no axle, bearings, collar, coupling or block; the boss is the bulkhead's
+    for _b in ("bearing_in", "bearing_out", "collar", "coupling", "joint_block"):
+        STANDINS["tilt-joint"].pop(_b, None)
+        ATTACH.pop(_b, None)
+    STANDINS["tilt-pod"].pop("axle", None)
+    _m, _c, _s = STANDINS["tilt-pod"]["beam"]   # the printed shaft, about 28 mm of 12.1 mm ABS, on the beam: 3.5 g by its volume
+    STANDINS["tilt-pod"]["beam"] = (_m + 3.5, _c, _s)
+    ATTACH.pop("axle", None)
+    STANDINS["tilt-joint"]["horn"] = (1.0, [0, wall_y - JOINT["boss_in"] - 1.5, 0], [16, 2, 16])   # the servo's disc horn; 1 g estimated
+    ATTACH.update({"servo": "bulkhead_r", "horn": ("servo", "boss")})
+    if JOINT["shaft_bearing"]:   # two 6701ZZ, about 3 g each (distributor listings), in the boss's end pockets
+        _w = JOINT["shaft_bearing_w"]
+        for _b, _y in (("bearing_in", wall_y - JOINT["boss_in"] + _w / 2), ("bearing_out", JOINT["bulkhead_out"] + JOINT["boss_out"] - _w / 2)):
+            STANDINS["tilt-joint"][_b] = (3.0, [0, _y, 0], [18, _w, 18])
+            ATTACH[_b] = "bulkhead_r"
 # pod bodies left out of the smallest gap (not of the overlap check), and why
 CLEARANCE_EXEMPT = {"axle": "it turns in the joint's bearings", "boss": "it bears on the joint and carries the stop; pod.py check sweeps it"}
 # Pairs of bodies that may share volume with the pods level: "a+b" in alphabetical order -> (most mm3, why). Any other
@@ -194,9 +252,13 @@ OVERLAP_ALLOWED = {
     "boss+shroud": (1000, "one printed part, split to weigh it"),
     "beam+motor_prop": (39, "the motor is drawn full width down to its seat; pod.py check uses its real steps"),
 }
+# bodies the downwash keep-out excuses, by name prefix after the part: the owner's ruling, 2026-12-19. The wire feet are thin and round,
+# so their drag is negligible, and they are usually out of the flow: in the simulated hold against a 1.3 m/s draught the pods sit
+# near 17° and pass 20° for 15 % of the flight, and the jet reaches the feet somewhere between 15° and 30°
+WASH_EXEMPT = {"foot_": "round 2 mm wire, negligible drag, usually out of the flow (owner, 2026-12-19)"}
 WASH_LENGTH = 2 * 108.0       # downwash keep-out: the duct exit circle carried two diameters downstream
 DUCT_MASS = 12.44 * PRINT["density_g_cm3"]  # the duct alone: 12.44 cm³ with the 0.8 mm wall (tilt-pod/pod.py)
-BOOM_LENGTH = 2 * 41.0  # bulkhead outer face to outer face
+BOOM_LENGTH = 2 * (wall_y + 3.0)  # bulkhead outer face to outer face
 # the craft as designed so far: part -> its script, relative to this folder
 PARTS = {"tilt-pod": "tilt-pod/pod.json", "tilt-joint": "tilt-joint/joint.json", "boom": "boom/frame.json", "tray": "tray/tray.json",
          "battery-rail": "battery-rail/bay.json", "gear": "gear/gear.json"}

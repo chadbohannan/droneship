@@ -129,8 +129,11 @@ def main():
     web = inside & (x[:, 0] > A["web_x"] - A["web_t"] / 2 - 0.01) & (x[:, 2] < -51.5) & (x[:, 2] > BY.TOP - A["beam"][1] + 0.01)
     floor = inside & (x[:, 2] < BY.TOP + 0.01) & ~web
     tray = inside & (x[:, 2] < -14.0) & ~web & ~floor
-    washer = np.min([np.hypot(x[:, 0] - bx, x[:, 2] - bz) for bx, bz in K.BOLTS], 0) < 4
-    plate = (x[:, 1] > H.OUT - 0.01) & (np.abs(x[:, 2]) < K.J["plate_z"] + 0.1) | washer & (x[:, 1] > H.OUT - 1)
+    if K.SHAFT:   # no block's plate: the boss is part of the bulkhead and counts in its stress
+        plate = np.zeros(len(x), bool)
+    else:
+        washer = np.min([np.hypot(x[:, 0] - bx, x[:, 2] - bz) for bx, bz in K.BOLTS], 0) < 4
+        plate = (x[:, 1] > H.OUT - 0.01) & (np.abs(x[:, 2]) < K.J["plate_z"] + 0.1) | washer & (x[:, 1] > H.OUT - 1)
     head = ~inside & ~plate
     weld = (np.abs(x[:, 1] - IN) < 0.06) & ((x[:, 2] < BY.BOTTOM + A["lip_lift"] + A["lip"][1] + 0.01) & (np.abs(x[:, 0]) < A["lip_x"] + 0.01)
                                             | (np.abs(x[:, 0] - A["web_x"]) < A["web_t"] / 2 + 0.01) & (x[:, 2] < A["web_top"] + 0.01))
@@ -152,7 +155,7 @@ def main():
         runs[name] = {**out, "lean_deg": S.lean(r)}
     flight = {k: v for k, v in runs.items() if not k.startswith("landing")}
     leans = max(r["lean_deg"] for r in flight.values())
-    pod = P.DUCT_MASS + sum(P.STANDINS["tilt-pod"][b][0] for b in ("motor_prop", "beam", "esc", "axle"))
+    pod = P.DUCT_MASS + sum(P.STANDINS["tilt-pod"][b][0] for b in ("motor_prop", "beam", "esc", "axle") if b in P.STANDINS["tilt-pod"])
     inertia = pod / 1000 * ((P.rotor_span / 2 - S.MID) / 1000) ** 2
     bend = (S.T * (P.rotor_span / 2 - S.MID) + P.LOADS["gyro_Nmm"]) / 1000
     top = {f"{reg}_{q}_max_MPa": max(r[f"{reg}_{q}_MPa"] for r in runs.values()) for reg in regions for q in ("stress", "layer_pull")}

@@ -14,12 +14,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-sys.path[:0] = [str(HERE), str(HERE / "airframe")]
+sys.path[:0] = [str(HERE), str(HERE / "airframe"), str(HERE / "tilt-joint")]
 sys.path.append(str(REPO / "report"))
 import cadcheck as cad  # noqa: E402
 import check as C  # noqa: E402
 import sources  # noqa: E402
 import params as P  # noqa: E402
+from joint import friction  # noqa: E402
 
 FLIP = (1, 1, -1)  # the CAD frame's z is up, the body frame's down
 
@@ -68,7 +69,8 @@ def main():
                    imu_pos_m=[0, 0, -(centre[2] + size[2] / 2 - 5) / 1000], gear_pos_m=[0, 0, -low / 1000],  # the Navio2, on top of the Pi
                    rotors={"right": {"pos_m": [0, y, 0], "spin": 1, "throttle_ch": 1, "tilt_ch": 3}, "left": {"pos_m": [0, -y, 0], "spin": -1, "throttle_ch": 2, "tilt_ch": 4},
                            **{k: F[k] for k in ("max_thrust_N", "max_omega_rad_s", "torque_to_thrust_m", "motor_time_constant_s", "rotor_inertia_kg_m2")}},
-                   tilt={"max_deg": P.tilt_max, "rate_deg_s": F["servo_rate_deg_s"], "sign": 1}, drag={"body_CdA_m2": F["body_CdA_m2"]})
+                   tilt={"max_deg": P.tilt_max, "rate_deg_s": F["servo_rate_deg_s"], "sign": 1,
+                         "backlash_deg": F["tilt_backlash_deg"], "deadband_deg": F["tilt_deadband_deg"] + friction()[1], "friction_Nmm": friction()[0]}, drag={"body_CdA_m2": F["body_CdA_m2"]})
     Path(out).write_text(json.dumps(doc, indent=1) + "\n")
     m = sum(c["mass_kg"] for c in parts)
     print(f"{m * 1000:.1f} g, centre of mass {sum(c['mass_kg'] * c['pos_m'][2] for c in parts) / m * 1000:.1f} mm below the axis, {len(parts)} parts")

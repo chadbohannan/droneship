@@ -48,11 +48,16 @@ def sites():
     """[(mass g, where its centre is, the selectors its load goes in at)] of the masses that take the load, for one side. The pod's
     mass is at its own centre, far outboard, but its load goes in at the joint's bolts."""
     S_ = P.STANDINS
-    pod = P.DUCT_MASS + sum(S_["tilt-pod"][b][0] for b in ("motor_prop", "beam", "esc", "axle"))
+    pod = P.DUCT_MASS + sum(S_["tilt-pod"][b][0] for b in ("motor_prop", "beam", "esc", "axle") if b in P.STANDINS["tilt-pod"])
     joint = sum(m for m, _, _ in S_["tilt-joint"].values())
-    j = S_["tilt-joint"]["joint_block"][1]
+    if K.SHAFT:   # airframe/9: the pod's load goes into the bulkhead's boss through the bushing's bore
+        j = [0.0, sum(K.BOSS) / 2, 0.0]
+        r = K.SEAT_R
+        bolts = [{"axis": "y", "cylinder": [0.0, 0.0, r + 0.05], "r_min": r - 0.05, "along": list(K.BOSS)}]
+    else:
+        j = S_["tilt-joint"]["joint_block"][1]
+        bolts = [S.hole(x, z, B["bolt_hole_r"], (IN, S.TOP)) for x, z in K.BOLTS]
     outer = (np.array([0.0, P.rotor_span / 2, P.duct_z / 2]) * pod + np.array(j) * joint) / (pod + joint)
-    bolts = [S.hole(x, z, B["bolt_hole_r"], (IN, S.TOP)) for x, z in K.BOLTS]
     standoffs = [{"cylinder": [x, y, P.TRAY["standoff_r"] + 0.05], "z": [TR.PI_BOTTOM - 0.01, TR.PI_BOTTOM + 0.01]} for x, y in TR.holes() if y > 0]
     pi = S_["tray"]["pi_navio"]
     contents = (S_["tray"]["power_wiring"][0] + S_["tray"]["receiver"][0]) / 2 + TR.enclosure_mass() / 2
@@ -113,7 +118,8 @@ def half():
 def model():
     body = H.bulkhead() + [rod(P.boom_od / 2 + B["tube_gap"], (0, H.OUT), 0, H.TUBE_Z, operation="join", targets=["bulkhead_r"]),
                            rod(P.boom_od / 2 - 1, (-1, H.OUT + 1), 0, H.TUBE_Z, operation="cut", targets=["bulkhead_r"])]
-    body += S.joint_plate() + [cmd("solid.combine", target="bulkhead_r", tools=["joint_plate"], operation="join")]
+    if not K.SHAFT:   # the shaft drive has no block: its boss is the bulkhead's own
+        body += S.joint_plate() + [cmd("solid.combine", target="bulkhead_r", tools=["joint_plate"], operation="join")]
     return body + half() + [cmd("solid.combine", target="bulkhead_r", tools=["tray"], operation="join")]
 
 
@@ -145,8 +151,11 @@ def main():
            "yaw, this side forward": {"up_both": c, "ahead_opposed": n}, "yaw, this side aft": {"up_both": c, "ahead_opposed": -n}}
     x = base["land"]["nodes"]
     enclosure = (x[:, 1] < IN - 0.01) & (x[:, 2] < -14.0)
-    washer = np.min([np.hypot(x[:, 0] - bx, x[:, 2] - bz) for bx, bz in K.BOLTS], 0) < 4
-    plate = (x[:, 1] > H.OUT - 0.01) & (np.abs(x[:, 2]) < K.J["plate_z"] + 0.1) | washer & (x[:, 1] > H.OUT - 1)
+    if K.SHAFT:   # no block's plate: the boss is part of the bulkhead and counts in its stress
+        plate = np.zeros(len(x), bool)
+    else:
+        washer = np.min([np.hypot(x[:, 0] - bx, x[:, 2] - bz) for bx, bz in K.BOLTS], 0) < 4
+        plate = (x[:, 1] > H.OUT - 0.01) & (np.abs(x[:, 2]) < K.J["plate_z"] + 0.1) | washer & (x[:, 1] > H.OUT - 1)
     runs, solved = {}, {}
     for name, parts in mix.items():
         one = base[next(iter(parts))]
@@ -161,7 +170,7 @@ def main():
                       "bulkhead_stress_MPa": head["stress_MPa"], "bulkhead_layer_pull_MPa": head["layer_pull_MPa"], "lean_deg": S.lean(r)}
     flight = {k: v for k, v in runs.items() if not k.startswith("landing")}
     leans = max(r["lean_deg"] for r in flight.values())
-    pod = P.DUCT_MASS + sum(P.STANDINS["tilt-pod"][b][0] for b in ("motor_prop", "beam", "esc", "axle"))
+    pod = P.DUCT_MASS + sum(P.STANDINS["tilt-pod"][b][0] for b in ("motor_prop", "beam", "esc", "axle") if b in P.STANDINS["tilt-pod"])
     inertia = pod / 1000 * ((P.rotor_span / 2 - S.MID) / 1000) ** 2
     bend = (S.T * (P.rotor_span / 2 - S.MID) + P.LOADS["gyro_Nmm"]) / 1000
     worst = max(runs, key=lambda k: runs[k]["tray_stress_MPa"])

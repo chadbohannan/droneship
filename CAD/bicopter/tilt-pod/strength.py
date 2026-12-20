@@ -58,14 +58,18 @@ def main():
     ap.add_argument("--size", type=float, default=1.2)
     ap.add_argument("--figures")
     a = ap.parse_args()
-    grip = [{"axis": "y", "cylinder": [0, 0, pod.R + 0.05], "along": [pod.SPIGOT, D["grip_end"]]}]
+    if pod.SHAFT:   # airframe/9: held where the printed shaft bears in the bulkhead's bushing, so its bending is in the model
+        rs, h = P.JOINT["shaft_r"], pod.HALF
+        grip = [{"axis": "y", "cylinder": [0, 0, rs + 0.05], "r_min": rs - 0.3, "along": [y0 - h, y1 - h]} for y0, y1 in (pod.K.IN, pod.K.OUT)]
+    else:
+        grip = [{"axis": "y", "cylinder": [0, 0, pod.R + 0.05], "along": [pod.SPIGOT, D["grip_end"]]}]
     solved, runs = fea.solve(pod.printed(), cases(), a.size, grip), {}
     for n, r in solved.items():
         g, k = gap_lost(r)
         runs[n] = {**fea.stress(r, "z"), "gap_lost_mm": g, "wall_nodes": k}
     worst = max(runs, key=lambda n: runs[n]["stress_MPa"])
     arm = P.rotor_span / 2 - pod.K.SEAT_OUT
-    axle = (T * arm + P.LOADS["gyro_Nmm"]) * 32 / (np.pi * P.axle_d ** 3)
+    axle = (T * arm + P.LOADS["gyro_Nmm"]) * 32 / (np.pi * (2 * P.JOINT["shaft_r"] if pod.SHAFT else P.axle_d) ** 3)   # the shaft's, by hand
     d = evidence.write(a.out, "CAD/bicopter/tilt-pod/strength.py", stress_max_MPa=runs[worst]["stress_MPa"], layer_pull_max_MPa=max(r["layer_pull_MPa"] for r in runs.values()), gap_lost_mm=max(r["gap_lost_mm"] for r in runs.values()),
                        axle_stress_MPa=float(axle), thrust_N=T, size_mm=a.size, runs=runs)
     if a.figures:

@@ -532,6 +532,105 @@
    ],
    "worse": "high",
    "why": "more friction twists and bends the wire more at the leg"
+  },
+  {
+   "id": "servo-backlash",
+   "quantity": "Free play of the servo's gears, at the pod",
+   "unit": "°",
+   "low": 0.2,
+   "high": 1.0,
+   "sets": [
+    "FLIGHT.tilt_backlash_deg"
+   ],
+   "basis": "Not published for the KST X08 Plus. A servo maker's article (Kpower) gives metal gears within 0.2° and counts 0.5° as worn; plastic gears 0.5–2°. The clamped coupling adds none",
+   "settle": "Bench test: hold the output, turn it each way under a light torque, read the angle",
+   "steps": [
+    "craft.py",
+    "bicopter/flights.py",
+    "balloon_flights.py"
+   ],
+   "worse": "high",
+   "why": "the pods wander within the play, and yaw drifts",
+   "group": "joint play"
+  },
+  {
+   "id": "servo-deadband",
+   "quantity": "The servo's own dead band",
+   "unit": "°",
+   "low": 0.0,
+   "high": 0.5,
+   "sets": [
+    "FLIGHT.tilt_deadband_deg"
+   ],
+   "basis": "Digital servos are sold with dead bands of about 1–4 µs, 0.12–0.48° at this servo's 60° per 500 µs; KST gives none for the X08 Plus",
+   "settle": "Bench test: step the pulse by 1 µs until the output moves",
+   "steps": [
+    "craft.py",
+    "bicopter/flights.py",
+    "balloon_flights.py"
+   ],
+   "worse": "high",
+   "why": "small corrections are left undone",
+   "group": "joint play"
+  },
+  {
+   "id": "servo-stall-error",
+   "quantity": "Error at which the servo gives its stall torque",
+   "unit": "°",
+   "low": 2.0,
+   "high": 6.0,
+   "sets": [
+    "FLIGHT.servo_stall_error_deg"
+   ],
+   "basis": "Not published. A guess at a digital servo's proportional band: friction becomes dead band in proportion to it",
+   "settle": "Bench test: torque at the output against the angle it is pushed off",
+   "steps": [
+    "joint.py check",
+    "craft.py",
+    "bicopter/flights.py",
+    "balloon_flights.py"
+   ],
+   "worse": "high",
+   "why": "friction leaves a wider dead band",
+   "group": "joint play"
+  },
+  {
+   "id": "pivot-friction-ball",
+   "quantity": "Friction of the shielded ball bearings, at the axle's radius",
+   "unit": "",
+   "low": 0.001,
+   "high": 0.005,
+   "sets": [
+    "JOINT.friction.ball"
+   ],
+   "basis": "Typical coefficients for shielded deep-groove bearings referred to the bore (makers' catalogues give 0.001–0.003, more with grease and shields)",
+   "settle": "Not needed unless it decides a result",
+   "steps": [
+    "joint.py check",
+    "craft.py",
+    "bicopter/flights.py",
+    "balloon_flights.py"
+   ],
+   "worse": "high",
+   "why": "friction becomes dead band",
+   "group": "joint play"
+  },
+  {
+   "id": "pivot-friction-plain",
+   "quantity": "Friction of steel on dry printed ABS",
+   "unit": "",
+   "low": 0.25,
+   "high": 0.45,
+   "sets": [
+    "JOINT.friction.plain"
+   ],
+   "basis": "Published dry friction of ABS on steel, about 0.3–0.4; printed surfaces are rougher. Only a plain pivot uses it",
+   "settle": "Only if a plain pivot is chosen",
+   "steps": [
+    "joint.py check"
+   ],
+   "worse": "high",
+   "why": "friction becomes dead band"
   }
  ]
 }

@@ -3,7 +3,7 @@
 
   strength.py OUT [--size MM] [--figures DIR]
 
-Held at its four bolt holes only. The bearings push on their seats with what balances the pod's thrust, gyroscopic moment and rotor torque, with the
+Held at its four bolt holes only. The bearings (or, for a plain pivot, the axle) push on their seats with what balances the pod's thrust, gyroscopic moment and rotor torque, with the
 pod level and turned 90 degrees. The push is spread round the whole seat. Not checked: bolt preload, crash, the bulkhead's own give. The print is taken to stand along the tilt axis, as block.json lays it.
 """
 import argparse
@@ -27,7 +27,9 @@ YI, YO = sum(K.IN) / 2, sum(K.OUT) / 2
 def cases():
     out = (T * (P.rotor_span / 2 - YI) + P.LOADS["gyro_Nmm"]) / (YO - YI)
     side = T * P.FLIGHT["torque_to_thrust_m"] * 1000 / (YO - YI)
-    seat = lambda y0, y1: [{"axis": "y", "cylinder": [0, 0, P.bearing_d / 2 + 0.05], "r_min": P.bearing_d / 2 - 0.05, "along": [y0, y1]}]  # noqa: E731
+    r = (P.bearing_d / 2 if K.BALL else K.SEAT_R if K.SHAFT
+         else P.axle_d / 2 + P.JOINT["bore_gap"])   # a plain pivot or the shaft bears on its bore
+    seat = lambda y0, y1: [{"axis": "y", "cylinder": [0, 0, r + 0.05], "r_min": r - 0.05, "along": [y0, y1]}]  # noqa: E731
     turn = {"level": lambda f, s: [s, 0, f], "turned": lambda f, s: [f, 0, -s]}
     return {n: [{"nodes": seat(K.SEAT_IN, K.IN[1]), "force_N": v(T - out, -side)}, {"nodes": seat(K.OUT[0], K.SEAT_OUT), "force_N": v(out, side)}]
             for n, v in turn.items()}
@@ -39,10 +41,14 @@ def main():
     ap.add_argument("--size", type=float, default=1.2)
     ap.add_argument("--figures")
     a = ap.parse_args()
-    bolts = [{"axis": "y", "cylinder": [x, z, K.J["bolt_hole_r"] + 0.05], "along": list(K.PLATE)} for x, z in K.BOLTS]
+    if K.SHAFT:   # the boss is the bulkhead's: held where its disc of bulkhead meets the rest of the plate, at the disc's rim
+        bolts = [{"axis": "y", "cylinder": [0, 0, K.J["slab_r"] + 0.05], "r_min": K.J["slab_r"] - 0.3, "along": [K.J["case_top"], K.J["bulkhead_out"]]}]
+    else:
+        bolts = [{"axis": "y", "cylinder": [x, z, K.J["bolt_hole_r"] + 0.05], "along": list(K.PLATE)} for x, z in K.BOLTS]
     solved, runs = fea.solve(K.block(), cases(), a.size, bolts), {}
     for n, r in solved.items():
-        ends = [r["disp"][fem.select(r["nodes"], {"axis": "y", "cylinder": [0, 0, P.bearing_d / 2 + 0.05], "r_min": P.bearing_d / 2 - 0.05, "along": list(s)})].mean(0)
+        rs = K.SEAT_R if K.SHAFT else P.bearing_d / 2
+        ends = [r["disp"][fem.select(r["nodes"], {"axis": "y", "cylinder": [0, 0, rs + 0.05], "r_min": rs - 0.05, "along": list(s)})].mean(0)
                 for s in ((K.SEAT_IN, K.IN[1]), (K.OUT[0], K.SEAT_OUT))]
         runs[n] = {**fea.stress(r, "y"), "lean_deg": float(np.degrees(np.linalg.norm((ends[1] - ends[0])[[0, 2]]) / (YO - YI)))}
     worst = max(runs, key=lambda n: runs[n]["stress_MPa"])

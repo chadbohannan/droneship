@@ -609,12 +609,12 @@
   "params": {
    "base": [
     0.0,
-    37.0,
+    27.3,
     0.0
    ],
    "axis": "Y",
    "radius": 7.0,
-   "height": 5.0,
+   "height": 14.7,
    "targets": [
     "bulkhead_r"
    ],
@@ -1418,12 +1418,12 @@
   "params": {
    "base": [
     0.0,
-    37.0,
+    27.3,
     0.0
    ],
    "axis": "Y",
    "radius": 7.0,
-   "height": 5.0,
+   "height": 14.7,
    "targets": [
     "bulkhead_l"
    ],

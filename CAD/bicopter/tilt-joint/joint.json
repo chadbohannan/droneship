@@ -23,7 +23,7 @@
    ],
    "axis": "Y",
    "radius": 9.0,
-   "height": 19.6,
+   "height": 9.600000000000009,
    "targets": [
     "joint_block"
    ],
@@ -53,12 +53,12 @@
   "params": {
    "base": [
     0.0,
-    60.6,
+    50.60000000000001,
     0.0
    ],
    "axis": "Y",
    "radius": 8.0,
-   "height": 9.800000000000004,
+   "height": 9.79999999999999,
    "targets": [
     "joint_block"
    ],
@@ -70,7 +70,7 @@
   "params": {
    "base": [
     0.0,
-    70.4,
+    60.4,
     0.0
    ],
    "axis": "Y",
@@ -88,7 +88,7 @@
    "plane": {
     "origin": [
      0,
-     73.4,
+     63.4,
      0
     ],
     "x_dir": [
@@ -331,11 +331,11 @@
   "params": {
    "center": [
     8.65,
-    37.1,
+    32.1,
     0.0
    ],
    "length": 4.7,
-   "width": 8.799999999999997,
+   "width": 18.8,
    "height": 8.8,
    "targets": [
     "joint_block"
@@ -348,11 +348,11 @@
   "params": {
    "center": [
     -19.950000000000003,
-    37.1,
+    32.1,
     0.0
    ],
    "length": 4.699999999999999,
-   "width": 8.799999999999997,
+   "width": 18.8,
    "height": 8.8,
    "targets": [
     "joint_block"
@@ -365,12 +365,12 @@
   "params": {
    "base": [
     0.0,
-    38.0,
+    28.0,
     0.0
    ],
    "axis": "Y",
    "radius": 7.0,
-   "height": 20.6,
+   "height": 20.60000000000001,
    "targets": [
     "joint_block"
    ],
@@ -382,12 +382,12 @@
   "params": {
    "base": [
     0.0,
-    57.6,
+    47.60000000000001,
     0.0
    ],
    "axis": "Y",
    "radius": 4.5,
-   "height": 16.800000000000004,
+   "height": 16.799999999999997,
    "targets": [
     "joint_block"
    ],
@@ -399,12 +399,12 @@
   "params": {
    "base": [
     0.0,
-    31.700000000000003,
+    21.7,
     0.0
    ],
    "axis": "Y",
    "radius": 6.55,
-   "height": 6.799999999999997,
+   "height": 6.800000000000001,
    "targets": [
     "joint_block"
    ],
@@ -416,29 +416,12 @@
   "params": {
    "base": [
     7.6,
-    31.700000000000003,
+    21.7,
     -2.5
    ],
    "axis": "Y",
    "radius": 0.55,
-   "height": 6.200000000000003,
-   "targets": [
-    "joint_block"
-   ],
-   "operation": "cut"
-  }
- },
- {
-  "command": "solid.cylinder",
-  "params": {
-   "base": [
-    7.6,
-    31.700000000000003,
-    2.5
-   ],
-   "axis": "Y",
-   "radius": 0.55,
-   "height": 6.200000000000003,
+   "height": 6.199999999999999,
    "targets": [
     "joint_block"
    ],
@@ -450,29 +433,12 @@
   "params": {
    "base": [
     -18.9,
-    31.700000000000003,
-    -2.5
-   ],
-   "axis": "Y",
-   "radius": 0.55,
-   "height": 6.200000000000003,
-   "targets": [
-    "joint_block"
-   ],
-   "operation": "cut"
-  }
- },
- {
-  "command": "solid.cylinder",
-  "params": {
-   "base": [
-    -18.9,
-    31.700000000000003,
+    21.7,
     2.5
    ],
    "axis": "Y",
    "radius": 0.55,
-   "height": 6.200000000000003,
+   "height": 6.199999999999999,
    "targets": [
     "joint_block"
    ],
@@ -488,7 +454,7 @@
     -10.5
    ],
    "axis": "Y",
-   "radius": 1.4,
+   "radius": 1.05,
    "height": 7.0,
    "targets": [
     "joint_block"
@@ -505,7 +471,7 @@
     10.5
    ],
    "axis": "Y",
-   "radius": 1.4,
+   "radius": 1.05,
    "height": 7.0,
    "targets": [
     "joint_block"
@@ -522,7 +488,7 @@
     -10.5
    ],
    "axis": "Y",
-   "radius": 1.4,
+   "radius": 1.05,
    "height": 7.0,
    "targets": [
     "joint_block"
@@ -539,7 +505,7 @@
     10.5
    ],
    "axis": "Y",
-   "radius": 1.4,
+   "radius": 1.05,
    "height": 7.0,
    "targets": [
     "joint_block"
@@ -552,11 +518,11 @@
   "params": {
    "center": [
     4.2,
-    41.724999999999994,
+    36.725,
     -7.5
    ],
    "length": 5.5,
-   "width": 3.4499999999999957,
+   "width": -6.549999999999997,
    "height": 15.0,
    "targets": [
     "joint_block"
@@ -569,12 +535,12 @@
   "params": {
    "center": [
     4.2,
-    55.0,
-    -5.0
+    45.00000000000001,
+    -7.5
    ],
    "length": 5.5,
    "width": 5.5,
-   "height": 10.0,
+   "height": 15.0,
    "targets": [
     "joint_block"
    ],
@@ -586,7 +552,7 @@
   "params": {
    "base": [
     0,
-    67.5,
+    57.50000000000001,
     -9.0
    ],
    "axis": "Z",
@@ -603,7 +569,7 @@
   "params": {
    "center": [
     -5.6499999999999995,
-    29.6,
+    19.6,
     0.0
    ],
    "length": 23.5,
@@ -617,7 +583,7 @@
   "params": {
    "center": [
     -5.6499999999999995,
-    32.2,
+    22.2,
     0.0
    ],
    "length": 29.5,
@@ -634,12 +600,12 @@
   "params": {
    "base": [
     0.0,
-    37.0,
+    27.0,
     0.0
    ],
    "axis": "Y",
    "radius": 1.95,
-   "height": 4.200000000000003,
+   "height": 4.199999999999999,
    "operation": "join",
    "targets": [
     "servo"
@@ -651,41 +617,7 @@
   "params": {
    "base": [
     7.6,
-    31.200000000000003,
-    -2.5
-   ],
-   "axis": "Y",
-   "radius": 0.75,
-   "height": 2.0,
-   "operation": "cut",
-   "targets": [
-    "servo"
-   ]
-  }
- },
- {
-  "command": "solid.cylinder",
-  "params": {
-   "base": [
-    7.6,
-    31.200000000000003,
-    2.5
-   ],
-   "axis": "Y",
-   "radius": 0.75,
-   "height": 2.0,
-   "operation": "cut",
-   "targets": [
-    "servo"
-   ]
-  }
- },
- {
-  "command": "solid.cylinder",
-  "params": {
-   "base": [
-    -18.9,
-    31.200000000000003,
+    21.2,
     -2.5
    ],
    "axis": "Y",
@@ -702,7 +634,7 @@
   "params": {
    "base": [
     -18.9,
-    31.200000000000003,
+    21.2,
     2.5
    ],
    "axis": "Y",
@@ -719,7 +651,7 @@
   "params": {
    "center": [
     -13.2,
-    16.05,
+    6.050000000000001,
     0
    ],
    "length": 7.5,
@@ -733,12 +665,12 @@
   "params": {
    "base": [
     0.0,
-    38.3,
+    28.3,
     0.0
    ],
    "axis": "Y",
    "radius": 6.35,
-   "height": 19.1,
+   "height": 19.100000000000005,
    "body_name": "coupling"
   }
  },
@@ -747,12 +679,12 @@
   "params": {
    "base": [
     0.0,
-    37.3,
+    27.3,
     0.0
    ],
    "axis": "Y",
    "radius": 2.0,
-   "height": 21.1,
+   "height": 21.100000000000005,
    "operation": "cut",
    "targets": [
     "coupling"
@@ -764,7 +696,7 @@
   "params": {
    "base": [
     0.0,
-    58.0,
+    48.00000000000001,
     0.0
    ],
    "axis": "Y",
@@ -778,7 +710,7 @@
   "params": {
    "base": [
     0.0,
-    58.0,
+    48.00000000000001,
     0.0
    ],
    "axis": "Y",
@@ -795,7 +727,7 @@
   "params": {
    "base": [
     0.0,
-    57.0,
+    47.00000000000001,
     0.0
    ],
    "axis": "Y",
@@ -812,12 +744,12 @@
   "params": {
    "base": [
     0.0,
-    70.0,
+    60.00000000000001,
     0.0
    ],
    "axis": "Y",
    "radius": 4.5,
-   "height": 4.0,
+   "height": 3.999999999999993,
    "body_name": "bearing_out"
   }
  },
@@ -826,12 +758,12 @@
   "params": {
    "base": [
     0.0,
-    73.4,
+    63.4,
     0.0
    ],
    "axis": "Y",
    "radius": 5.15,
-   "height": 0.5999999999999943,
+   "height": 0.6000000000000014,
    "operation": "join",
    "targets": [
     "bearing_out"
@@ -843,12 +775,12 @@
   "params": {
    "base": [
     0.0,
-    69.0,
+    59.00000000000001,
     0.0
    ],
    "axis": "Y",
    "radius": 2.0,
-   "height": 6.0,
+   "height": 5.999999999999993,
    "operation": "cut",
    "targets": [
     "bearing_out"
@@ -860,7 +792,7 @@
   "params": {
    "base": [
     0.0,
-    65.0,
+    55.00000000000001,
     0.0
    ],
    "axis": "Y",
@@ -874,7 +806,7 @@
   "params": {
    "base": [
     0.0,
-    64.0,
+    54.00000000000001,
     0.0
    ],
    "axis": "Y",
@@ -904,7 +836,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_servo",
-   "density_g_cm3": 1.8532484713749748
+   "density_g_cm3": 1.8512275723916174
   }
  },
  {
@@ -932,7 +864,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_coupling",
-   "density_g_cm3": 2.2940930645211854
+   "density_g_cm3": 2.2940930645211868
   }
  },
  {
@@ -946,7 +878,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_bearing_in",
-   "density_g_cm3": 4.629053003174511
+   "density_g_cm3": 4.629053003174546
   }
  },
  {
@@ -960,7 +892,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_bearing_out",
-   "density_g_cm3": 4.629053003174513
+   "density_g_cm3": 4.6290530031745165
   }
  },
  {
@@ -974,7 +906,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_collar",
-   "density_g_cm3": 7.957747154594765
+   "density_g_cm3": 7.9577471545947684
   }
  },
  {
