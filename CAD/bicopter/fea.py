@@ -46,6 +46,14 @@ def couple_x(y, half, moment, r, z):
     return [{"nodes": [{"cylinder": [x, s * y, r], "z": z} for x in half], "force_N": [0, 0, s * f]} for s in (1, -1)]
 
 
+def ccx_threads(at_once):
+    """CalculiX's threads for each of `at_once` solves running together: the machine's cores shared among them, at most 4, at least
+    1. Threads shorten one solve of these models by only about 10 % (frame FEM, 2026-12-19), so solves run side by side first. DRONESHIP_CCX_THREADS overrides it, for timing or for several runs at once."""
+    if os.environ.get("DRONESHIP_CCX_THREADS"):
+        return max(1, int(os.environ["DRONESHIP_CCX_THREADS"]))
+    return max(1, min(4, (os.cpu_count() or 1) // max(1, at_once)))
+
+
 def solve(cmds, cases, size, fixed, other=None):
     """{case: fields} of the one-body part under each case's loads, meshed once with tetrahedra of `size` mm at most. `fixed` is a list of
     selectors, or {case: list} where the cases are held differently; a selector's "dof" names the directions it holds, 1 to 3, all by
@@ -76,14 +84,16 @@ def solve(cmds, cases, size, fixed, other=None):
                 sets = "*ELSET, ELSET=OTHER\n" + "".join(f"{k + 1},\n" for k in second) + "*ELSET, ELSET=MAIN\n" + "".join(f"{k + 1},\n" for k in np.setdiff1d(np.arange(len(elems)), second))
                 text = text.replace("*SOLID SECTION, ELSET=EALL, MATERIAL=M\n", f"*MATERIAL, NAME=N\n*ELASTIC\n{other[1]},{other[2]}\n{sets}*SOLID SECTION, ELSET=MAIN, MATERIAL=M\n*SOLID SECTION, ELSET=OTHER, MATERIAL=N\n")
             (w / "model.inp").write_text(text)
-            r = subprocess.run(["ccx", "-i", "model"], cwd=w, capture_output=True, text=True, env={**os.environ, "OMP_NUM_THREADS": "1"})
+            r = subprocess.run(["ccx", "-i", "model"], cwd=w, capture_output=True, text=True, env={**os.environ, "OMP_NUM_THREADS": str(threads)})
             if r.returncode or not (w / "model.frd").exists():
                 raise RuntimeError(f"ccx failed on {name}:\n{r.stdout[-2000:]}")
             disp, s = fem.read_frd(w / "model.frd", len(nodes))
             return {"nodes": nodes, "elems": elems, "disp": disp, "s": s, "vm": fem.von_mises(s), "fixed": held, "load_idx": at, "load_f": f, "skip": np.unique(elems[second]) if other else []}
 
-        with ThreadPoolExecutor(4) as pool:
-            jobs = [(n, k) for n in cases for k in ((1,) if os.environ.get("DRONESHIP_TRIAL") else (1, 2))]
+        jobs = [(n, k) for n in cases for k in ((1,) if os.environ.get("DRONESHIP_TRIAL") else (1, 2))]
+        workers = max(1, min(len(jobs), os.cpu_count() or 1))   # each solve is nearly serial: running them side by side gains most
+        threads = ccx_threads(workers)
+        with ThreadPoolExecutor(workers) as pool:
             got = dict(zip(jobs, pool.map(one, jobs)))
     for n in (() if os.environ.get("DRONESHIP_TRIAL") else cases):
         a, b = got[n, 1], got[n, 2]
