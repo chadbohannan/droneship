@@ -23,6 +23,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import numpy as np
+
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parents[1] / "report"))
 import evidence  # noqa: E402
@@ -56,8 +58,9 @@ def fly(folder, instance, sets):
                 subprocess.run([HERE / "sitl.sh", t, *sets], env={**os.environ, "INSTANCE": str(instance)}, stdout=log, stderr=subprocess.STDOUT, timeout=400)
             except subprocess.TimeoutExpired:
                 log.write("\ntimed out waiting for the flight\n")
-        if (Path(t) / "flight.csv").exists():
-            shutil.copy(Path(t) / "flight.csv", folder)
+        for f in ("flight.csv", "energy.csv"):
+            if (Path(t) / f).exists():
+                shutil.copy(Path(t) / f, folder)
 
 
 def score(folder):
@@ -68,10 +71,28 @@ def score(folder):
     if not set(HOLDS) <= set(phases):
         return {"failed": 1, "settled_m": NO_FLIGHT, "overshoot_m": NO_FLIGHT}
     every = [r for p in phases.values() for r in p]
+    power = holds_power(folder / "energy.csv", [(phases[p][0]["t_s"], phases[p][-1]["t_s"]) for p in HOLDS])
     return {"failed": int("timed out" in log or any(max(abs(r["roll_deg"]), abs(r["pitch_deg"])) > 60 for r in every)),
             "settled_m": max(math.hypot(r["north_m"] - t, r["east_m"]) for p, t in HOLDS.items() for r in phases[p] if r["t_s"] > phases[p][-1]["t_s"] - 3),
             "overshoot_m": max(max(r["north_m"] for r in phases["north"]) - 5, -min(r["north_m"] for r in phases["return"])),
-            "pitch_max_deg": max(abs(r["pitch_deg"]) for p in HOLDS for r in phases[p])}
+            "pitch_max_deg": max(abs(r["pitch_deg"]) for p in HOLDS for r in phases[p]), **power}
+
+
+def holds_power(f, spans):
+    """Mean powers over the hold phases from the backend's running tally: both rotors' shaft power (drag torque times speed, and
+    spinning up), the tilt servos' work against the pivots' friction, and how far the servos travel, per second."""
+    if not f.exists():
+        return {}
+    rows = [{k: float(v) for k, v in r.items()} for r in csv.DictReader(f.open())]
+    t = np.array([r["t_s"] for r in rows])
+    out, span = {}, sum(b - a for a, b in spans)
+    for k in rows[0]:
+        if k == "t_s":
+            continue
+        v = np.array([r[k] for r in rows])
+        out[k] = sum(np.interp(b, t, v) - np.interp(a, t, v) for a, b in spans) / span
+    return {"rotor_W": out["rotor_J"] + out["spinup_J"], "friction_mW": 1000 * out["friction_J"],
+            "servo_travel_deg_s": math.degrees(out["servo_travel_rad"])}
 
 
 def main():
@@ -101,7 +122,9 @@ def main():
             *(repo / k for k in made_from), *(f for d in folders for f in sorted(d.iterdir()))]
     d = dict(flights=len(runs), failed=sum(r["failed"] for r in runs.values()), settled_m_worst=max(r["settled_m"] for r in runs.values()),
              overshoot_m_worst=max(r["overshoot_m"] for r in runs.values()), thrust_to_weight=2 * params["rotors"]["max_thrust_N"] / craft.net_weight_N(),
-             hover_throttle=craft.hover_throttle(), mass_g=craft.mass * 1000, com_below_axis_mm=float(craft.cog[2]) * 1000, set=a.set, runs=runs)
+             hover_throttle=craft.hover_throttle(),
+             **{f"{k}_mean": float(np.mean([r[k] for r in runs.values() if k in r and not r["failed"]] or [math.nan]))
+                for k in ("rotor_W", "friction_mW", "servo_travel_deg_s")}, mass_g=craft.mass * 1000, com_below_axis_mm=float(craft.cog[2]) * 1000, set=a.set, runs=runs)
     evidence.write(a.out, "sim/bicopter/flights.py (ArduCopter SITL)", made, **d)
     print({k: round(v, 3) if isinstance(v, float) else v for k, v in d.items() if k != "runs"})
 

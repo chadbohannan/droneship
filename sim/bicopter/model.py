@@ -191,7 +191,9 @@ class Bicopter:
         self.vel = np.zeros(3)
         self.omega = np.zeros(3)
         self.rotor_omega = {n: 0.0 for n in self.rotor_names}
-        self.tilt = {n: 0.0 for n in self.rotor_names}
+        self.tilt = {n: 0.0 for n in self.rotor_names}    # the pod, which the thrust follows
+        self.servo = {n: 0.0 for n in self.rotor_names}   # the servo's output; the pod lags it by up to half the free play
+        self.energy = {"rotor_J": 0.0, "spinup_J": 0.0, "friction_J": 0.0, "servo_travel_rad": 0.0}   # since the reset
         self.time = 0.0
         self.accel_world = np.zeros(3)
         self.omega_dot = np.zeros(3)
@@ -233,14 +235,32 @@ class Bicopter:
             throttle = min(max(throttle, 0.0), 1.0)
             target = throttle * rot["max_omega_rad_s"]
             alpha = min(dt / rot["motor_time_constant_s"], 1.0)
+            w0 = self.rotor_omega[name]
             self.rotor_omega[name] += (target - self.rotor_omega[name]) * alpha
+            w1 = self.rotor_omega[name]
+            # shaft power: the prop's drag torque times its speed, plus the work spinning it up (not recovered on slowing)
+            self.energy["rotor_J"] += rot["torque_to_thrust_m"] * self.k_thrust * w1 ** 3 * dt
+            self.energy["spinup_J"] += max(0.0, 0.5 * rot["rotor_inertia_kg_m2"] * (w1 * w1 - w0 * w0))
 
             tilt_pwm = pwm[r_cfg["tilt_ch"] - 1]
             tilt_cmd = 0.0 if tilt_pwm == 0 else (tilt_pwm - 1500) / 500.0
             tilt_cmd = min(max(tilt_cmd, -1.0), 1.0) * math.radians(tilt_cfg["max_deg"]) * tilt_cfg["sign"]
             max_step = math.radians(tilt_cfg["rate_deg_s"]) * dt
+            # the servo leaves an error within half its dead band alone (friction in the joint widens it), and moves at its rate;
+            # the pod moves only when the servo reaches an end of the free play between them
+            band = math.radians(tilt_cfg.get("deadband_deg", 0.0)) / 2
+            play = math.radians(tilt_cfg.get("backlash_deg", 0.0)) / 2
+            servo_was = self.servo[name]
+            err = tilt_cmd - self.servo[name]
+            if abs(err) > band:
+                self.servo[name] += min(max(err - math.copysign(band, err), -max_step), max_step)
+            moved = abs(self.servo[name] - servo_was)
+            # energy tally: the pivot's friction torque grows with the seats' load, which is about proportional to thrust
+            t_f = tilt_cfg.get("friction_Nmm", 0.0) / 1000 * self.k_thrust * self.rotor_omega[name] ** 2 / rot["max_thrust_N"]
+            self.energy["friction_J"] += t_f * moved
+            self.energy["servo_travel_rad"] += moved
             old_tilt = self.tilt[name]
-            self.tilt[name] += min(max(tilt_cmd - old_tilt, -max_step), max_step)
+            self.tilt[name] = min(max(old_tilt, self.servo[name] - play), self.servo[name] + play)
             tilt_rate = (self.tilt[name] - old_tilt) / dt
 
             d = self.tilt[name]

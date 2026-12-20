@@ -160,7 +160,8 @@ PLAN = [("climb", (0, 0, -10), 40), ("hover", (0, 0, -10), 30), ("north", (5, 0,
 
 
 def servos(craft):
-    """The model's servo angles, right then left, in degrees: what the log's servo columns hold."""
+    """The pods' tilt, right then left, in degrees: what the log's servo columns hold. It is what the thrust follows; with free
+    play in the joint (the craft's tilt backlash_deg) the servo's own output differs from it by up to half the play."""
     return tuple(math.degrees(craft.tilt[n]) for n in craft.rotor_names)
 
 

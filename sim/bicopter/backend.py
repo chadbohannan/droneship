@@ -33,6 +33,8 @@ def main():
     print(f"waiting for SITL on UDP {args.port}")
 
     last_frame, lost, landed = -1, False, None
+    energy, next_log = open("energy.csv", "w"), 0.0   # the running energy tally, every 0.1 s of simulated time, in the run's folder
+    energy.write("t_s," + ",".join(craft.energy) + "\n")
     size = struct.calcsize(FORMAT_16)
     while True:
         data, address = sock.recvfrom(256)
@@ -44,12 +46,17 @@ def main():
             continue
         if frame_count < last_frame:
             craft.reset()
+            next_log = 0.0
             print("SITL restarted: vehicle reset")
         elif frame_count == last_frame:
             # repeated frame while SITL waits for us: answer without stepping
             pass
         else:
             craft.step(pwm, 1.0 / frame_rate)
+            if craft.time >= next_log:
+                energy.write(f"{craft.time:.3f}," + ",".join(f"{v:.6g}" for v in craft.energy.values()) + "\n")
+                energy.flush()
+                next_log = craft.time + 0.1
             if craft.balloon_lost and not lost:
                 lost = True
                 print(f"balloon lost at {craft.time:.2f} s, {-craft.point_world(craft.gear_pos)[2]:.2f} m up; net weight {craft.net_weight_N():.2f} N, hover throttle {craft.hover_throttle():.3f}", flush=True)

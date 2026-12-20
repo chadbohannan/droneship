@@ -112,7 +112,7 @@ craft; this file holds only the bicopter's shape and strips. An animation illust
 
 - **Rigid body.** `components` with their own inertias (or boxes, with `size_m`). The balloon adds its gas and skin mass, buoyancy at its centre, sphere drag, and an added air mass (half the displaced air) that has inertia but no weight. The state is integrated about the inertial centre that includes the added mass.
 - **Rotors.** Thrust `T = k ω²` with `k` from `max_thrust_N` and `max_omega_rad_s`, a first-order motor lag, reaction torque `torque_to_thrust_m × T` along the rotor axis, and gyroscopic torque from tilting and body rotation.
-- **Tilt servos.** PWM 1500 is vertical and 1000–2000 maps to ±`max_deg`, rate-limited at `rate_deg_s`. With `sign` 1, PWM above 1500 tilts the rotor aft.
+- **Tilt servos.** PWM 1500 is vertical and 1000–2000 maps to ±`max_deg`, rate-limited at `rate_deg_s`. With `sign` 1, PWM above 1500 tilts the rotor aft. Two imperfections of the joint, both 0 unless the craft sets them (`FLIGHT` in `params.py`): the servo leaves an error within half of `deadband_deg` alone (friction widens a servo's dead band), and the pod moves only when the servo reaches an end of `backlash_deg`, the free play between them. The thrust and the logs follow the pod.
 - **Ground.** The craft rests level on `gear_pos_m`, or on the load if it hangs lower, until net force lifts it.
 - **Outputs.** Gyro and specific force at `imu_pos_m`, IMU position and velocity, Euler attitude.
 

@@ -116,6 +116,31 @@ Current results are in [performance.md](performance.md).
 | `validation/pereira_configs.py` | Pereira (2008) shroud configs: fixed disk, blade-element rotor, wall-resolved rotor, wall-resolved rotor without the SST limiter | Fan Shroud Simulation Investigation (wiki), Validation section |
 | `studies/v3_duct.py configs` | v3 against open props at both hover thrusts, and v3 extended to 40, 55 and 70 mm below the rotor | `studies/v3_duct.py analyse` prints both tables from the averaged runs |
 
+## Three-dimensional cases
+
+`flow3d.py` solves the same physics in 3D, so bodies with no axis of symmetry can sit round the ducts. It takes a wedge config; a `flow3d` block, or `--flow KEY=VALUE`, overrides its defaults (top of the script).
+
+```
+./flow3d.py configs/duct_v3.json --tag duct3d_v3 --iterations 6000
+./flow3d.py configs/duct_v3.json --mesh-only --flow surface_level=8
+```
+
+| Stage | Tool | Notes |
+|-------|------|-------|
+| Surfaces | `revolve`, `write_stl` | The duct's (r, z) profile turned through 240 facets; the disk's centre at the origin |
+| Mesh | `blockMesh` (box, 5 cm cells), `surfaceFeatureExtract`, `snappyHexMesh` in parallel | Wall at level 7 (0.39 mm), at least two cells across the 1 mm wall; cylinders round the disk, duct and wake refined to levels 6 to 3. No wall layers: wall functions |
+| Disk | `topoSet` `cylinderToCell` → cell zone `disk` | Fixed total force, `volumeMode absolute`, so a zone thicker than the disk (cells larger than its 4 mm) does not change the thrust |
+| Solve | `decomposePar` (hierarchical: the packaged scotch is a stub), `mpirun simpleFoam -parallel`, `reconstructPar` | Saves every 250 iterations; only those averaged are kept |
+| Forces and stopping | `flow3d.Mesh`, `forces`, `settled` | After every save (250 iterations) the latest fields are rebuilt and their forces worked out. The run stops once two saves agree (disk power, the total thrust and each part's force) within 0.5 % of the thrust, after at least 750 iterations and at most 4000, and averages them (two: on the half craft, stopping at two saves gave forces 0.02 % from stopping at three; `--flow settle_saves=3` for a run to lean on). The v3 duct had settled to four digits by iteration 1500 |
+
+**The craft.** `CAD/bicopter/airframe/surfaces.py DIR` writes the craft's surfaces from the CAD parts: one STL per placement of the right side and the centre parts, in metres, pods turned to `--tilt`, and `surfaces.json` with each rotor's disk. `./flow3d.py configs/duct_v3.json --craft DIR` meshes them in a half domain (symmetry plane y = 0), with the pods' walls at level 7, the rest at level 6, and a level-4 box round the body. It reports each part's force (a patch per placement), so the thrust the body takes from the downwash reads directly. The config supplies the disk and the physics; its duct profile is not used. Two approximations:
+- The left side is the right side mirrored. The craft's left side is the right turned 180° about z, so the servo's case points the other way.
+- The fixed disk has no swirl, so the half domain carries no yaw moment. Yaw needs a full domain and a `rotor_disk`.
+
+The half craft at 266 mm meshes to 2.9 million cells in about 6 minutes. Meshed area against STL area, per part, shows what the air reaches: 0.94 for the pod; 0.56 for the joint, whose servo is inside; and 0.78 for the feet, whose stems are in the legs.
+
+The single duct uses a quarter domain (symmetry planes x = 0 and y = 0); `"quarter": false` gives the half domain the craft will need. The v3 duct meshes to 605,000 cells in about a minute and solves at about 0.9 s an iteration on 12 cores of the Ryzen 7 5700G workstation, about 30 min to settle. The half craft (2.9 million cells) runs at about 4.7 s an iteration.
+
 ## Limits
 
 The model cannot represent blades (tip loading, swirl, tip leakage), motor arms, or a duct rim that varies around the circumference. Against Pereira (2008) it matches the duct's share of thrust for a straight duct but gives about half the measured share with a 10° diffuser, because the jet separates from the diffuser wall (`validation/pereira2008.json`, `validation/pereira_configs.py`). A blade-element rotor (`rotor_disk`), rotor-wake turbulence, a smaller tip gap and a wall-resolved mesh (`wall_layers`) do not change that. Turning off SST's shear-stress limiter recovers about a third of the gap (diffuser shares 0.35 and 0.25 against 0.49 and 0.50) and keeps the straight duct at 0.36. Do not trust diffuser results until that is resolved. Confirm design rankings on a thrust stand.

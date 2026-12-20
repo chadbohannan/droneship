@@ -133,7 +133,7 @@ def main():
     empty = loss.bare(hold.params()[0])
     most = {k: max(finite(d[k]) for d in down) for k in (*loss.LIMITS, "noticed_s")}
     d = dict(hold_m_worst=max(r["hold_m"] for r in runs.values()), hold_failed=sum(any(n in r["failed"] for n in SAFE) for r in runs.values()), hold_flights=len(runs),
-             overshoot_m_worst=max(r["overshoot_m"] for r in runs.values()), landings=sum(x["burst"] for x in f), landings_failed=sum(bool(x["failed"]) for x in f),
+             overshoot_m_worst=max(r["overshoot_m"] for r in runs.values()), turned_deg_worst=max(r["turned_deg"] for r in runs.values()), landings=sum(x["burst"] for x in f), landings_failed=sum(bool(x["failed"]) for x in f),
              landing_worst=most, payload_at_twr_g=1000 * (2 * P.FLIGHT["max_thrust_N"] / TWR / loss.G - empty.mass_kg), twr=TWR, holds=runs,
              failed_landings=[{k: x[k] for k in ("payload_g", "moment", "height_m", "burst", "failed")} for x in f if x["failed"]])
     evidence.write(a.out, "sim/bicopter/balloon_flights.py (physics model)", inputs, **d)
