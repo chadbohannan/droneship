@@ -1,0 +1,93 @@
+{
+ "note": "Exploratory sweep for flight-control/1, sim/bicopter/flights.py --parm, three SITL flights each; not evidence for a criterion. Stock D at 0.02 s flies (airframe/9 ranges); D 0.0036 at 0.08 s was flown with the servo at 435 \u00b0/s.",
+ "runs": [
+  {
+   "ATC_RAT_RLL_D": 0.007,
+   "rotor_s": 0.02,
+   "servo_deg_s": 500,
+   "failed": 0,
+   "settled_m_worst": 0.038,
+   "rotor_W_mean": 120.3
+  },
+  {
+   "ATC_RAT_RLL_D": 0.009,
+   "rotor_s": 0.02,
+   "servo_deg_s": 500,
+   "failed": 0,
+   "settled_m_worst": 0.041,
+   "rotor_W_mean": 119.7
+  },
+  {
+   "ATC_RAT_RLL_D": 0.01,
+   "rotor_s": 0.02,
+   "servo_deg_s": 500,
+   "failed": 0,
+   "settled_m_worst": 0.062,
+   "rotor_W_mean": 403.5
+  },
+  {
+   "ATC_RAT_RLL_D": 0.011,
+   "rotor_s": 0.02,
+   "servo_deg_s": 500,
+   "failed": 1,
+   "settled_m_worst": 0.284,
+   "rotor_W_mean": 572.2
+  },
+  {
+   "ATC_RAT_RLL_D": 0.012,
+   "rotor_s": 0.02,
+   "servo_deg_s": 500,
+   "failed": 0,
+   "settled_m_worst": 0.474,
+   "rotor_W_mean": 567.8
+  },
+  {
+   "ATC_RAT_RLL_D": 0.0036,
+   "rotor_s": 0.08,
+   "servo_deg_s": 435,
+   "failed": 3,
+   "settled_m_worst": 30.983,
+   "rotor_W_mean": null
+  },
+  {
+   "ATC_RAT_RLL_D": 0.007,
+   "rotor_s": 0.08,
+   "servo_deg_s": 300,
+   "failed": 2,
+   "settled_m_worst": 45.352,
+   "rotor_W_mean": 138.3
+  },
+  {
+   "ATC_RAT_RLL_D": 0.008,
+   "rotor_s": 0.08,
+   "servo_deg_s": 300,
+   "failed": 0,
+   "settled_m_worst": 0.049,
+   "rotor_W_mean": 129.0
+  },
+  {
+   "ATC_RAT_RLL_D": 0.009,
+   "rotor_s": 0.08,
+   "servo_deg_s": 300,
+   "failed": 0,
+   "settled_m_worst": 0.053,
+   "rotor_W_mean": 125.6
+  },
+  {
+   "ATC_RAT_RLL_D": 0.01,
+   "rotor_s": 0.08,
+   "servo_deg_s": 300,
+   "failed": 0,
+   "settled_m_worst": 0.051,
+   "rotor_W_mean": 123.6
+  },
+  {
+   "ATC_RAT_RLL_D": 0.012,
+   "rotor_s": 0.08,
+   "servo_deg_s": 300,
+   "failed": 0,
+   "settled_m_worst": 0.043,
+   "rotor_W_mean": 120.8
+  }
+ ]
+}

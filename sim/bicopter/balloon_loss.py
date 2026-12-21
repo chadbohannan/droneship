@@ -24,7 +24,7 @@ from model import Bicopter, quat_from_euler, quat_to_dcm, quat_to_euler
 
 G = 9.80665
 GAINS = dict(roll=7.0, pitch=6.0, damp=0.8, yaw_rate=4.0, yaw=1.0, brake=1.2, brake_i=0.6, lean_max=0.3, lift=4.0, lift_i=4.0, sink_max=1.0, sink_min=0.3, sink_slope=0.7,
-             observe=3.0, learn_s=0.05, detect_s=0.1, detect_share=0.6)
+             observe=3.0, learn_s=0.05, detect_s=0.1, detect_share=0.6, servo_rate=300.0)
 # set before the gains were tuned
 
 class Grounded(RuntimeError):
@@ -72,6 +72,7 @@ class LandingController:
     def __init__(self, b, g):
         self.given, self.asked, self.felt = 0.0, 0.3 * b.mass_kg * G, 0.3 * b.mass_kg * G
         self.b, self.g, self.speed, self.lift_i, self.heading, self.drift = b, g, None, 0.0, None, np.zeros(2)
+        self.pods = [0.0, 0.0]   # where it reckons the pods point, right and left: its commands slewed at servo_rate, as the servos report nothing
 
     def step(self, pos, vel, euler, gyro, accel, dt):
         """(throttle right, left, tilt right, left) to stop and land. `pos` is from the craft's place on the ground."""
@@ -117,10 +118,14 @@ class LandingController:
         lift = min(max(lift, 0.3 * b.mass_kg * G), most)
         along = -(m_pitch + b.centre[0] * lift) / b.centre[2]
         out = []
-        for side in (1, -1):   # right, left
+        for k, side in enumerate((1, -1)):   # right, left
             f, up = along / 2 - side * m_yaw / (2 * b.arm_m), max(lift / 2 - side * uneven, 0.02)
             tilt = min(max(math.atan2(-f, up), -b.tilt_max), b.tilt_max)
-            out.append((math.sqrt(min(up / math.cos(tilt) / full, 1.0)), tilt / b.tilt_max))
+            step = math.radians(g["servo_rate"]) * dt
+            self.pods[k] += min(max(tilt - self.pods[k], -step), step)
+            # thrust along where the pod points, not where it is asked to: a pod still swinging from the balloon's travel
+            # would push the craft over (flight-control/1)
+            out.append((math.sqrt(min(up / math.cos(tilt) * max(math.cos(self.pods[k] - tilt), 0.1) / full, 1.0)), tilt / b.tilt_max))
         self.given += (lift / share - self.given) * min(dt / b.motor_s, 1)
         (tr, ar), (tl, al) = out
         return tr, tl, ar, al
@@ -154,6 +159,7 @@ def fly(p, k, b, height, moment, sensors="ideal", seed=1, burst=True, settle_s=4
         moving = i >= settle_s * RATE
         if seen is None and (detector.step(accel, control.lift, dt) if react_s is None else burst and i >= ticks + react_s * RATE):
             seen, land.given = i, control.lift
+            land.pods = [out[2] * b.tilt_max, out[3] * b.tilt_max]   # the hold controller's last commands
             if not burst or i < ticks:
                 d["false_alarm"] = True
                 break

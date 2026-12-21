@@ -70,6 +70,15 @@ See [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md#fine-me
 
 Run copyleft tools as separate programs rather than importing them into permissively licensed code.
 
+**Near-coincident faces in SolidCraft Booleans break Gmsh.** SolidCraft's STEP keeps a sliver or a seam wherever two joined or cut solids have faces, or a face and an edge, that almost touch. Gmsh then fails with "Invalid boundary mesh (overlapping facets)" and "No elements in volume". The bicopter has hit this four times (airframe/9, 2026-12-19):
+
+- A cut that stopped a fraction of a millimetre short of a face left a thin skin.
+- The tilt stop's sector shared the boss's cylinder.
+- The tie tube's socket nicked the boss.
+- The pod's printed shaft ended with its end face on a surface of the duct wall. That one meshed at a 6.05 mm radius only by chance, and failed at every radius from 5.976 to 6.0.
+
+The fixes share one rule: end a cut on a face, or carry it at least 0.3 mm past; inset coincident cylinders by about 0.3 mm; bury a joined feature's end inside the body it joins. When a mesh fails after a small dimension change, look for a face the change brought into contact before suspecting the dimension itself.
+
 ## Recommended Check Sequence
 
 1. Export STEP and STL from the CAD tool.

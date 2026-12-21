@@ -53,7 +53,7 @@ if SHAFT:   # airframe/9: the pod's arm is the shaft, in a bushing bored through
     SEAT_R = J["shaft_bearing_d"] / 2 if BEARING else J["shaft_r"] + J["shaft_gap"]   # where the boss takes the load
     IN, OUT = (BOSS[0], BOSS[0] + SEAT), (BOSS[1] - SEAT, BOSS[1])   # where the shaft bears: the boss's ends
     SEAT_IN, SEAT_OUT = BOSS
-    HORN = (BOSS[0] - 0.5 - J["horn_t"], BOSS[0] - 0.5)
+    HORN = (BOSS[0] - J["horn_gap"] - J["horn_t"], BOSS[0] - J["horn_gap"])
     CASE_TOP = HORN[0] - J["horn_hub"]   # the servo's output face, the horn's hub below it; servo_in should put the stand-ins here
     FLANGE = CASE_TOP - J["flange_below_top"]
     COUPLING = HORN               # what turns inside the body, for the bulkhead's clearance
@@ -86,8 +86,8 @@ def housing(name, join=True):
 def bore(name):
     cut = dict(targets=[name], operation="cut")
     return ([rod(J["shaft_r"] + J["shaft_gap"], (BOSS[0] - 1, BOSS[1] + J["stop_l"] + 1), **cut),
-             rod(J["horn_r"] + 0.6, (HORN[0] - 0.5, BOSS[0]), **cut)]    # nothing in the horn's way, up to the boss's end (a deeper cut leaves a sliver)
-            + ([rod(J["shaft_bearing_d"] / 2, y, **cut) for y in ((HORN[0] - 0.5, IN[1]), (OUT[0], BOSS[1]))] if BEARING else [])   # the inner pocket runs on through the horn's cut: no sliver between them
+             rod(J["horn_r"] + 0.6, (HORN[0] - J["horn_gap"], BOSS[0]), **cut)]    # nothing in the horn's way, up to the boss's end (a deeper cut leaves a sliver)
+            + ([rod(J["shaft_bearing_d"] / 2, y, **cut) for y in ((HORN[0] - J["horn_gap"], IN[1]), (OUT[0], BOSS[1]))] if BEARING else [])   # the inner pocket runs on through the horn's cut: no sliver between them
             + [rod(J["screw_pilot_r"], (FLANGE - 1, FLANGE + J["screw_depth"]), x, z, **cut) for x, z in SCREWS])
 
 
@@ -186,7 +186,7 @@ def bought():
         c += [rod(0.85, (HORN[0] - 0.1, HORN[1] + 0.1), x, z, operation="cut", targets=["horn"]) for x, z in HORN_SCREWS]
         if BEARING:   # the bearings' bore is the shaft's: the printed shaft is a slide fit in the inner race
             for name, y in (("bearing_in", IN), ("bearing_out", OUT)):
-                c += [rod(J["shaft_bearing_d"] / 2, y, body_name=name), rod(J["shaft_r"], (y[0] - 0.1, y[1] + 0.1), operation="cut", targets=[name])]
+                c += [rod(J["shaft_bearing_d"] / 2, y, body_name=name), rod(J["shaft_bearing_bore"] / 2, (y[0] - 0.1, y[1] + 0.1), operation="cut", targets=[name])]
         return c
     c = servo() + ring("coupling", J["coupling_r"], COUPLING)
     if BALL:
@@ -311,7 +311,7 @@ def check(out):
          **dict(zip(("fastener_tension_N", "fastener_hold_N"), fastener_load())), "fastener_margin": (lambda t, h: h / t if t else None)(*fastener_load()),
          **dict(zip(("pivot_friction_Nmm", "pivot_deadband_deg"), friction())),
          **cad.counts([b for b in cad.names(block() + bought() + fasteners()) if b != "servo_motor"], st),  # the motor is the servo's mass
-         "boss_gap_mm": P.POD["boss_face"] - SEAT_OUT - (J["stop_l"] if SHAFT else 0), "servo_in_mm": J["case_top"] - CASE_TOP, "reach_mm": P.reach, "rotor_span_mm": P.rotor_span, "axial_mm": {"servo_flange": FLANGE, "coupling": COUPLING, "bearing_in": IN, "collar": COLLAR, "bearing_out": OUT, "block_end": SEAT_OUT}}
+         "boss_gap_mm": P.POD["boss_face"] - SEAT_OUT - (J["stop_l"] if SHAFT else 0), "servo_in_mm": J["case_top"] - CASE_TOP, "shaft_fit_mm": (J["shaft_bearing_bore"] - 2 * J["shaft_r"]) if BEARING else None, "reach_mm": P.reach, "rotor_span_mm": P.rotor_span, "axial_mm": {"servo_flange": FLANGE, "coupling": COUPLING, "bearing_in": IN, "collar": COLLAR, "bearing_out": OUT, "block_end": SEAT_OUT}}
     evidence.write(out, "CAD/bicopter/tilt-joint/joint.py check", [HERE.parent / "tilt-pod/standin.json"], **d)
     cad.report(d, st, hide=["axial_mm"])
 

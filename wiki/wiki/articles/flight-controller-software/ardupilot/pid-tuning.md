@@ -157,6 +157,21 @@ Set `ATC_RAT_xxx_FF ≈ ATC_RAT_xxx_I`. FF reduces the error that I must correct
 
 After any gain change: hover, make a sharp roll or pitch input, and observe whether the vehicle returns to level cleanly without ringing or oscillation.
 
+## Rotor Lag and the D Window
+
+Slow rotors are a phase problem, and lower gains do not fix it. In SITL, a ducted 4 in bicopter that rolls by thrust difference, with stock ArduCopter 4.7 gains, flew cleanly at a 0.02–0.03 s rotor time constant. At 0.08 s it diverged: a roll oscillation near 3 Hz grew from takeoff until the craft tipped. Cutting roll rate P and I by 35–67 %, or the angle P by a third, left the same 3 Hz oscillation growing. Only more D, which adds phase lead, stopped it (flight-control/1, simulated; the rotor's lag is an estimate):
+
+| `ATC_RAT_RLL_D` | 0.02 s rotor | 0.08 s rotor |
+|---|---|---|
+| 0.0036 (stock) | flies | diverges |
+| 0.007 | | diverges |
+| 0.008 | | flies, 129 W |
+| 0.009 | flies, 120 W | flies, 126 W |
+| 0.010 | position holds, but 404 W: the rotors thrash | flies, 124 W |
+| 0.012 | 568 W, position lost | flies, 121 W |
+
+So a fixed D covers a fourfold range of rotor lag only in a narrow window (here 0.008–0.009). Too much D thrashes a fast rotor while still holding position, which a position check alone misses but rotor power shows at once. A 10 Hz D filter (`_FLTD`) did not widen the window. Lowering P with the higher D shifted it without widening it. When the window is that narrow, measure the rotor's time constant (a throttle step on a thrust stand) before trusting a tune. Physics gives about 0.025 s for a 2207 motor on a 4–5 in prop; published fits with the ESC included run 0.05–0.09 s on other small craft.
+
 ## Filter Interaction
 
 The `_FLTD` filter (D-term low-pass) must be set to approximately `INS_GYRO_FILTER / 2`. For example, with `INS_GYRO_FILTER = 40 Hz`, set `ATC_RAT_RLL_FLTD = 20 Hz`. For large-prop frames (≥13-inch props), reduce to 10 Hz.

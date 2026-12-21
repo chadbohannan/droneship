@@ -211,13 +211,17 @@ def score(rows, craft):
     d["landed_off_m"] = off(rows[-1])
     d["turned_deg"] = max(sum(abs(math.degrees(wrap(math.radians(b[10] - a[10])))) for a, b in zip(at[n][-15 * RATE:], at[n][-15 * RATE + 1:])) for n in ("hover", "north", "east", "back"))
     d["failed"] = [n for n, most in LIMITS.items() if not d[n] <= most]
+    d["rotor_W"] = (craft.energy["rotor_J"] + craft.energy["spinup_J"]) / craft.time   # both rotors' shaft power, over the whole flight
     return d
+
+
+SETS = []   # KEY=JSON overrides of bicopter.json, as flights.py --set; balloon_flights.py sets them in each worker
 
 
 def params(payload_g=0, told_payload_g=None, thrust=1.0, buoyancy=None, wind=(0, 0), tilt_deg=None):
     """(the craft flown, the craft the controller is told). The balloon carries mission.BUOYANCY, or `buoyancy`, of the craft; the rotors lift the payload."""
     told = payload_g if told_payload_g is None else told_payload_g
-    base = load_params(Path(__file__).resolve().parent / "bicopter.json")
+    base = load_params(Path(__file__).resolve().parent / "bicopter.json", SETS)
     d, envelope = balloon(base)
     out = []
     for grams in (payload_g, told):

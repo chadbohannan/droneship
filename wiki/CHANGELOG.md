@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-20 — The tune is a design value
+
+- `flight-controller-software/ardupilot/pid-tuning.md`: new section, Rotor Lag and the D Window. Slow rotors need more roll D, not lower gains; the window that flies at both 0.02 and 0.08 s is narrow (0.008–0.009 here), and rotor power exposes D that is too high before position does (flight-control/1).
+- `cad-tooling/design-iteration-store.md`: four more traps found while running flight-control/1. Two flight runs in one plan emptied each other's logs. A plan step that repeats a project step runs at the plan's position. Balloon flights beside SITL starved it into false failures (now niced). `ranges --full --only` still runs one end.
+- `cad-tooling/design-iteration-store.md`: one CPU budget: every CPU-bound process (solves, SITL lanes, balloon workers) takes one of physical cores − 1 slots, 7 here; nested pools had run about 190 workers on 8 cores.
+- `airframes/bicopter-design.md`: the landing controller puts each rotor's thrust along where its pod is reckoned to point, which stops a slow servo from pitching the craft over at a burst.
+- `cad-tooling/design-iteration-store.md`: the flight controllers' gains moved into `params.py` (`TUNE_AP`, `TUNE_HOLD`, `TUNE_LAND`), so trials, faults and ranges vary them like dimensions. Stock values written out fly as before. Parallel SITL runs could take the same ports and lose flights, which may have faked earlier fault catches; instances are now locked per process. Holding under the balloon draws about 17 W of rotor shaft power, against 122 W in the SITL flights without a balloon.
+
+## 2026-12-20 — airframe/9: the shaft on 6701 bearings; a machine-wide solve budget
+
+- `builds/bicopter-airframe.md`: airframe/9's printed shaft on two 6701 bearings at 11.5 mm reach passes every criterion. It is lighter and stiffer than the axle and draws the same rotor power. The legs widen to 11 mm for root bending (G6, 37.7 → 14.5 MPa, +12 g). Mass, landing friction and flight tuning remain thin margins.
+- `airframes/bearings-for-tilt-joints.md`: a printed shaft takes a slip fit in a steel race, since the load stands still on the inner ring and a press fit creeps (about 26 MPa per 0.1 mm).
+- `cad-tooling/meshing.md`: near-coincident faces in SolidCraft Booleans break Gmsh; four cases, and the rule that fixes them.
+- `cad-tooling/design-iteration-store.md`: nested parallelism (faults × steps × solves) ran the machine out of memory and froze it twice; heavy solves and real-time SITL lanes now share machine-wide slots, and CalculiX runs niced.
+
 ## 2026-12-19 — Friction costs rotor power; parallel FEM solves
 
 - `airframes/bearings-for-tilt-joints.md`: simulated flights tally rotor power. The greased printed shaft's 1.34° dead band costs 21 % more rotor power than ball bearings, through a limit cycle (servos travel 3.5× as far). The printed shaft on 6701 bearings matches the axle.

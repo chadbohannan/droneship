@@ -265,7 +265,9 @@ def solve(stl, case, out, step=None):
         raise ValueError(f"selectors matched {len(fixed)} fixed and {len(load_idx)} load nodes; both must be > 0")
     write_inp(work / "model.inp", nodes, elems, fixed, load_idx, load_f, case["material"], etype)
     t_mesh = time.time() - t0
-    log = subprocess.run(["ccx", "-i", "model"], cwd=work, capture_output=True, text=True)
+    import budget
+    with budget.slot():   # machine-wide limit on heavy solves (budget.py); tet_mesh itself takes none, as fea.py holds one round it
+        log = subprocess.run(["ccx", "-i", "model"], cwd=work, capture_output=True, text=True)
     (work / "ccx.log").write_text(log.stdout + log.stderr)
     if log.returncode or not (work / "model.frd").exists():
         raise RuntimeError(f"ccx failed, see {work / 'ccx.log'}")

@@ -3,148 +3,8 @@
   "command": "solid.box",
   "params": {
    "center": [
-    -4.75,
-    48.0,
-    0
-   ],
-   "length": 39.5,
-   "width": 40.7,
-   "height": 28,
-   "body_name": "joint_block"
-  }
- },
- {
-  "command": "material.create",
-  "params": {
-   "name": "standin_joint_block",
-   "density_g_cm3": 0.2554749390192428
-  }
- },
- {
-  "command": "material.assign",
-  "params": {
-   "bodies": "joint_block",
-   "material": "standin_joint_block"
-  }
- },
- {
-  "command": "solid.box",
-  "params": {
-   "center": [
-    0,
-    50.0,
-    0
-   ],
-   "length": 10.3,
-   "width": 4,
-   "height": 10.3,
-   "body_name": "bearing_in"
-  }
- },
- {
-  "command": "material.create",
-  "params": {
-   "name": "standin_bearing_in",
-   "density_g_cm3": 2.3564897728343857
-  }
- },
- {
-  "command": "material.assign",
-  "params": {
-   "bodies": "bearing_in",
-   "material": "standin_bearing_in"
-  }
- },
- {
-  "command": "solid.box",
-  "params": {
-   "center": [
-    0,
-    62.0,
-    0
-   ],
-   "length": 10.3,
-   "width": 4,
-   "height": 10.3,
-   "body_name": "bearing_out"
-  }
- },
- {
-  "command": "material.create",
-  "params": {
-   "name": "standin_bearing_out",
-   "density_g_cm3": 2.3564897728343857
-  }
- },
- {
-  "command": "material.assign",
-  "params": {
-   "bodies": "bearing_out",
-   "material": "standin_bearing_out"
-  }
- },
- {
-  "command": "solid.box",
-  "params": {
-   "center": [
-    0,
-    57.5,
-    0
-   ],
-   "length": 8,
-   "width": 5,
-   "height": 8,
-   "body_name": "collar"
-  }
- },
- {
-  "command": "material.create",
-  "params": {
-   "name": "standin_collar",
-   "density_g_cm3": 4.6875
-  }
- },
- {
-  "command": "material.assign",
-  "params": {
-   "bodies": "collar",
-   "material": "standin_collar"
-  }
- },
- {
-  "command": "solid.box",
-  "params": {
-   "center": [
-    0,
-    37.85,
-    0
-   ],
-   "length": 12.7,
-   "width": 19.1,
-   "height": 12.7,
-   "body_name": "coupling"
-  }
- },
- {
-  "command": "material.create",
-  "params": {
-   "name": "standin_coupling",
-   "density_g_cm3": 1.6230398952944505
-  }
- },
- {
-  "command": "material.assign",
-  "params": {
-   "bodies": "coupling",
-   "material": "standin_coupling"
-  }
- },
- {
-  "command": "solid.box",
-  "params": {
-   "center": [
     -5.65,
-    19.6,
+    19.5,
     0
    ],
    "length": 23.5,
@@ -172,7 +32,7 @@
   "params": {
    "center": [
     -13.2,
-    6.050000000000001,
+    5.950000000000001,
     0
    ],
    "length": 7.5,
@@ -193,6 +53,90 @@
   "params": {
    "bodies": "servo_motor",
    "material": "standin_servo_motor"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    30.4,
+    0
+   ],
+   "length": 16,
+   "width": 2,
+   "height": 16,
+   "body_name": "horn"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_horn",
+   "density_g_cm3": 1.953125
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "horn",
+   "material": "standin_horn"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    34.0,
+    0
+   ],
+   "length": 18,
+   "width": 4.0,
+   "height": 18,
+   "body_name": "bearing_in"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_bearing_in",
+   "density_g_cm3": 2.314814814814815
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "bearing_in",
+   "material": "standin_bearing_in"
+  }
+ },
+ {
+  "command": "solid.box",
+  "params": {
+   "center": [
+    0,
+    47.0,
+    0
+   ],
+   "length": 18,
+   "width": 4.0,
+   "height": 18,
+   "body_name": "bearing_out"
+  }
+ },
+ {
+  "command": "material.create",
+  "params": {
+   "name": "standin_bearing_out",
+   "density_g_cm3": 2.314814814814815
+  }
+ },
+ {
+  "command": "material.assign",
+  "params": {
+   "bodies": "bearing_out",
+   "material": "standin_bearing_out"
   }
  }
 ]

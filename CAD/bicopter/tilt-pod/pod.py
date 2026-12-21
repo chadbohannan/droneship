@@ -66,7 +66,7 @@ def boss(name="boss"):
     """Outside the duct: the axle's boss, the spigot that bears on the outer bearing, and the stop's tab."""
     join, t, (ri, ro) = dict(operation="join", targets=[name]), math.radians(K.J["tab_half_deg"]), D["tab_r"]
     if SHAFT:   # the shaft from the horn to inside the duct wall, and the stop's tab hanging under the boss's end
-        c = [rod(K.J["shaft_r"], (SHAFT_END, -53.8), body_name=name)]
+        c = [rod(K.J["shaft_r"], (SHAFT_END, -55.0), body_name=name)]   # ends 1.2 mm inside the duct wall: at -53.8 its end face lay on a wall surface, which Gmsh could not mesh below r 6.05
         c.append(box((-D["tab_web_w"] / 2, D["tab_web_w"] / 2), (FACE, FACE + D["tab_web_t"]), (-ro + 0.1, 0), **join))
         arc = [math.radians(-90) - t + 2 * t * i / 8 for i in range(9)]
         ring = [[r * math.cos(a), r * math.sin(a)] for r, aa in ((ro, arc), (ri, arc[::-1])) for a in aa]

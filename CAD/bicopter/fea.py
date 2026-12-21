@@ -13,6 +13,7 @@ from scipy.spatial import cKDTree
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]
 sys.path.append(str(HERE.parents[1] / "report"))
+import budget  # noqa: E402
 import cadcheck as cad  # noqa: E402
 import fem  # noqa: E402
 import params as P  # noqa: E402
@@ -31,8 +32,9 @@ def mesh(cmds, size, t):
         with np.load(kept) as z:
             return z["nodes"], z["elems"]
     (t / "part.json").write_text(json.dumps(cmds))
-    cad.solidcraft("run", t / "part.json", "--out", t / "part.step", "--quality", "fine", "--quiet")
-    nodes, elems = fem.tet_mesh(t / "part.step", size, t)
+    with budget.slot():   # machine-wide: see report/budget.py
+        cad.solidcraft("run", t / "part.json", "--out", t / "part.step", "--quality", "fine", "--quiet")
+        nodes, elems = fem.tet_mesh(t / "part.step", size, t)
     MESHES.mkdir(parents=True, exist_ok=True)
     part = kept.with_suffix(f".{os.getpid()}.npz")
     np.savez(part, nodes=nodes, elems=elems)
@@ -47,11 +49,12 @@ def couple_x(y, half, moment, r, z):
 
 
 def ccx_threads(at_once):
-    """CalculiX's threads for each of `at_once` solves running together: the machine's cores shared among them, at most 4, at least
-    1. Threads shorten one solve of these models by only about 10 % (frame FEM, 2026-12-19), so solves run side by side first. DRONESHIP_CCX_THREADS overrides it, for timing or for several runs at once."""
+    """CalculiX's threads for each solve: one, since every solve holds one of the machine's CPU slots (report/budget.py), and threads
+    shorten one solve of these models by only about 10 % (frame FEM, 2026-12-19). DRONESHIP_CCX_THREADS overrides it, for timing.
+    `at_once` is kept for the callers."""
     if os.environ.get("DRONESHIP_CCX_THREADS"):
         return max(1, int(os.environ["DRONESHIP_CCX_THREADS"]))
-    return max(1, min(4, (os.cpu_count() or 1) // max(1, at_once)))
+    return 1   # one core per solve: report/budget.py gives each CPU-bound process a core, and threads gained only about 10 %
 
 
 def solve(cmds, cases, size, fixed, other=None):
@@ -84,14 +87,15 @@ def solve(cmds, cases, size, fixed, other=None):
                 sets = "*ELSET, ELSET=OTHER\n" + "".join(f"{k + 1},\n" for k in second) + "*ELSET, ELSET=MAIN\n" + "".join(f"{k + 1},\n" for k in np.setdiff1d(np.arange(len(elems)), second))
                 text = text.replace("*SOLID SECTION, ELSET=EALL, MATERIAL=M\n", f"*MATERIAL, NAME=N\n*ELASTIC\n{other[1]},{other[2]}\n{sets}*SOLID SECTION, ELSET=MAIN, MATERIAL=M\n*SOLID SECTION, ELSET=OTHER, MATERIAL=N\n")
             (w / "model.inp").write_text(text)
-            r = subprocess.run(["ccx", "-i", "model"], cwd=w, capture_output=True, text=True, env={**os.environ, "OMP_NUM_THREADS": str(threads)})
+            with budget.slot():   # about 2 GB each: the slots hold the whole machine's solves within its memory (report/budget.py)
+                r = subprocess.run(["nice", "-n", "10", "ccx", "-i", "model"], cwd=w, capture_output=True, text=True, env={**os.environ, "OMP_NUM_THREADS": str(threads)})   # niced: the flight simulator runs in real time beside it
             if r.returncode or not (w / "model.frd").exists():
                 raise RuntimeError(f"ccx failed on {name}:\n{r.stdout[-2000:]}")
             disp, s = fem.read_frd(w / "model.frd", len(nodes))
             return {"nodes": nodes, "elems": elems, "disp": disp, "s": s, "vm": fem.von_mises(s), "fixed": held, "load_idx": at, "load_f": f, "skip": np.unique(elems[second]) if other else []}
 
         jobs = [(n, k) for n in cases for k in ((1,) if os.environ.get("DRONESHIP_TRIAL") else (1, 2))]
-        workers = max(1, min(len(jobs), os.cpu_count() or 1))   # each solve is nearly serial: running them side by side gains most
+        workers = max(1, min(len(jobs), budget.slots()))   # each solve is nearly serial: side by side gains most, within the machine's slots
         threads = ccx_threads(workers)
         with ThreadPoolExecutor(workers) as pool:
             got = dict(zip(jobs, pool.map(one, jobs)))

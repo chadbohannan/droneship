@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import compose
@@ -1162,6 +1163,66 @@ class Figures(unittest.TestCase):
         text = ("FIGURES = ('draw',)\n\ndef draw(folder):\n    return 4\n\ndef measure():\n    return draw('x') + 1\n")
         self.assertEqual(sources.figures(text), frozenset())
         self.assertNotEqual(sources.meaning("c.py", text), sources.meaning("c.py", text.replace("return 4", "return 5")))
+
+
+class Tune(unittest.TestCase):
+    """params.py's tune names only gains the controllers have, and stock ArduCopter's as it starts."""
+    def test_tune_names_real_gains(self):
+        root = Path(__file__).resolve().parents[1]
+        for d in ("sim/bicopter", "CAD/bicopter"):
+            sys.path.insert(0, str(root / d))
+        import balloon_control
+        import balloon_loss
+        import params
+        self.assertLessEqual(set(params.TUNE_HOLD), set(balloon_control.GAINS))
+        self.assertLessEqual(set(params.TUNE_LAND), set(balloon_loss.GAINS))
+        self.assertTrue(all(k.isupper() and isinstance(v, (int, float)) for k, v in params.TUNE_AP.items()))
+
+    def test_flights_take_own_logs_and_tune(self):
+        """Two flight runs in one plan need their own log folders, and a sweep its own parameters."""
+        out = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] / "sim/bicopter/flights.py"), "--help"], capture_output=True, text=True).stdout
+        self.assertIn("--logs", out)
+        self.assertIn("--parm", out)
+
+    def test_sitl_instances_differ_across_processes(self):
+        code = ("import sys; sys.path.insert(0, %r); import flights, time; "
+                "print(next(flights.free_instances()), flush=True); time.sleep(2)") % str(Path(__file__).resolve().parents[1] / "sim/bicopter")
+        procs = [subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True) for _ in range(4)]
+        got = [p.communicate()[0].strip() for p in procs]
+        self.assertEqual(len(set(got)), 4, got)
+
+
+class Budget(unittest.TestCase):
+    """Heavy solves share one machine-wide set of slots (budget.py), across processes."""
+
+    def test_slots_hold_across_processes(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "log"
+            code = ("import os, time, sys; sys.path.insert(0, %r); import budget\n"
+                    "with budget.slot():\n"
+                    "    open(%r, 'a').write('+\\n'); time.sleep(0.4); open(%r, 'a').write('-\\n')\n") % (str(Path(__file__).parent), str(log), str(log))
+            env = {**os.environ, "DRONESHIP_SLOTS_DIR": str(Path(d) / "slots"), "DRONESHIP_SOLVE_SLOTS": "2"}
+            ps = [subprocess.Popen([sys.executable, "-c", code], env=env) for _ in range(6)]
+            self.assertEqual([p.wait() for p in ps], [0] * 6)
+            now = most = 0
+            for line in log.read_text().split():
+                now += 1 if line == "+" else -1
+                most = max(most, now)
+            self.assertEqual(most, 2)
+
+    def test_slots_follow_memory(self):
+        import budget
+        with unittest.mock.patch.dict(os.environ, {"DRONESHIP_SOLVE_SLOTS": ""}), \
+                unittest.mock.patch.object(budget, "memory_gb", return_value=10.0):
+            self.assertEqual(budget.slots(), 2)   # half of 10 GB at 2.5 GB a solve
+
+    def test_slots_leave_a_physical_core(self):
+        import budget
+        with unittest.mock.patch.dict(os.environ, {"DRONESHIP_SOLVE_SLOTS": ""}), \
+                unittest.mock.patch.object(budget, "memory_gb", return_value=64.0), \
+                unittest.mock.patch.object(budget, "physical_cores", return_value=8):
+            self.assertEqual(budget.slots(), 7)   # hyperthreads do not count, and one core is left over
+        self.assertLessEqual(budget.physical_cores(), os.cpu_count())
 
 
 class Speed(unittest.TestCase):

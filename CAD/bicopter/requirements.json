@@ -212,9 +212,9 @@
    ]
   },
   {
-   "name": "battery 30 mm higher, among the electronics",
+   "name": "battery 36 mm higher, among the electronics",
    "set": {
-    "STANDINS.battery-rail.battery": "(180.0, [0, 0, -50], [75, 35, 30])"
+    "STANDINS.battery-rail.battery": "(180.0, [0, 0, -44], [75, 35, 30])"
    },
    "must_fail": [
     "craft-com",
@@ -228,12 +228,11 @@
    ]
   },
   {
-   "name": "rotors 4 mm closer than at reach 23.4, the parts unchanged",
+   "name": "rotors 0.5 mm closer than at reach 11.5, the parts unchanged: the pod sweeps into the joint",
    "set": {
-    "reach": "19.4"
+    "reach": "11.0"
    },
    "must_fail": [
-    "craft-gap",
     "craft-sweep"
    ],
    "steps": [
@@ -245,9 +244,18 @@
    ]
   },
   {
-   "name": "rotors 6 mm closer than at reach 23.4, the parts unchanged: the downwash meets the joint at 30° of tilt (the feet are excused)",
+   "name": "rotors 4 mm closer than at reach 11.5, the parts unchanged",
    "set": {
-    "reach": "17.4"
+    "reach": "7.5"
+   },
+   "must_fail": [
+    "craft-gap"
+   ]
+  },
+  {
+   "name": "the wire feet not excused from the downwash",
+   "set": {
+    "WASH_EXEMPT": "{}"
    },
    "must_fail": [
     "craft-wash"
@@ -324,6 +332,15 @@
    "steps": [
     "craft.py",
     "balloon_flights.py"
+   ]
+  },
+  {
+   "name": "receiver 0.2 mm off the enclosure",
+   "set": {
+    "STANDINS.tray.receiver": "(5.0, [37.0, 0, -47.3], [12, 20, 5])"
+   },
+   "must_fail": [
+    "craft-support"
    ]
   }
  ]

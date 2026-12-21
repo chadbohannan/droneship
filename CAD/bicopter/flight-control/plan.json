@@ -1,0 +1,84 @@
+{
+ "steps": [
+  "python3 CAD/bicopter/tilt-pod/pod.py",
+  "python3 CAD/bicopter/tilt-joint/joint.py",
+  "python3 CAD/bicopter/boom/bulkhead.py",
+  "python3 CAD/bicopter/gear/gear.py",
+  "python3 CAD/bicopter/tray/tray.py",
+  "python3 CAD/bicopter/battery-rail/bay.py",
+  "python3 CAD/bicopter/gen_standins.py",
+  "python3 CAD/bicopter/craft.py",
+  "python3 sim/bicopter/flights.py --out {iter}/results/flights_slow.json --logs {iter}/results/flights_slow --set rotors.motor_time_constant_s=0.08 --set tilt.rate_deg_s=300",
+  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon_slow.json --set rotors.motor_time_constant_s=0.08 --set tilt.rate_deg_s=300",
+  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon_servo.json --set tilt.rate_deg_s=300",
+  "python3 CAD/bicopter/flight-control/window.py figures {iter}/results/fig"
+ ],
+ "faults": [
+  {
+   "name": "roll derivative 0.007, just under the window that flies at both rotor ends",
+   "set": {
+    "TUNE_AP.ATC_RAT_RLL_D": "0.007"
+   },
+   "must_fail": [
+    "F1",
+    "F2"
+   ],
+   "steps": [
+    "craft.py",
+    "flights_slow"
+   ]
+  },
+  {
+   "name": "hold controller's yaw rate gain 1.0",
+   "set": {
+    "TUNE_HOLD.yaw_rate": "1.0"
+   },
+   "must_fail": [
+    "F3"
+   ],
+   "steps": [
+    "craft.py",
+    "balloon_slow"
+   ]
+  },
+  {
+   "name": "rotors give 1.4 N, at the slow actuator ends",
+   "set": {
+    "FLIGHT.max_thrust_N": "1.4"
+   },
+   "must_fail": [
+    "F4"
+   ],
+   "steps": [
+    "craft.py",
+    "balloon_slow"
+   ]
+  },
+  {
+   "name": "landing brake 0.6",
+   "set": {
+    "TUNE_LAND.brake": "0.6"
+   },
+   "must_fail": [
+    "F5"
+   ],
+   "steps": [
+    "craft.py",
+    "balloon_slow"
+   ]
+  },
+  {
+   "name": "landing brake back at the stock 1.2",
+   "set": {
+    "TUNE_LAND.brake": "1.2"
+   },
+   "must_fail": [
+    "F6"
+   ],
+   "steps": [
+    "craft.py",
+    "balloon_servo"
+   ]
+  }
+ ]
+}

@@ -39,6 +39,21 @@ FLIGHT = {
     "servo_stall_Nmm": 510.0,       # KST X08 Plus: 5.3 kg·cm at 8.4 V, 4.8 at 7.4 V, read at 8.2 V
     "body_CdA_m2": 0.010,
 }
+# The flight controllers' tune. TUNE_AP: ArduPilot parameters over its copter defaults and sim/bicopter/bicopter.parm
+# (sim/bicopter/flights.py writes them to a parm file); these are ArduCopter 4.7's defaults, which roll by thrust
+# difference and pitch and yaw by tilt. TUNE_HOLD and TUNE_LAND: gains over sim/bicopter/balloon_control.py's and
+# balloon_loss.py's GAINS, for the hold under the balloon and the landing after a burst; listed as those files set them.
+# ATC_RAT_RLL_D: stock 0.0036 diverged in roll at a 0.08 s rotor time constant; 0.007 still did, 0.010 and up thrashed the rotors
+# at 0.02 s (400-570 W against 120). 0.0085 is the middle of the window that flies at both ends (flight-control/1)
+TUNE_AP = {"ATC_ANG_RLL_P": 4.5, "ATC_ANG_PIT_P": 4.5,
+           "ATC_RAT_RLL_P": 0.135, "ATC_RAT_RLL_I": 0.135, "ATC_RAT_RLL_D": 0.0085,
+           "ATC_RAT_PIT_P": 0.135, "ATC_RAT_PIT_I": 0.135, "ATC_RAT_PIT_D": 0.0036,
+           "ATC_RAT_YAW_P": 0.3, "ATC_RAT_YAW_I": 0.02}
+TUNE_HOLD = {"pos": 0.25, "vel": 0.8, "yaw": 0.8, "yaw_rate": 2.0, "roll_damp": 0.12}
+# brake: stock 1.2 left the empty craft crossing at 0.6-0.9 m/s when it landed from a sideways burst with a 300 °/s servo;
+# 2.0 lands it at 0.43 (limit 0.5). servo_rate: the speed the landing controller reckons its pods swing at, the low end of
+# servo-speed, so that it puts thrust along where a pod points while it swings (flight-control/1)
+TUNE_LAND = {"roll": 7.0, "pitch": 6.0, "damp": 0.8, "yaw_rate": 4.0, "yaw": 1.0, "brake": 2.0, "brake_i": 0.6, "servo_rate": 300.0}
 LOADS = {"gyro_Nmm": 130.0, "lip_share": 0.56, "touchdown_m_s": 1.0, "landing_kg": 0.88}  # gyroscopic moment of tilting at 600°/s at hover speed (wiki, Bicopter Design: Loads); thrust on the duct's lip
 # Every printed part is ABS (owner's decision, 2026-12-16). UltiMaker ABS, printed pieces: stiffness 1962 MPa flat, 1699 upright;
 # break 33.9 MPa along the layers, 19.0 across. Stress limits are half of those (wiki, Bicopter Airframe: PETG or ABS)
@@ -76,12 +91,15 @@ JOINT = {
     # airframe/9: "axle" (a steel axle in the block's bearings, through a beam coupling) or "shaft": the pod's arm goes on as a
     # printed shaft through a greased bushing bored in a boss of the bulkhead, and the servo's horn is screwed to its end. The
     # boss, the servo's ears and the stop's sector are then printed with the bulkhead; there is no block, axle, bearing or coupling
-    "drive": "shaft", "shaft_r": 6.05, "boss_in": 6.0, "boss_out": 8.0, "boss_wall": 2.8, "shaft_gap": 0.1, "seat_l": 4.0,
+    "drive": "shaft", "shaft_r": 5.985, "boss_in": 6.0, "boss_out": 8.0, "boss_wall": 2.8, "shaft_gap": 0.1, "seat_l": 4.0,
     # airframe/9: with "shaft_bearing", the shaft turns in two 6701 ball bearings (12 x 18 x 4 mm) pressed into pockets at the boss's
     # ends, in place of the greased bore (wiki: bearings-for-tilt-joints)
-    "shaft_bearing": True, "shaft_bearing_d": 18.0, "shaft_bearing_w": 4.0,
-    # shaft_r: 6.0 left a surface of the pod exactly tangent to the shaft, which Gmsh could not mesh
-    "horn_r": 8.0, "horn_t": 2.0, "horn_hub": 1.5, "horn_screw_r": 4.5, "slab_r": 20.0,
+    "shaft_bearing": True, "shaft_bearing_d": 18.0, "shaft_bearing_w": 4.0, "shaft_bearing_bore": 12.0,
+    # shaft_r: a slip fit in the 6701's 12 mm bore (shaft_bearing_bore): the load stands still on the inner ring, so a loose
+    # fit does not let it creep round, and a press fit would hold the ABS at about 26 MPa per 0.1 mm, past its creep strength.
+    # (at r 6.0 and below, the shaft's end face lay on a surface of the duct wall and Gmsh failed: pod.py ends it deeper)
+    "horn_r": 8.0, "horn_t": 2.0, "horn_gap": 0.6,   # horn_gap: shaft drive, horn to boss end (airframe/9: 0.5 sat at B2's limit)
+    "horn_hub": 1.5, "horn_screw_r": 4.5, "slab_r": 20.0,
     "friction": {"ball": 0.003, "plain": 0.35, "shaft": 0.12},   # shaft: greased ABS on ABS (estimates.json)   # at the axle's radius: shielded ball bearings; dry ABS on steel (estimates.json)
 }
 
@@ -115,7 +133,8 @@ BULKHEAD = {
     # legs: a column outboard of each lower corner, holding a wire foot in a blind hole drilled up from below (gear/gear.py). It reaches
     # up to just under the enclosure's lower screw, so that the wire's moment, out of the plate's plane, goes up the column and not
     # through the thin truss (boom/7)
-    "foot_x": 40.0, "foot": (8.0, 8.0, 52.0), "foot_hole_r": 1.3,
+    "foot_x": 40.0, "foot": (11.0, 11.0, 52.0),   # airframe/9: 8 x 8 bent to 37.7 MPa at the root (G6); 11 gives 14.5
+    "foot_hole_r": 1.3,
     "floor_tie": True,      # the battery floor is bolted along both bottom rails and ties them across: strength.py holds them in y
 }
 
@@ -234,7 +253,11 @@ if JOINT["drive"] == "shaft":   # the arm is the shaft: no axle, bearings, colla
     _m, _c, _s = STANDINS["tilt-pod"]["beam"]   # the printed shaft, about 28 mm of 12.1 mm ABS, on the beam: 3.5 g by its volume
     STANDINS["tilt-pod"]["beam"] = (_m + 3.5, _c, _s)
     ATTACH.pop("axle", None)
-    STANDINS["tilt-joint"]["horn"] = (1.0, [0, wall_y - JOINT["boss_in"] - 1.5, 0], [16, 2, 16])   # the servo's disc horn; 1 g estimated
+    _hg = JOINT["horn_gap"]
+    STANDINS["tilt-joint"]["horn"] = (1.0, [0, wall_y - JOINT["boss_in"] - _hg - JOINT["horn_t"] / 2, 0], [16, 2, 16])   # the servo's disc horn; 1 g estimated
+    for _b in ("servo", "servo_motor"):   # their output face follows the horn: servo_in assumed a 0.5 mm gap
+        _m, _c, _s = STANDINS["tilt-joint"][_b]
+        STANDINS["tilt-joint"][_b] = (_m, [_c[0], _c[1] - (_hg - 0.5), _c[2]], _s)
     ATTACH.update({"servo": "bulkhead_r", "horn": ("servo", "boss")})
     if JOINT["shaft_bearing"]:   # two 6701ZZ, about 3 g each (distributor listings), in the boss's end pockets
         _w = JOINT["shaft_bearing_w"]

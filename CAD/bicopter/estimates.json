@@ -196,17 +196,15 @@
   },
   {
    "id": "joint-parts-mass",
-   "quantity": "Coupling, bearing and collar mass",
+   "quantity": "The two 6701ZZ bearings' mass (3 g each)",
    "times": true,
-   "low": 0.7,
-   "high": 1.5,
+   "low": 0.8,
+   "high": 1.25,
    "sets": [
-    "STANDINS.tilt-joint.coupling.0",
     "STANDINS.tilt-joint.bearing_in.0",
-    "STANDINS.tilt-joint.bearing_out.0",
-    "STANDINS.tilt-joint.collar.0"
+    "STANDINS.tilt-joint.bearing_out.0"
    ],
-   "basis": "Computed from size and material, for a coupling that is not chosen",
+   "basis": "Distributor listings give 2.6–3.5 g for a 6701ZZ (12 x 18 x 4 mm, steel, shielded); airframe/9's shaft drive has no coupling or collar",
    "settle": "Weigh them on arrival",
    "steps": [
     "pod.py$",
@@ -397,7 +395,7 @@
    "sets": [
     "FLIGHT.motor_time_constant_s"
    ],
-   "basis": "A guess",
+   "basis": "An ideal motor gives about 0.025 s: inertia 7e-6 kg m2 over the back-EMF damping Kt^2/R (2450 KV, R 40-47 mOhm from retail listings) and the prop's drag slope. Measured first-order fits run longer, with the ESC included: 0.050 s on a 44 g brushless quad (arxiv 2603.05944), 0.094 s on a tilting quadrotor's rotor (arxiv 2405.09871). No 4 or 5 in measurement found (2026-12-20)",
    "settle": "Thrust stand, throttle step (V2)",
    "steps": [
     "craft.py",
@@ -626,6 +624,23 @@
    ],
    "basis": "Published dry friction of ABS on steel, about 0.3–0.4; printed surfaces are rougher. Only a plain pivot uses it",
    "settle": "Only if a plain pivot is chosen",
+   "steps": [
+    "joint.py check"
+   ],
+   "worse": "high",
+   "why": "friction becomes dead band"
+  },
+  {
+   "id": "pivot-friction-shaft",
+   "quantity": "Friction of a greased printed ABS shaft in a printed ABS bore",
+   "unit": "",
+   "low": 0.08,
+   "high": 0.2,
+   "sets": [
+    "JOINT.friction.shaft"
+   ],
+   "basis": "Greased polymer-on-polymer plain bearings, about 0.05–0.15 in published tests; printed surfaces are rougher (wiki: bearings-for-tilt-joints). Only the shaft drive without bearings uses it",
+   "settle": "Only if the bearings are left out",
    "steps": [
     "joint.py check"
    ],

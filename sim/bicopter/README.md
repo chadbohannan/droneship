@@ -48,6 +48,10 @@ cd ardupilot && source ~/workspace/ardupilot-venv/bin/activate
 
 The build takes about 1.5 minutes on 16 cores and produces `build/sitl/bin/arducopter`.
 
+### The tune
+
+The controllers' gains are design values in `CAD/bicopter/params.py`: `TUNE_AP`, ArduPilot parameters that `flights.py` writes to a parm file loaded after ArduCopter's copter defaults and `bicopter.parm`; `TUNE_HOLD` and `TUNE_LAND`, over `balloon_control.GAINS` and `balloon_loss.GAINS`, which `balloon_flights.py` flies. So an iteration's trial varies one as any other value: `./tool try $R stiffer --set TUNE_AP.ATC_RAT_RLL_P=0.1`. Only names already in the dicts can be set. To explore without editing `params.py`, `flights.py --parm NAME=VALUE` lays an ArduPilot parameter over `TUNE_AP`, and `balloon_flights.py --gain hold:NAME=VALUE` or `--gain land:NAME=VALUE` a gain over `TUNE_HOLD` or `TUNE_LAND`; both also take `--set KEY=JSON` for the craft's own values, such as `rotors.motor_time_constant_s` or `tilt.rate_deg_s`. Runs started at once each lock their own SITL instances (`/tmp/droneship-sitl-UID`), so sweeps can run side by side within the solve budget. `flights.json` reports `rotor_W_mean` over the holds and `balloon.json` `hold_rotor_W_mean` over each whole hold flight, both rotors' shaft power, for scoring a tune's energy.
+
 ### Run a scripted flight
 
 ```

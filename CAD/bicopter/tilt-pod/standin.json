@@ -179,7 +179,7 @@
   "command": "material.create",
   "params": {
    "name": "standin_beam",
-   "density_g_cm3": 2.126099706744868
+   "density_g_cm3": 2.859237536656891
   }
  },
  {
@@ -215,34 +215,6 @@
   "params": {
    "bodies": "esc",
    "material": "standin_esc"
-  }
- },
- {
-  "command": "solid.cylinder",
-  "params": {
-   "base": [
-    0,
-    -85.0,
-    0
-   ],
-   "axis": "Y",
-   "radius": 2.0,
-   "height": 51.5,
-   "body_name": "axle"
-  }
- },
- {
-  "command": "material.create",
-  "params": {
-   "name": "standin_axle",
-   "density_g_cm3": 7.571448749031915
-  }
- },
- {
-  "command": "material.assign",
-  "params": {
-   "bodies": "axle",
-   "material": "standin_axle"
   }
  }
 ]
