@@ -159,7 +159,9 @@ After any gain change: hover, make a sharp roll or pitch input, and observe whet
 
 ## Rotor Lag and the D Window
 
-Slow rotors are a phase problem, and lower gains do not fix it. In SITL, a ducted 4 in bicopter that rolls by thrust difference, with stock ArduCopter 4.7 gains, flew cleanly at a 0.02–0.03 s rotor time constant. At 0.08 s it diverged: a roll oscillation near 3 Hz grew from takeoff until the craft tipped. Cutting roll rate P and I by 35–67 %, or the angle P by a third, left the same 3 Hz oscillation growing. Only more D, which adds phase lead, stopped it (flight-control/1, simulated; the rotor's lag is an estimate):
+**Corrected 2026-12-21:** this section first said that lower gains do not fix slow rotors. That holds for the roll gains, but every flight in the table had yaw P at 0.3. With it at 0.15, roll D 0.0036 flies a 0.08 s rotor too (below).
+
+Slow rotors are a phase problem, and lower roll gains do not fix it. In SITL, a ducted 4 in bicopter that rolls by thrust difference, with SITL's copter.parm gains, flew cleanly at a 0.02–0.03 s rotor time constant. At 0.08 s it diverged: a roll oscillation near 3 Hz grew from takeoff until the craft tipped. Cutting roll rate P and I by 35–67 %, or the angle P by a third, left the same 3 Hz oscillation growing. Only more D, which adds phase lead, stopped it (flight-control/1, simulated; the rotor's lag is an estimate):
 
 | `ATC_RAT_RLL_D` | 0.02 s rotor | 0.08 s rotor |
 |---|---|---|
@@ -170,7 +172,24 @@ Slow rotors are a phase problem, and lower gains do not fix it. In SITL, a ducte
 | 0.010 | position holds, but 404 W: the rotors thrash | flies, 124 W |
 | 0.012 | 568 W, position lost | flies, 121 W |
 
-So a fixed D covers a fourfold range of rotor lag only in a narrow window (here 0.008–0.009). Too much D thrashes a fast rotor while still holding position, which a position check alone misses but rotor power shows at once. A 10 Hz D filter (`_FLTD`) did not widen the window. Lowering P with the higher D shifted it without widening it. When the window is that narrow, measure the rotor's time constant (a throttle step on a thrust stand) before trusting a tune. Physics gives about 0.025 s for a 2207 motor on a 4–5 in prop; published fits with the ESC included run 0.05–0.09 s on other small craft.
+So at that yaw gain a fixed D covers a fourfold range of rotor lag only in a narrow window (here 0.008–0.009). Too much D thrashes a fast rotor while still holding position, which a position check alone misses but rotor power shows at once. A 10 Hz D filter (`_FLTD`) did not widen the window. Lowering P with the higher D shifted it without widening it. When the window is that narrow, measure the rotor's time constant (a throttle step on a thrust stand) before trusting a tune. Physics gives about 0.025 s for a 2207 motor on a 4–5 in prop; published fits with the ESC included run 0.05–0.09 s on other small craft.
+
+**Yaw gain can be what narrows the roll window (flight-control/2, simulated, 2026-12-21).** A bicopter yaws by tilting its rotors in opposite directions, so yaw gain works through the tilt servos' speed, free play and dead band. At yaw P 0.3, slow actuators (0.08 s rotors, 300 °/s servos) with weak rotors, 1° of backlash or a 0.5° dead band lost control. It looks like a roll problem, and roll D of 0.012 did rescue the weak rotors. The free play it did not, nor did more pitch D, softer angle gains or halved pitch gains. Halving `ATC_RAT_YAW_P` and `_I` cured both, and cut servo travel, from about 130 to 30 °/s.
+
+Each tune flew 14 corners of the actuator estimates three times, in a 1.3 m/s draught and through a 90° turn (`sim/bicopter/corners.py`):
+
+| Tune | Yaw P / I | Roll D | Flights lost, of 42 |
+|------|-----------|--------|---------------------|
+| Chosen | 0.15 / 0.01 | 0.006 | 0 |
+| ArduCopter's own defaults | 0.18 / 0.018 | 0.0036 | 3 |
+| flight-control/1's | 0.3 / 0.02 | 0.0085 | 15 |
+
+- **The two gains share one margin.** At yaw P 0.18, roll D 0.0036 lost the worst corner 4 times in 4 and 0.006 never did. At roll D 0.006, yaw P 0.20 still flew; at 0.0065, 0.25 lost one corner.
+- **Roll D's upper edge is the fast, strong rotor.** Up to 0.007 it hovers at its normal power. At 0.0075 a 10 N, 0.02 s rotor still holds position but thrashes, at 380 to 630 W against 100. Score power, or this goes unseen.
+- **Too little yaw gain costs heading, not control.** At 0.06 the heading was up to 13° off 7 to 10 s after a turn; at 0.15 it is within 5°.
+- **SITL's gains are not the firmware's.** `Tools/autotest/default_params/copter.parm`, which `sitl.sh` loads, sets yaw P 0.3 and I 0.02; the firmware's defaults are 0.18 and 0.018 (`AC_AttitudeControl_Multi.h`). A "stock" SITL result is a result for the former. Earlier bicopter iterations called 0.3 stock.
+
+Look for the axis that fails first, not the one that shows it: a tune per corner seemed necessary until yaw was tried. The table above predates this and a simulator fault fixed the same day ([SITL](sitl.md)); its narrow window belongs to yaw P 0.3. Edges were found with one to four flights a point (`CAD/bicopter/flight-control/window.json`).
 
 ## Filter Interaction
 

@@ -12,6 +12,20 @@ Its requirements are in the [airframe specification](../../../../CAD/bicopter/PL
 
 With every part designed, the craft weighs 599.8 g against a limit of 600 g (store iteration `bicopter/airframe/8`, 2026-12-17). It was 592 g in boom/7, when the enclosure and battery bay were still stand-ins budgeted at 19 g together. Designed for their real loads they weigh 28 g (enclosure 16.2 g, floor and web 11.9 g), so the stand-in budget was about 50% low, like the joints' first budget. The battery (180 g), pods (157 g for two) and Raspberry Pi with Navio2 (69 g) make up two-thirds of it. The original budget was 565 g with a target of 580 g; 600 g was allowed while the layout settled. The first budgets were off in both directions: the two joints came out at 50 g against 30 g, and the printed pods at 46 g against 50 g.
 
+**Bought parts, listed one by one (`bicopter/airframe/10`, 2026-12-21).** Guessed masses were replaced by named parts. The craft came out at 596.4 g, almost as before, because the errors cancelled: the battery and sensor were guessed too heavy, the wiring much too light.
+
+| Part | Was | Now | Basis |
+|------|-----|-----|-------|
+| Battery | 180 g | 167 g | Tattu R-Line V4 4S 1550 mAh; retailers agree on 167 g, most with ±10 g |
+| Position sensor | 8 g | 5.5 g | MicoAir MTF-01, optical flow and range to 8 m: 4.5 g listed (one shop says 8), 1 g of lead. ArduPilot supports it. Needs more than 60 lux |
+| Wiring | 35 g | 45.8 g | Navio2 power module 26 g (one owner's weighing), ESC leads 10.8, servo regulator 4 (estimated), small leads and solder 5 (estimated) |
+| ESC capacitors | Left out | 5.4 g for two | Listings of 470 µF 35 V parts, 2.0 and 2.7 g |
+
+- **ESC leads are 18 AWG, not 16.** 16 AWG weighs 21 g/m against 15, which adds 4.3 g over four 0.18 m leads and brings the craft to 599.9 g before the boss fix below.
+- **The largest savings left are bought parts.** A 17 g power module saves 9 g, and a 1300 mAh pack (150 g) saves 17 g but cuts the energy from 22.9 to about 19 Wh.
+- **600 g does not hold over the estimates.** All at their heavy ends the craft is 650 g; as independent errors, 617 g.
+- **The lesson:** a lump called "wiring" hides its largest item. List it before spending effort on grams of printed structure.
+
 ## Sizing Case: Emergency Landing
 
 With the balloon the rotors idle: hover needs about 18% throttle. Thrust and mass are set by the landing after balloon loss, when the rotors must carry the craft, the envelope and the payload, possibly on a nearly empty battery. Every gram saved in the craft is about a gram of payload.
@@ -124,6 +138,7 @@ Each row covers 12 combinations of thrust (4.2–10 N per rotor, told 8) and pay
 | 2 mm | 70 of 72 | 70 of 72 | 72 of 72 |
 | 3 mm | 10 of 72 | 27 of 72 | 72 of 72 |
 
+- **A loose joint and a slow servo together can fail a landing** (`bicopter/flight-control/2`, 2026-12-21). With backlash 1°, dead band 0.5°, the servo's stall error and pivot friction all at their worst and a 300 °/s servo, 1 of 54 landings failed: an empty craft bursting at 2 m touched down at 0.57 m/s sideways against 0.5. No one of these estimates does it alone, so test related estimates together.
 - **Limit the tilt to ±40° below 2 m.** With ±60° allowed, a burst about 1–1.5 m up gave a few landings over 0.5 m/s sideways (284 of 288 pass from 1 m, over four draughts), because a pod tilted far over must first swing back before it lifts. At ±40° all 288 pass, and from 2 m up none fail at ±60°. The cost is that an empty craft cannot hold against a full draught below 2 m.
 - **Thrust-to-weight down to 1.02 landed** (72 of 72 flights at 1.02–1.24, 125 g, from 10 and 1 m). That is the limit of an ideal model, not a margin to design to: falling voltage, gusts and thrust lost in descent are left out. It does suggest that 1.5 is cautious.
 
@@ -255,6 +270,8 @@ A 3D simulation of the half craft in hover (pods level, 3 N on each disk, 2.9 mi
 - **The body takes no measurable force from the downwash with the pods level.** The joints, bulkheads, enclosure, bay and feet each carry under 0.5 mN, against 7.6 N of thrust. The jets fall clear of the body, as the downwash keep-out check assumed. A shorter reach therefore changes hover thrust only once a jet reaches the body. Tilt and the feet are where to look.
 - **The pod's own parts cost more than the body.** Each installed duct gives 0.80 N against 0.95 N for the bare duct at the same disk thrust: about 0.15 N, or 4 % of a rotor's thrust. That is the motor, beam, spokes and ESC in the jet. Disk power is 59 W against 54 W (+10 %), partly because the motor's hub blocks the disk's centre.
 
+Every report now shows two slices of this solve, made by a project check (`sim/bicopter/flow.py`). The first, for airframe/11 (2.8 million cells, `sim/results/craftflow_032fb935d66e`), shows the same thing: with the pods level both jets fall clear of the body and its feet. Drawing a slice of a snappyHexMesh solve: a gap in the cells is not a part. A part has no cells, but gaps also appear where cell sizes change and where the plane lies on cell faces. Draw the parts from the solver's own wall faces cut by the plane, and leave a gap grey only inside a closed outline of them. Plotting the cell values alone fills colour across thin walls and blanks open air as if it were a part (airframe/11's first two drawings). Key a kept solve on what decides it (surfaces, config, settings, a solve version), not on the Python's source: an edit that only changed the drawing started an identical two-hour solve.
+
 The 3D model was first checked against the axisymmetric one on the bare v3 duct (`sim/results/duct3d_v3`). It agreed within 0.7 % on power and 2.9 % on duct thrust, and its momentum balance closed to 0.1 %.
 
 ## Enclosure and Battery Bay
@@ -269,6 +286,12 @@ Designed in store iterations `bicopter/tray/6` and `bicopter/battery-rail/6` (20
 
 **Marginal or failing (battery-rail/6, airframe/8):**
 - The enclosure's pull across its layers in the sideways slide is 9.8 MPa against 9.5. Narrowing the floor's middle opening fixes it (9.2 MPa) but brings the craft to 600.3 g.
+- airframe/9's 9.2 MPa for that pull was mesh scatter, not a margin: small changes to the floor moved it between 9.5 and 10.2 MPa in no order (airframe/10). The peak sits at the lower aft screw boss. Bosses of 4.2 mm radius on 4.5 mm bulkhead pads (from 3.5 and 3.8) bring it to 8.0 MPa for 0.8 g. Growing the boss alone moved the failure into the bulkhead (11.7 MPa), as it then overhung the pad.
+- **The landing case was relaxed (owner, 2026-12-21; `bicopter/airframe/11`).** It had been 1.0 m/s down with full sliding friction at every foot, the landing controller's own limits, chosen before any flight was simulated. Simulated bursts under the balloon land at 0.35 m/s down and at most 0.14–0.43 m/s sideways (0.57 only with a slow servo and every joint-play estimate at its worst). The case is now 0.6 m/s down and 0.45 m/s sideways, and the controller is held to the same limits. A foot's sideways force is the smaller of what the drift's energy gives on the foot as a spring and what friction allows; the foot's sideways stiffness is an estimate (×0.5–2 its vertical one). The foot force fell from 23 to 15 N, the legs went from 11 to 10 mm (the craft from 596.4 to 591.5 g), and the frame passes at any floor friction up to 0.8 alone. With friction 0.8 and the foot twice as stiff together, the bulkhead's layer pull is 10.6 MPa against 9.5.
+- **Superseded by the relaxed case:** floor friction decides the landing strength. Over 0.2–0.8 (design 0.5), the bulkhead's layer pull passes its limit from about 0.53 and the enclosure's from 0.57; at 0.8 they reach 15.6 and 14.4 MPa against 9.5.
+- **Result of airframe/11:** every criterion passes and every fault is caught. The bulkhead's layer pull is 6.0 MPa (F11), and the ranges, each estimate at its worse end, give at most 8.6. The frame first fails at about 1.7 m/s down (F3, F7, F9, F11 together). Mass (591.5 g; 644.9 g all heavy, 612 g as independent errors) is now the only result the estimates overturn.
+- **The joint failures at friction 0.8 no longer matter.** With friction capped by the legs' spring, a sideways fault (0.9 m/s) changed nothing in the welds (F7): the frame's sideways load is set by the friction cap, and its stresses by the landing's push. Faults for those checks must raise the touchdown speed, not the drift.
+- **Still open:** with a 1.3 mm mesh instead of 1.5 mm the same design gives 9.2 MPa in the enclosure and 9.7 in the bulkhead, over the 9.5 limit (at airframe/10's 1.0 m/s case; at 0.6 m/s the margin is 3.5 MPa, four times what the finer mesh added). The peak is at a sharp inside corner, where stress keeps rising as the mesh is refined. It needs a fillet, or a stress read a set distance from the corner, before the landing strength is shown.
 - The weld's traction is 8.4 MPa against 9.5, taken as strong as a layer bond: an estimate with no test behind it.
 - The gear's hand check of the leg root (G6) gives 37.7 MPa against 17 for the 8 mm leg columns that boom/7 chose. boom/7's FEM of the same legs gives about 15. The hand check holds the whole moment at the root of a free post and adds every moment at its worst; the FEM has the column tied at the screw and the floor. Until the two are reconciled, the legs are not shown to be sound. airframe/9 (2026-12-19) took the conservative answer and widened the columns to 11 × 11 mm, which gives 14.5 MPa by hand. The stress falls with about the cube of the side: 10 mm gives 19.3 and 10.5 mm 16.6. A rectangle saves almost nothing (9 × 13 mm, 117 mm², gives 15.6), because the floor's push acting off the plate's middle bends it about both axes. The cost is about 3 g a leg, 12 g for the craft, which brought the all-up mass to about 595 g against R0's 600.
 
@@ -337,7 +360,7 @@ All fit the bed with room to spare (the largest uses 56 % of its width) and each
 5. What full thrust does the motor give? 8 N per rotor is a guess, with a range of 6–10 N.
 6. How much flight time does lifting the payload by thrust cost?
 7. Which ESCs will be used? The model is to be confirmed; 5–10 g each is assumed.
-8. What replaces GPS indoors, and what does it weigh?
+8. What replaces GPS indoors above about 3 m? Below that the MTF-01 is assumed (see [Mass](#mass)).
 9. Can the payload hang on a line? See [Payload on a Line](#suggested-next-payload-on-a-line).
 
 ## Related Concepts
@@ -350,6 +373,7 @@ All fit the bed with room to spare (the largest uses 56 % of its width) and each
 
 ## Sources
 
+- Part masses, read 2026-12-21: battery from [Progressive RC](https://www.progressiverc.com/products/tattu-r-line-v4-4s-1550mah-130c) and [Rotor Riot](https://rotorriot.com/products/r-line-4s-1550mah-130c-battery-xt60) (search extracts); sensor from [its maker's shop](https://www.tindie.com/products/adz1122/optical-flow-lidar-sensor-mtf-01-with-px4inav); power module and Navio2 weighed by [an owner on the Emlid forum](https://community.emlid.com/t/full-navio-weight-with-accessories/1665); Raspberry Pi 3B 42 g from [Pololu](https://www.pololu.com/product/2759/specs); silicone wire from [Letronic](https://letronic.de/de/produkte/kabel/pdf/773/silicone-ul-3132-awg-16-awg-24.pdf); capacitors from [element14](https://my.element14.com/rubycon/35zlk470m10x20/cap-470-f-35v-20/dp/1831292)
 - Simulated flights: `sim/bicopter/mission.py` with `mission.json` (82 flights) — 2026-12-15
 - [KST X08 datasheet](https://cdn.shopify.com/s/files/1/0759/8009/files/KST_X08_20210614.pdf) — figures as recorded in the design notes, 2026-12-15
 - Strength scripts `CAD/bicopter/tilt-pod/strength.py`, `tilt-joint/strength.py` and `fea.py`; store iterations `bicopter/tilt-pod/6` and `tilt-joint/4` (local database, not in git) — 2026-12-16

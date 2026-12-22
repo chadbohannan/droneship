@@ -76,6 +76,10 @@ SITL ships with a built-in physics model (default) plus adapters for external si
 
 For most ArduCopter development work, the built-in backend is sufficient. Move to Gazebo when you need realistic sensor noise, camera rendering, or environmental obstacles; see [Gazebo SITL](gazebo-sitl.md) for the bridge plugin and world setup.
 
+### Writing a JSON backend: answer each frame once
+
+The JSON interface runs in lockstep: SITL sends a servo packet with a frame count and blocks until sensor data comes back, so a slow computer slows the flight without changing it. After about 1 s without an answer it sends the same frame again (`SIM_JSON.cpp`, `recv_fdm`, ArduCopter 4.7.3). If the physics process was only paused, both packets are waiting for it. Answering both leaves a spare message in SITL's socket, and from then on **every sensor reading is one step late for the rest of the flight**, with only a "resending servos" line in SITL's log. A tune with little phase margin then loses control. Skip a repeated frame that arrives right after its answer; answer it again only if it comes much later, when the answer may have been lost (found in the droneship simulator, 2026-12-21).
+
 ## MAVProxy in SITL
 
 [MAVProxy](mavproxy.md) starts automatically and provides three windows: command prompt, console (status), and map. Key SITL commands in MAVProxy:

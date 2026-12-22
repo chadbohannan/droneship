@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-12-21 — Bought parts listed, and a corner that depends on the mesh
+
+- 2026-12-21 design-iteration-store: the step cache holds steps to the parameter values they read; FEM unit-load solutions kept; record-keeping modules leave the cache current
+- `cad-tooling/design-iteration-store.md`: open items read as questions and answers; the part page's completion pill; runs are out of date only by files their steps read; the airflow figure drawn from the mesh's walls.
+- `cad-tooling/design-iteration-store.md`: a complete report is codified: every named view required, view patterns for the flight animations, required author blocks, face views and an OpenFOAM airflow figure in place of the keep-out pictures.
+- `builds/bicopter-airframe.md`: battery, position sensor, wiring and capacitors by named parts (airframe/10); the enclosure's screw bosses, and why airframe/9's margin there was mesh scatter; the burst landing that fails when four joint-play estimates are at their worst together (flight-control/2).
+- `builds/bicopter-airframe.md`: the landing case relaxed to 0.6 m/s down and 0.45 m/s sideways by the owner, why, and what it freed (airframe/11).
+- `builds/bicopter-airframe.md`: airframe/11's result (all pass, landing now fails first at about 1.7 m/s, mass the only open doubt) and why sideways faults cannot test the welds.
+- `cad-tooling/design-iteration-store.md`: stale masses from `try --only`, plain numbers for ranges, and checking near-limit passes on a second mesh.
+
+## 2026-12-21 — A paused physics program spoiled flights
+
+- `flight-controller-software/ardupilot/sitl.md`: new section on answering each JSON frame once; a second answer leaves every sensor reading a step late.
+- `cad-tooling/design-iteration-store.md`: how that refuted flight-control/1, scoring a flight's margin by its wobble, and leaving `jobs.py` out of recorded inputs.
+- `cad-tooling/design-iteration-store.md`: four faults of the range and block tools found and fixed: repeated corner steps, a group's joint effect hidden, criteria no range reached, and blocks that broke their page. Editing `params.py` during a direct run voids it (flight-control/2).
+- `flight-controller-software/ardupilot/pid-tuning.md`: half the yaw gain lets one tune fly all 14 corners of the actuator estimates (flight-control/2). Corrected: lower *roll* gains do not fix slow rotors, but a lower yaw gain does, and the 0.3 called stock is SITL's, not the firmware's 0.18.
+
+## 2026-12-20 — One scheduler for the machine's heavy work
+
+- `cad-tooling/design-iteration-store.md`: the store server now schedules every CPU-heavy command (SITL lanes first, then solves and CAD, then batch cases) in one queue, each job in a systemd scope that dies with the server. Found on the way: Linux keeps children alive when their parent dies, and the death signal follows the forking thread; leases held for a whole pool block real-time lanes; a lane was first counted as 1.5 cores (corrected below).
+- `cad-tooling/design-iteration-store.md`: plans and steps are scheduler jobs too. Steps take a pool of their own, never cores, since a step waiting on its own solves must not hold the cores they need. The server runs the `tool` process rather than plan code in its threads, so code edits apply without a restart.
+- `cad-tooling/design-iteration-store.md`: a jobs view (`/jobs`, `tool jobs`, `tool cancel`). Each job's parent comes from the cgroup scope its owner runs in, so plans, steps and solves show as a tree without callers naming their parent.
+- `design-iteration-store.md`: measured on flight-control/1, the chain took 119 min against 49 before; same verdict and no fault missed. The comparison did not control the cache. Timed alone, a cap of 12 with 0.5 core a SITL lane nearly halves a heavy mix against 7 and 1.5, with the flights unharmed; a lane uses about 0.5 core, not 1.5. Both are now the defaults (cap: three quarters of the logical CPUs).
+
 ## 2026-12-20 — The tune is a design value
 
 - `flight-controller-software/ardupilot/pid-tuning.md`: new section, Rotor Lag and the D Window. Slow rotors need more roll D, not lower gains; the window that flies at both 0.02 and 0.08 s is narrow (0.008–0.009 here), and rotor power exposes D that is too high before position does (flight-control/1).
