@@ -19,7 +19,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from flights import HERE, HOLDS, free_instances
+from flights import HERE, HOLDS, free_instances, jobs
 from model import load_params
 
 BUOYANCY = 0.9
@@ -57,10 +57,10 @@ def fly(folder, instance, p, case):
     if case.get("parm"):
         (folder / "extra.parm").write_text("\n".join(case["parm"]) + "\n")
         env["EXTRA_PARM"] = str(folder / "extra.parm")
-    with open(folder / "fly.log", "w") as log:
-        try:
-            subprocess.run([HERE / "sitl.sh", folder, *sets(p, case)], env=env, stdout=log, stderr=subprocess.STDOUT, timeout=500)
-        except subprocess.TimeoutExpired:
+    try:   # real time: the scheduler serves a lane first and counts it as half a core (report/scheduler.py)
+        jobs.run([HERE / "sitl.sh", folder, *sets(p, case)], kind="realtime", env=env, stdout=folder / "fly.log", merge=True, timeout=500)
+    except subprocess.TimeoutExpired:
+        with open(folder / "fly.log", "a") as log:
             log.write("\ntimed out waiting for the flight\n")
 
 

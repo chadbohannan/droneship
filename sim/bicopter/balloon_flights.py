@@ -21,7 +21,6 @@ import argparse
 import csv
 import json
 import math
-import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -30,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.append(str(REPO / "report"))
 sys.path.append(str(REPO / "CAD/bicopter"))
-import budget  # noqa: E402
+import jobs  # noqa: E402
 import evidence  # noqa: E402
 import balloon_control as hold  # noqa: E402
 import balloon_loss as loss  # noqa: E402
@@ -46,7 +45,6 @@ LOG_HZ = 50                                   # a kept log's rows a second; the 
 
 
 def use(sets, tune_hold=None, tune_land=None):
-    os.nice(10)   # below the real-time SITL lanes that a plan may fly beside these, which starve and fail otherwise (report/budget.py)
     hold.SETS[:] = sets
     P.TUNE_HOLD.update(tune_hold or {})
     P.TUNE_LAND.update(tune_land or {})
@@ -54,7 +52,7 @@ def use(sets, tune_hold=None, tune_land=None):
 
 def held(job):
     case, wind, keep = job
-    with budget.slot():   # a core each, shared with every other CPU-bound process on the machine (report/budget.py)
+    with jobs.lease(1):   # a core a case from the machine's scheduler, so flight lanes get in between cases (report/jobs.py)
         rows, d = hold.flight((HOLDS[case], WINDS[wind], P.servo_travel, hold.SENSORS[SENSORS], 1, P.TUNE_HOLD, None))
     return rows if keep else None, d
 
@@ -63,7 +61,7 @@ def landed(job):
     grams, moment, height, burst, keep = job
     o = {"wind": WINDS["from east"], "tilt": min(HEIGHTS[height], P.servo_travel), "sensors": SENSORS, "react": None, "off": (0, 0), "gains": P.TUNE_LAND}
     try:
-        with budget.slot():
+        with jobs.lease(1):
             rows, d = loss.flight(((8, grams), moment, height, burst, 1, o))    # 8: the craft's own thrust, whatever params.py gives
         return rows if keep else None, d
     except loss.Grounded:       # it never got to the burst
@@ -139,7 +137,7 @@ def main():
     holds = [(c, w) for c in HOLDS for w in WINDS]
     falls = [(g, m, h, True) for g in PAYLOADS for m in loss.MOMENTS for h in HEIGHTS] + [(g, m, 10.0, False) for g in PAYLOADS for m in ("hover", "ahead", "climbing")]
     keys = [("hold", *x) for x in holds] + [("burst", *x[:3]) if x[3] else None for x in falls]
-    with ProcessPoolExecutor(budget.slots(), initializer=use, initargs=(a.set, P.TUNE_HOLD, P.TUNE_LAND)) as pool:
+    with ProcessPoolExecutor(jobs.cores(), initializer=use, initargs=(a.set, P.TUNE_HOLD, P.TUNE_LAND)) as pool:   # each case leases its core
         h = pool.map(held, [(*x, ("hold", *x) in show) for x in holds])
         f = pool.map(landed, [(*x, x[3] and ("burst", *x[:3]) in show) for x in falls])
         flown = list(h) + list(f)

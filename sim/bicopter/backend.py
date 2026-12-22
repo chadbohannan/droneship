@@ -8,13 +8,16 @@ Start this first, then SITL:
 
 import argparse
 import json
+import math
 import socket
 import struct
+import time
 
 from model import Bicopter, load_params, quat_to_euler
 
 MAGIC_16 = 18458
 FORMAT_16 = "HHI16H"
+RESEND_S = 0.5     # SITL repeats a frame after waiting 1 s for our answer; a repeat sooner than this after it was only queued behind the first
 
 
 def main():
@@ -32,7 +35,7 @@ def main():
     sock.bind(("", args.port))
     print(f"waiting for SITL on UDP {args.port}")
 
-    last_frame, lost, landed = -1, False, None
+    last_frame, lost, landed, answered = -1, False, None, -math.inf
     energy, next_log = open("energy.csv", "w"), 0.0   # the running energy tally, every 0.1 s of simulated time, in the run's folder
     energy.write("t_s," + ",".join(craft.energy) + "\n")
     size = struct.calcsize(FORMAT_16)
@@ -49,8 +52,12 @@ def main():
             next_log = 0.0
             print("SITL restarted: vehicle reset")
         elif frame_count == last_frame:
-            # repeated frame while SITL waits for us: answer without stepping
-            pass
+            # SITL waited 1 s and asked again. If this process was only paused, the first request was still queued and is answered by
+            # now; a second answer would stay in SITL's socket, and it would read every later sensor message one step late, enough to
+            # tip a tune with little margin (flight-control/1, 2026-12-20). If our answer was lost, the repeat comes 1 s after it.
+            if time.monotonic() - answered < RESEND_S:
+                print(f"paused at {craft.time:.3f} s: SITL asked twice, answered once", flush=True)
+                continue
         else:
             craft.step(pwm, 1.0 / frame_rate)
             if craft.time >= next_log:
@@ -76,6 +83,7 @@ def main():
         }
         # SITL's parser needs compact JSON: no space after the colon
         sock.sendto((json.dumps(reply, separators=(",", ":")) + "\n").encode("ascii"), address)
+        answered = time.monotonic()
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from mission import PAYLOAD_HANG_M, balloon
+from jobs import cores, lease  # noqa: E402 - report/, on the path through mission's flights
 from model import Bicopter, load_params, quat_to_euler
 
 COLUMNS = "t_s phase to_north to_east to_down north east down roll_deg pitch_deg yaw_deg throttle_r throttle_l tilt_r tilt_l servo_r_deg servo_l_deg".split()
@@ -245,6 +246,12 @@ CASES = {"as told, empty": {}, "as told, 125 g": {"payload_g": 125}, "as told, 2
          "buoyancy 85%": {"payload_g": 125, "buoyancy": 0.85}, "buoyancy 95%": {"payload_g": 125, "buoyancy": 0.95}}
 
 
+def leased(job):
+    """flight(job) holding a core from the machine's scheduler: a core a case, so flight lanes get in between (report/jobs.py)."""
+    with lease(1):
+        return flight(job)
+
+
 def flight(job):
     case, wind, tilt_deg, sensors, seed, gains, told_delay = job
     real, told = params(**case, wind=wind, tilt_deg=tilt_deg)
@@ -272,8 +279,8 @@ def main():
         ap.error(f"no such gain: {', '.join(set(gains) - set(GAINS))}")
     summary = {}
     jobs = [(f"{name}, seed {seed}" if a.seeds > 1 else name, (case, a.wind, a.tilt, errors, seed, gains, a.told_delay)) for name, case in CASES.items() for seed in range(1, a.seeds + 1)]
-    with ProcessPoolExecutor() as pool:
-        flights = list(pool.map(flight, [job for _, job in jobs]))
+    with ProcessPoolExecutor(cores()) as pool:
+        flights = list(pool.map(leased, [job for _, job in jobs]))
     for (name, _), (rows, s) in zip(jobs, flights):
         summary[name] = s
         print(f"{'FAIL' if s['failed'] else 'PASS'}  {name:22}", " ".join(f"{n}={v:.2f}" for n, v in s.items() if n != "failed"), *s["failed"], flush=True)

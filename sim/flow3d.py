@@ -29,7 +29,12 @@ import numpy as np
 
 import foam
 
+sys.path.append(str(Path(__file__).resolve().parents[1] / "report"))
+import jobs  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
+
+SOLVE_VERSION = 1  # raise when a change to this file or foam.py changes how a case is meshed or solved: bicopter/flow.py keys its kept solves on it
 
 DEFAULTS = {
     "quarter": True,            # two symmetry planes (x = 0, y = 0); False: a half domain, symmetric about y = 0 only
@@ -281,11 +286,20 @@ runTimeModifiable false;
 
 # ---------------------------------------------------------------- running
 
+SOLVE_GB = 6.0  # declared to the scheduler for a parallel run of the half craft (2.9 million cells)
+
+
 def run(case, *cmd, np_=1):
+    """Run an OpenFOAM utility in the case, appending to its log. Through the machine's scheduler (report/jobs.py) when one
+    is serving, holding np_ cores, so that a solve does not crowd out the plan's other work; else directly."""
     full = (["mpirun", "--oversubscribe", "-np", str(np_)] + list(cmd) + ["-parallel"]) if np_ > 1 else list(cmd)
     log = case / f"log.{cmd[0]}"
+    part = case / f".{cmd[0]}.out"
+    code = jobs.run(full, kind="solve", cores=np_, mem_gb=SOLVE_GB if np_ > 1 else 0.5, cwd=case,
+                    env={**foam.ENV, "PWD": str(case)}, stdout=part, merge=True).returncode
     with log.open("a") as f:
-        code = subprocess.run(full, cwd=case, env={**foam.ENV, "PWD": str(case)}, stdout=f, stderr=subprocess.STDOUT).returncode
+        f.write(part.read_text() if part.exists() else "")
+    part.unlink(missing_ok=True)
     if code:
         raise RuntimeError(f"{cmd[0]} failed (exit {code}); see {log}")
     return log
@@ -375,6 +389,7 @@ class Mesh:
         self.owner = np.array(foam._mesh_list(pm / "owner")[1].split(), int)
         self.neighbour = np.array(foam._mesh_list(pm / "neighbour")[1].split(), int)
         start = np.concatenate([[0], np.cumsum(sizes)[:-1]])
+        self.face_sizes, self.face_points, self.face_start = sizes, flat, start   # each face's corners: face_points[start:start+size]
         nf = len(sizes)
         mid = np.zeros((nf, 3))
         np.add.at(mid, np.repeat(np.arange(nf), sizes), self.points[flat])

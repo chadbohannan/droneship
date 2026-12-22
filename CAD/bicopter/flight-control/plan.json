@@ -11,13 +11,20 @@
   "python3 sim/bicopter/flights.py --out {iter}/results/flights_slow.json --logs {iter}/results/flights_slow --set rotors.motor_time_constant_s=0.08 --set tilt.rate_deg_s=300",
   "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon_slow.json --set rotors.motor_time_constant_s=0.08 --set tilt.rate_deg_s=300",
   "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon_servo.json --set tilt.rate_deg_s=300",
+  "python3 sim/bicopter/corners.py --repeat 3 --out {iter}/results/corners.json",
+  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/hold_slow6.json --set rotors.motor_time_constant_s=0.08 --set tilt.rate_deg_s=300 --set rotors.rotor_inertia_kg_m2=1.19e-5 --set tilt.backlash_deg=1.0 --set tilt.deadband_deg=0.53 --set rotors.max_thrust_N=6.0",
+  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/hold_slow10.json --set rotors.motor_time_constant_s=0.08 --set tilt.rate_deg_s=300 --set rotors.rotor_inertia_kg_m2=1.19e-5 --set tilt.backlash_deg=1.0 --set tilt.deadband_deg=0.53 --set rotors.max_thrust_N=10.0",
+  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/hold_fast6.json --set rotors.motor_time_constant_s=0.02 --set tilt.rate_deg_s=500 --set rotors.rotor_inertia_kg_m2=1.19e-5 --set tilt.backlash_deg=1.0 --set tilt.deadband_deg=0.53 --set rotors.max_thrust_N=6.0",
+  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/hold_fast10.json --set rotors.motor_time_constant_s=0.02 --set tilt.rate_deg_s=500 --set rotors.rotor_inertia_kg_m2=1.19e-5 --set tilt.backlash_deg=1.0 --set tilt.deadband_deg=0.53 --set rotors.max_thrust_N=10.0",
   "python3 CAD/bicopter/flight-control/window.py figures {iter}/results/fig"
  ],
  "faults": [
   {
-   "name": "roll derivative 0.007, just under the window that flies at both rotor ends",
+   "name": "yaw gains back at SITL's 0.3 and 0.02, with roll D at the firmware's 0.0036",
    "set": {
-    "TUNE_AP.ATC_RAT_RLL_D": "0.007"
+    "TUNE_AP.ATC_RAT_RLL_D": "0.0036",
+    "TUNE_AP.ATC_RAT_YAW_P": "0.3",
+    "TUNE_AP.ATC_RAT_YAW_I": "0.02"
    },
    "must_fail": [
     "F1",
@@ -26,6 +33,48 @@
    "steps": [
     "craft.py",
     "flights_slow"
+   ]
+  },
+  {
+   "name": "yaw gains 0.25 and 0.0167, just above the window",
+   "set": {
+    "TUNE_AP.ATC_RAT_YAW_P": "0.25",
+    "TUNE_AP.ATC_RAT_YAW_I": "0.0167"
+   },
+   "must_fail": [
+    "G1",
+    "G2"
+   ],
+   "steps": [
+    "craft.py",
+    "corners.py"
+   ]
+  },
+  {
+   "name": "roll D 0.0075, just above the window",
+   "set": {
+    "TUNE_AP.ATC_RAT_RLL_D": "0.0075"
+   },
+   "must_fail": [
+    "G4"
+   ],
+   "steps": [
+    "craft.py",
+    "corners.py"
+   ]
+  },
+  {
+   "name": "yaw gains 0.05 and 0.0033: too weak to hold a heading",
+   "set": {
+    "TUNE_AP.ATC_RAT_YAW_P": "0.05",
+    "TUNE_AP.ATC_RAT_YAW_I": "0.0033"
+   },
+   "must_fail": [
+    "G3"
+   ],
+   "steps": [
+    "craft.py",
+    "corners.py"
    ]
   },
   {
@@ -78,6 +127,43 @@
    "steps": [
     "craft.py",
     "balloon_servo"
+   ]
+  },
+  {
+   "name": "corners: hold yaw rate gain 0.5 and landing brake 0.4",
+   "set": {
+    "TUNE_HOLD.yaw_rate": "0.5",
+    "TUNE_LAND.brake": "0.4"
+   },
+   "must_fail": [
+    "H2",
+    "H3",
+    "H5",
+    "H6",
+    "H8",
+    "H9",
+    "H11",
+    "H12"
+   ],
+   "steps": [
+    "craft.py",
+    "hold_"
+   ]
+  },
+  {
+   "name": "corners: hold roll damping with its sign reversed",
+   "set": {
+    "TUNE_HOLD.roll_damp": "-0.1"
+   },
+   "must_fail": [
+    "H1",
+    "H4",
+    "H7",
+    "H10"
+   ],
+   "steps": [
+    "craft.py",
+    "hold_"
    ]
   }
  ]

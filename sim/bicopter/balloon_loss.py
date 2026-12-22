@@ -21,6 +21,7 @@ import numpy as np
 
 from balloon_control import ERRORS, RATE, SENSORS, STEPS, BalloonController, Sensors, known, params, servos, wrap
 from model import Bicopter, quat_from_euler, quat_to_dcm, quat_to_euler
+from jobs import cores, lease  # noqa: E402 - report/, on the path through balloon_control
 
 G = 9.80665
 GAINS = dict(roll=7.0, pitch=6.0, damp=0.8, yaw_rate=4.0, yaw=1.0, brake=1.2, brake_i=0.6, lean_max=0.3, lift=4.0, lift_i=4.0, sink_max=1.0, sink_min=0.3, sink_slope=0.7,
@@ -33,7 +34,8 @@ class Grounded(RuntimeError):
 
 COLUMNS = "t_s phase north east down v_north v_east v_down roll_deg pitch_deg yaw_deg throttle_r throttle_l tilt_r tilt_l servo_r_deg servo_l_deg".split()
 """A log's columns, as balloon_control.COLUMNS; phase is "balloon" until the burst is noticed, then "land"."""
-LIMITS = {"touchdown_m_s": 1.0, "sideways_m_s": 0.5, "lean_down_deg": 15, "tip_deg": 45}
+LIMITS = {"touchdown_m_s": 0.6, "sideways_m_s": 0.45,   # the frame's landing case (params.LOADS)
+           "lean_down_deg": 15, "tip_deg": 45}
 ACCEL_NOISE = {"ideal": 0.0, "small": 0.5, "large": 2.0}     # m/s2 at each control step, mostly vibration; estimates
 WATCH_S = 20                # seconds flown on without a burst, for false alarms
 
@@ -200,6 +202,12 @@ def fly(p, k, b, height, moment, sensors="ideal", seed=1, burst=True, settle_s=4
 CRAFT = [(n, g) for n, loads in ((10, (0, 125, 250, 440)), (8, (0, 125, 250, 440)), (5.6, (0, 125, 250)), (4.2, (0,))) for g in loads]
 
 
+def leased(job):
+    """flight(job) holding a core from the machine's scheduler: a core a case, so flight lanes get in between (report/jobs.py)."""
+    with lease(1):
+        return flight(job)
+
+
 def flight(job):
     (thrust, grams), moment, height, burst, seed, o = job
     real, told = params(payload_g=grams, thrust=thrust / 8, wind=o["wind"], tilt_deg=o["tilt"])
@@ -229,8 +237,8 @@ def main():
     o = {"wind": tuple(a.wind), "tilt": a.tilt, "sensors": a.sensors, "react": a.react, "off": tuple(a.off), "gains": gains}
     jobs = [(c, m, h, burst, s, o) for h in a.height for c in CRAFT for m in MOMENTS for burst in ((True, False) if a.react is None and h == a.height[0] and m != "sinking" else (True,))
             for s in range(1, a.seeds + 1)]
-    with ProcessPoolExecutor() as pool:
-        flights = list(pool.map(flight, jobs))
+    with ProcessPoolExecutor(cores()) as pool:
+        flights = list(pool.map(leased, jobs))
     for h in a.height:
         for c in CRAFT:
             fs = [d for _, d in flights if d["height_m"] == h and (d["thrust_N"], d["payload_g"]) == c and d["burst"]]

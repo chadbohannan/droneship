@@ -5,7 +5,8 @@ Run backend.py and arducopter first (see README.md), then:
     ./fly.py --out flight.csv
 
 Sequence: wait for EKF, GUIDED, arm, take off to --alt, hover, fly
---dist metres north and back, land. With --release-ch, the balloon is lost
+--dist metres north and back, land. With --turn, it turns that far clockwise
+on the spot and holds before landing. With --release-ch, the balloon is lost
 before landing and LAND is commanded --react seconds later. Requires pymavlink.
 """
 
@@ -27,6 +28,7 @@ def main():
     parser.add_argument("--alt", type=float, default=5.0)
     parser.add_argument("--dist", type=float, default=5.0)
     parser.add_argument("--hover", type=float, default=10.0, help="seconds to hold each point")
+    parser.add_argument("--turn", type=float, default=0.0, help="degrees to turn clockwise after the return, at 45 degrees/s")
     parser.add_argument("--release-ch", type=int, help="servo output that bursts the balloon (bicopter.json, release_ch)")
     parser.add_argument("--react", type=float, default=3.0, help="seconds from balloon loss to LAND")
     args = parser.parse_args()
@@ -114,6 +116,12 @@ def main():
     state["phase"] = "return"
     goto(0, 0, -args.alt)
     pump(args.hover)
+
+    if args.turn:
+        state["phase"] = "turn"
+        m.mav.command_long_send(m.target_system, m.target_component, mavutil.mavlink.MAV_CMD_CONDITION_YAW,
+                                0, args.turn, 45, 1, 1, 0, 0, 0)
+        pump(args.hover)
 
     if args.release_ch:
         state["phase"] = "lost"

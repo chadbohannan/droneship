@@ -16,6 +16,7 @@ The propulsion comes from the [test-bench build](../../wiki/wiki/articles/builds
 | `bicopter.parm` | ArduCopter parameters for the bicopter frame |
 | `sitl.sh` | One scripted flight: backend, ArduCopter and `fly.py`, then cleanup |
 | `fly.py` | MAVLink flight script: GUIDED, arm, take off, hover, 5 m north and back, land; writes CSV |
+| `corners.py` | One ArduPilot tune at 14 corners of the actuator estimates (both ends of the actuators' speed, by thrust, rotor inertia, and servo play), each in a 1.3 m/s draught with a 90° turn (`fly.py --turn`). `--only CORNER`, `--parm NAME=VALUE`; about 50 s with `SPEEDUP=4` |
 | `mission.py` | Flies a set of cases (`mission.json`) with the balloon, bursts it, and lands on the rotors, over payload, thrust and wind |
 | `balloon_control.py` | A controller for flight under the balloon, with its tests; physics model only, no ArduPilot |
 | `balloon_loss.py` | Notices a balloon burst, changes to a landing controller and lands, with its tests; physics model only |
@@ -50,7 +51,7 @@ The build takes about 1.5 minutes on 16 cores and produces `build/sitl/bin/arduc
 
 ### The tune
 
-The controllers' gains are design values in `CAD/bicopter/params.py`: `TUNE_AP`, ArduPilot parameters that `flights.py` writes to a parm file loaded after ArduCopter's copter defaults and `bicopter.parm`; `TUNE_HOLD` and `TUNE_LAND`, over `balloon_control.GAINS` and `balloon_loss.GAINS`, which `balloon_flights.py` flies. So an iteration's trial varies one as any other value: `./tool try $R stiffer --set TUNE_AP.ATC_RAT_RLL_P=0.1`. Only names already in the dicts can be set. To explore without editing `params.py`, `flights.py --parm NAME=VALUE` lays an ArduPilot parameter over `TUNE_AP`, and `balloon_flights.py --gain hold:NAME=VALUE` or `--gain land:NAME=VALUE` a gain over `TUNE_HOLD` or `TUNE_LAND`; both also take `--set KEY=JSON` for the craft's own values, such as `rotors.motor_time_constant_s` or `tilt.rate_deg_s`. Runs started at once each lock their own SITL instances (`/tmp/droneship-sitl-UID`), so sweeps can run side by side within the solve budget. `flights.json` reports `rotor_W_mean` over the holds and `balloon.json` `hold_rotor_W_mean` over each whole hold flight, both rotors' shaft power, for scoring a tune's energy.
+The controllers' gains are design values in `CAD/bicopter/params.py`: `TUNE_AP`, ArduPilot parameters that `flights.py` writes to a parm file loaded after ArduCopter's copter defaults and `bicopter.parm`; `TUNE_HOLD` and `TUNE_LAND`, over `balloon_control.GAINS` and `balloon_loss.GAINS`, which `balloon_flights.py` flies. So an iteration's trial varies one as any other value: `./tool try $R stiffer --set TUNE_AP.ATC_RAT_RLL_P=0.1`. Only names already in the dicts can be set. To explore without editing `params.py`, `flights.py --parm NAME=VALUE` lays an ArduPilot parameter over `TUNE_AP`, and `balloon_flights.py --gain hold:NAME=VALUE` or `--gain land:NAME=VALUE` a gain over `TUNE_HOLD` or `TUNE_LAND`; both also take `--set KEY=JSON` for the craft's own values, such as `rotors.motor_time_constant_s` or `tilt.rate_deg_s`. Runs started at once each lock their own SITL instances (`/tmp/droneship-sitl-UID`), so sweeps can run side by side; each lane is a `realtime` job of the store server's scheduler (`report/jobs.py`), served before solves and balloon cases. `flights.json` reports `rotor_W_mean` over the holds and `balloon.json` `hold_rotor_W_mean` over each whole hold flight, both rotors' shaft power, for scoring a tune's energy.
 
 ### Run a scripted flight
 
@@ -60,6 +61,8 @@ INSTANCE=0 ./sitl.sh /path/to/run_dir [key=json overrides...]
 ```
 
 `sitl.sh` takes `ARDUPILOT`, `PYTHON`, `INSTANCE` (shifts ports to 5760+10N and 9002+10N, for runs in parallel; SITL ignores SIGTERM, so the script force-kills it on exit), `EXTRA_PARM` and `SPEEDUP`. ArduPilot's own log is in `run_dir/logs/`.
+
+SITL waits for the physics at each step, so a busy machine makes a flight slower, not different. If `backend.py` is paused for over 1 s, SITL asks again; the backend answers a frame once, since a second answer would leave every later sensor message a step late (`report/test_sim.py`). `flights.py` also scores `wobble_deg_worst`, the swing about the trend in a hold's last 5 s: it repeats to about 0.02° and grows before control is lost.
 
 `fly.py` keeps simulated time, so `SPEEDUP=5` gives the same flight sooner: the physics takes about a quarter of a core per flight in real time.
 
@@ -106,6 +109,13 @@ python3 sim/bicopter/animate.py figures DIR/anim results/balloon-control/buoyanc
 
 `balloon_flights.py --log` keeps the log of a flight it flies (at 50 Hz, with a `.json` saying what it is); the craft plan keeps a 125 g
 hold in a draught and a burst at 10 m. `animate.py` flies nothing: it draws logs, so a GIF shows the very flight its criteria came from.
+
+**Airflow pictures.** `python3 sim/bicopter/flow.py figures DIR/flow` draws the air speed round the whole craft in hover on two planes
+(`flow_end.png`, through both rotor axes; `flow_side.png`, through one along the tilt axis) from an OpenFOAM solve of the half craft
+(`sim/flow3d.py --craft`). The solve is kept in `sim/results/craftflow_<key>`, the key a hash of the craft's surfaces, the config, flow3d's settings and
+`flow3d.SOLVE_VERSION`, so it runs again (about two hours on 12 cores) only when the shape or the solver changes: raise
+`SOLVE_VERSION` with any change to how a case is meshed or solved. Parts are drawn from the solver's own wall faces cut by the
+plane (black), grey only inside a closed outline of them, so the picture shows the craft exactly as it was meshed. It is a project check, so every report shows it.
 It also draws a log `balloon_control.py` or `balloon_loss.py` wrote with `--out`. Each GIF gets an evidence file beside it, for the
 iteration report's web view (a figure block whose `path` ends in `.gif`; the PDF shows its first frame). The craft is posed by its
 attitude and each duct's servo angle as the model had it (the logs' `servo_r_deg`, `servo_l_deg`). A burst landing also plots the sink
@@ -155,3 +165,5 @@ Findings:
 4. **Moving the rotation centre to the tilt axis did not help ArduCopter**; position control behaved the same as with the light load.
 
 Lower position-controller gains did not fix the balloon cases. `balloon_control.py` is the force-commanding controller that replaces them in simulation.
+
+**When craft.json is out of date.** `craft.json`'s `made_from` hashes the part scripts, the code that makes it, and only the values of `params.py` in `craft.PARAMS_USED`. So `flights.py` refuses an old craft after a change to its mass, geometry or flight figures, but not after a change to, say, a landing speed. Under the step cache's trace, `craft.py` stops if it read a value of `params.py` that the list leaves out.

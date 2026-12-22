@@ -1,0 +1,1628 @@
+{
+ "_note": "Exploratory ArduCopter SITL flights, one each, on the fixed backend (2026-12-21), for flight-control/2: the flight-control/1 tune at the corners, single gain changes, then three roll D values with halved yaw gains. Not evidence for a criterion.",
+ "runs": [
+  {
+   "run": "corners0/F_all",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=6.0",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.131,
+   "wobble_deg_worst": 1.139,
+   "rotor_W_mean": 224.117,
+   "servo_travel_deg_s_mean": 158.184
+  },
+  {
+   "run": "corners0/F_backlash",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "tilt.backlash_deg=1.0"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.04,
+   "wobble_deg_worst": 0.576,
+   "rotor_W_mean": 130.116,
+   "servo_travel_deg_s_mean": 166.76
+  },
+  {
+   "run": "corners0/F_base",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.033,
+   "wobble_deg_worst": 0.307,
+   "rotor_W_mean": 120.002,
+   "servo_travel_deg_s_mean": 91.121
+  },
+  {
+   "run": "corners0/F_deadband",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.038,
+   "wobble_deg_worst": 0.461,
+   "rotor_W_mean": 127.312,
+   "servo_travel_deg_s_mean": 140.127
+  },
+  {
+   "run": "corners0/F_inertia",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.rotor_inertia_kg_m2=1.19e-5"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.045,
+   "wobble_deg_worst": 0.355,
+   "rotor_W_mean": 134.351,
+   "servo_travel_deg_s_mean": 58.953
+  },
+  {
+   "run": "corners0/F_play",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.046,
+   "wobble_deg_worst": 0.657,
+   "rotor_W_mean": 138.82,
+   "servo_travel_deg_s_mean": 225.373
+  },
+  {
+   "run": "corners0/F_thrust10",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=10.0"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.196,
+   "wobble_deg_worst": 5.726,
+   "rotor_W_mean": 466.469,
+   "servo_travel_deg_s_mean": 440.776
+  },
+  {
+   "run": "corners0/F_thrust6",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=6.0"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.039,
+   "wobble_deg_worst": 0.447,
+   "rotor_W_mean": 141.579,
+   "servo_travel_deg_s_mean": 90.132
+  },
+  {
+   "run": "corners0/S_all",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=6.0",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 1,
+   "settled_m_worst": 10.736,
+   "wobble_deg_worst": 32.287,
+   "rotor_W_mean": null,
+   "servo_travel_deg_s_mean": null
+  },
+  {
+   "run": "corners0/S_backlash",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 1,
+   "settled_m_worst": 58.287,
+   "wobble_deg_worst": 47.127,
+   "rotor_W_mean": null,
+   "servo_travel_deg_s_mean": null
+  },
+  {
+   "run": "corners0/S_base",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.063,
+   "wobble_deg_worst": 0.953,
+   "rotor_W_mean": 127.173,
+   "servo_travel_deg_s_mean": 130.45
+  },
+  {
+   "run": "corners0/S_deadband",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 1,
+   "settled_m_worst": 49.956,
+   "wobble_deg_worst": 48.6,
+   "rotor_W_mean": null,
+   "servo_travel_deg_s_mean": null
+  },
+  {
+   "run": "corners0/S_inertia",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.rotor_inertia_kg_m2=1.19e-5"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.051,
+   "wobble_deg_worst": 1.259,
+   "rotor_W_mean": 154.667,
+   "servo_travel_deg_s_mean": 107.377
+  },
+  {
+   "run": "corners0/S_play",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 1,
+   "settled_m_worst": 107.847,
+   "wobble_deg_worst": 76.329,
+   "rotor_W_mean": null,
+   "servo_travel_deg_s_mean": null
+  },
+  {
+   "run": "corners0/S_thrust10",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=10.0"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.05,
+   "wobble_deg_worst": 0.577,
+   "rotor_W_mean": 107.079,
+   "servo_travel_deg_s_mean": 102.526
+  },
+  {
+   "run": "corners0/S_thrust6",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=6.0"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 1,
+   "settled_m_worst": 22.769,
+   "wobble_deg_worst": 40.029,
+   "rotor_W_mean": null,
+   "servo_travel_deg_s_mean": null
+  },
+  {
+   "run": "tune0/check",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.049,
+   "wobble_deg_worst": 0.959,
+   "rotor_W_mean": 126.987,
+   "servo_travel_deg_s_mean": 129.772
+  },
+  {
+   "run": "tune0/play_angP3",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 3.0,
+    "ATC_ANG_PIT_P": 3.0,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 1,
+   "settled_m_worst": 27.703,
+   "wobble_deg_worst": 54.812,
+   "rotor_W_mean": null,
+   "servo_travel_deg_s_mean": null
+  },
+  {
+   "run": "tune0/play_pit05",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.0675,
+    "ATC_RAT_PIT_I": 0.0675,
+    "ATC_RAT_PIT_D": 0.0018,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 1,
+   "settled_m_worst": 173.488,
+   "wobble_deg_worst": 29.044,
+   "rotor_W_mean": null,
+   "servo_travel_deg_s_mean": null
+  },
+  {
+   "run": "tune0/play_pit05yaw05D012",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.0675,
+    "ATC_RAT_PIT_I": 0.0675,
+    "ATC_RAT_PIT_D": 0.0018,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.103,
+   "wobble_deg_worst": 8.15,
+   "rotor_W_mean": 110.359,
+   "servo_travel_deg_s_mean": 12.843
+  },
+  {
+   "run": "tune0/play_pitD2",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0072,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 1,
+   "settled_m_worst": 52.873,
+   "wobble_deg_worst": 69.13,
+   "rotor_W_mean": null,
+   "servo_travel_deg_s_mean": null
+  },
+  {
+   "run": "tune0/play_rollD012",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 1,
+   "settled_m_worst": 67.14,
+   "wobble_deg_worst": 46.682,
+   "rotor_W_mean": null,
+   "servo_travel_deg_s_mean": null
+  },
+  {
+   "run": "tune0/play_yaw05",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.032,
+   "wobble_deg_worst": 0.416,
+   "rotor_W_mean": 110.83,
+   "servo_travel_deg_s_mean": 30.154
+  },
+  {
+   "run": "tune0/play_yaw05D012",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.034,
+   "wobble_deg_worst": 0.379,
+   "rotor_W_mean": 110.996,
+   "servo_travel_deg_s_mean": 29.218
+  },
+  {
+   "run": "tune0/thrust6_D0.010",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=6.0"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.01,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 1,
+   "settled_m_worst": 46.694,
+   "wobble_deg_worst": 38.913,
+   "rotor_W_mean": null,
+   "servo_travel_deg_s_mean": null
+  },
+  {
+   "run": "tune0/thrust6_D0.012",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=6.0"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.049,
+   "wobble_deg_worst": 0.955,
+   "rotor_W_mean": 149.99,
+   "servo_travel_deg_s_mean": 127.405
+  },
+  {
+   "run": "tune0/thrust6_D0.015",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=6.0"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.015,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.3,
+    "ATC_RAT_YAW_I": 0.02
+   },
+   "failed": 0,
+   "settled_m_worst": 0.035,
+   "wobble_deg_worst": 0.616,
+   "rotor_W_mean": 143.636,
+   "servo_travel_deg_s_mean": 99.415
+  },
+  {
+   "run": "tune1/F_all10_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=10",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.035,
+   "wobble_deg_worst": 0.333,
+   "rotor_W_mean": 106.806,
+   "servo_travel_deg_s_mean": 28.989
+  },
+  {
+   "run": "tune1/F_all10_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=10",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.047,
+   "wobble_deg_worst": 0.856,
+   "rotor_W_mean": 767.85,
+   "servo_travel_deg_s_mean": 54.183
+  },
+  {
+   "run": "tune1/F_all10_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=10",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.106,
+   "wobble_deg_worst": 1.028,
+   "rotor_W_mean": 859.499,
+   "servo_travel_deg_s_mean": 58.265
+  },
+  {
+   "run": "tune1/F_all6_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=6",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.043,
+   "wobble_deg_worst": 1.457,
+   "rotor_W_mean": 131.973,
+   "servo_travel_deg_s_mean": 19.437
+  },
+  {
+   "run": "tune1/F_all6_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=6",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.041,
+   "wobble_deg_worst": 0.47,
+   "rotor_W_mean": 136.241,
+   "servo_travel_deg_s_mean": 23.065
+  },
+  {
+   "run": "tune1/F_all6_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=6",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.034,
+   "wobble_deg_worst": 0.433,
+   "rotor_W_mean": 160.468,
+   "servo_travel_deg_s_mean": 25.188
+  },
+  {
+   "run": "tune1/F_base_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.037,
+   "wobble_deg_worst": 0.221,
+   "rotor_W_mean": 109.855,
+   "servo_travel_deg_s_mean": 14.064
+  },
+  {
+   "run": "tune1/F_base_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.034,
+   "wobble_deg_worst": 0.235,
+   "rotor_W_mean": 111.445,
+   "servo_travel_deg_s_mean": 13.896
+  },
+  {
+   "run": "tune1/F_base_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.047,
+   "wobble_deg_worst": 0.724,
+   "rotor_W_mean": 605.694,
+   "servo_travel_deg_s_mean": 32.715
+  },
+  {
+   "run": "tune1/F_play_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.039,
+   "wobble_deg_worst": 0.309,
+   "rotor_W_mean": 111.521,
+   "servo_travel_deg_s_mean": 30.664
+  },
+  {
+   "run": "tune1/F_play_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.031,
+   "wobble_deg_worst": 0.27,
+   "rotor_W_mean": 113.996,
+   "servo_travel_deg_s_mean": 33.013
+  },
+  {
+   "run": "tune1/F_play_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.053,
+   "wobble_deg_worst": 0.835,
+   "rotor_W_mean": 604.763,
+   "servo_travel_deg_s_mean": 58.323
+  },
+  {
+   "run": "tune1/F_thrust10_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=10"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.037,
+   "wobble_deg_worst": 0.211,
+   "rotor_W_mean": 98.338,
+   "servo_travel_deg_s_mean": 13.824
+  },
+  {
+   "run": "tune1/F_thrust10_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=10"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.049,
+   "wobble_deg_worst": 0.75,
+   "rotor_W_mean": 497.931,
+   "servo_travel_deg_s_mean": 34.692
+  },
+  {
+   "run": "tune1/F_thrust10_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=10"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.104,
+   "wobble_deg_worst": 0.854,
+   "rotor_W_mean": 550.415,
+   "servo_travel_deg_s_mean": 38.526
+  },
+  {
+   "run": "tune1/F_thrust6_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=6"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.037,
+   "wobble_deg_worst": 0.246,
+   "rotor_W_mean": 126.715,
+   "servo_travel_deg_s_mean": 13.805
+  },
+  {
+   "run": "tune1/F_thrust6_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=6"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.038,
+   "wobble_deg_worst": 0.24,
+   "rotor_W_mean": 127.22,
+   "servo_travel_deg_s_mean": 13.451
+  },
+  {
+   "run": "tune1/F_thrust6_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.02",
+    "tilt.rate_deg_s=500",
+    "rotors.max_thrust_N=6"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.037,
+   "wobble_deg_worst": 0.239,
+   "rotor_W_mean": 131.528,
+   "servo_travel_deg_s_mean": 14.056
+  },
+  {
+   "run": "tune1/S_all10_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=10",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.033,
+   "wobble_deg_worst": 0.547,
+   "rotor_W_mean": 102.447,
+   "servo_travel_deg_s_mean": 27.075
+  },
+  {
+   "run": "tune1/S_all10_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=10",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.037,
+   "wobble_deg_worst": 0.462,
+   "rotor_W_mean": 103.162,
+   "servo_travel_deg_s_mean": 28.568
+  },
+  {
+   "run": "tune1/S_all10_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=10",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.042,
+   "wobble_deg_worst": 2.225,
+   "rotor_W_mean": 100.654,
+   "servo_travel_deg_s_mean": 19.726
+  },
+  {
+   "run": "tune1/S_all6_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=6",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.034,
+   "wobble_deg_worst": 1.12,
+   "rotor_W_mean": 132.626,
+   "servo_travel_deg_s_mean": 22.543
+  },
+  {
+   "run": "tune1/S_all6_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=6",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.033,
+   "wobble_deg_worst": 0.901,
+   "rotor_W_mean": 133.209,
+   "servo_travel_deg_s_mean": 24.49
+  },
+  {
+   "run": "tune1/S_all6_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=6",
+    "rotors.rotor_inertia_kg_m2=1.19e-5",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.046,
+   "wobble_deg_worst": 0.71,
+   "rotor_W_mean": 133.809,
+   "servo_travel_deg_s_mean": 24.438
+  },
+  {
+   "run": "tune1/S_base_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.038,
+   "wobble_deg_worst": 0.239,
+   "rotor_W_mean": 109.169,
+   "servo_travel_deg_s_mean": 13.787
+  },
+  {
+   "run": "tune1/S_base_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.037,
+   "wobble_deg_worst": 0.226,
+   "rotor_W_mean": 109.37,
+   "servo_travel_deg_s_mean": 13.489
+  },
+  {
+   "run": "tune1/S_base_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.037,
+   "wobble_deg_worst": 0.228,
+   "rotor_W_mean": 109.449,
+   "servo_travel_deg_s_mean": 14.213
+  },
+  {
+   "run": "tune1/S_play_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.038,
+   "wobble_deg_worst": 0.51,
+   "rotor_W_mean": 110.73,
+   "servo_travel_deg_s_mean": 31.285
+  },
+  {
+   "run": "tune1/S_play_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.036,
+   "wobble_deg_worst": 0.427,
+   "rotor_W_mean": 111.05,
+   "servo_travel_deg_s_mean": 31.49
+  },
+  {
+   "run": "tune1/S_play_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "tilt.backlash_deg=1.0",
+    "tilt.deadband_deg=0.53"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.037,
+   "wobble_deg_worst": 0.344,
+   "rotor_W_mean": 111.234,
+   "servo_travel_deg_s_mean": 31.227
+  },
+  {
+   "run": "tune1/S_thrust10_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=10"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.037,
+   "wobble_deg_worst": 0.235,
+   "rotor_W_mean": 97.743,
+   "servo_travel_deg_s_mean": 14.04
+  },
+  {
+   "run": "tune1/S_thrust10_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=10"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.035,
+   "wobble_deg_worst": 0.604,
+   "rotor_W_mean": 97.459,
+   "servo_travel_deg_s_mean": 11.085
+  },
+  {
+   "run": "tune1/S_thrust10_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=10"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.033,
+   "wobble_deg_worst": 0.2,
+   "rotor_W_mean": 97.524,
+   "servo_travel_deg_s_mean": 14.113
+  },
+  {
+   "run": "tune1/S_thrust6_D0.0060",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=6"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.006,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.038,
+   "wobble_deg_worst": 0.35,
+   "rotor_W_mean": 126.393,
+   "servo_travel_deg_s_mean": 13.626
+  },
+  {
+   "run": "tune1/S_thrust6_D0.0085",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=6"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.0085,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.035,
+   "wobble_deg_worst": 0.284,
+   "rotor_W_mean": 126.355,
+   "servo_travel_deg_s_mean": 13.543
+  },
+  {
+   "run": "tune1/S_thrust6_D0.0120",
+   "set": [
+    "rotors.motor_time_constant_s=0.08",
+    "tilt.rate_deg_s=300",
+    "rotors.max_thrust_N=6"
+   ],
+   "tune": {
+    "ATC_ANG_RLL_P": 4.5,
+    "ATC_ANG_PIT_P": 4.5,
+    "ATC_RAT_RLL_P": 0.135,
+    "ATC_RAT_RLL_I": 0.135,
+    "ATC_RAT_RLL_D": 0.012,
+    "ATC_RAT_PIT_P": 0.135,
+    "ATC_RAT_PIT_I": 0.135,
+    "ATC_RAT_PIT_D": 0.0036,
+    "ATC_RAT_YAW_P": 0.15,
+    "ATC_RAT_YAW_I": 0.01
+   },
+   "failed": 0,
+   "settled_m_worst": 0.038,
+   "wobble_deg_worst": 0.213,
+   "rotor_W_mean": 126.466,
+   "servo_travel_deg_s_mean": 13.727
+  }
+ ]
+}
