@@ -32,12 +32,12 @@
    "id": "battery-mass",
    "quantity": "Battery mass",
    "unit": "g",
-   "low": 174,
-   "high": 190,
+   "low": 157,
+   "high": 177,
    "sets": [
     "STANDINS.battery-rail.battery.0"
    ],
-   "basis": "Retail listings of 4S packs of 1500 to 1550 mAh: 174, 178, 181, 184 and 190 g",
+   "basis": "Tattu R-Line V4 4S 1550 mAh 130C: five retailers list 167 g, most with ±10 g",
    "settle": "Weigh the battery with its leads",
    "steps": [
     "pod.py$",
@@ -60,12 +60,12 @@
    "id": "electronics-mass",
    "quantity": "Raspberry Pi and Navio2 mass",
    "unit": "g",
-   "low": 62,
-   "high": 76,
+   "low": 66,
+   "high": 75,
    "sets": [
     "STANDINS.tray.pi_navio.0"
    ],
-   "basis": "Listings: Navio2 23 g, Raspberry Pi 3B 40 to 45 g; up to 8 g for the card, spacers and header",
+   "basis": "Raspberry Pi 3B 40 to 42 g (two listings); Navio2 24 g bare and 32 g with its metal fixings, weighed by an owner; 1 g of card",
    "settle": "Weigh the stack as it will fly",
    "steps": [
     "pod.py$",
@@ -86,14 +86,14 @@
   },
   {
    "id": "esc-mass",
-   "quantity": "ESC mass, each",
+   "quantity": "ESC with its capacitor, each",
    "unit": "g",
-   "low": 5,
-   "high": 10,
+   "low": 6.4,
+   "high": 12.7,
    "sets": [
     "STANDINS.tilt-pod.esc.0"
    ],
-   "basis": "Listings of single 35 A ESCs: 4.4 g bare to 9.5 g with wires; none chosen yet",
+   "basis": "Listings of single 35 A ESCs: 4.4 g bare to 9.5 g with wires, none chosen yet; a 470 µF 35 V capacitor 2.0 to 2.7 g",
    "settle": "Choose the ESC",
    "steps": [
     "pod.py$",
@@ -114,12 +114,12 @@
    "id": "wiring-mass",
    "quantity": "Power module, servo supply, connector and leads",
    "unit": "g",
-   "low": 28,
-   "high": 50,
+   "low": 36,
+   "high": 59,
    "sets": [
     "STANDINS.tray.power_wiring.0"
    ],
-   "basis": "A guess: the parts are not listed one by one yet",
+   "basis": "Itemised in params.WIRING: module 17 g without leads (another make) to 28; ESC leads 10 to 17 g (18 or 16 AWG, 0.16 to 0.2 m); regulator 3 to 7; signal leads, solder and ties 3 to 7. The top is every worst case together",
    "settle": "List the parts and weigh them",
    "steps": [
     "pod.py$",
@@ -169,13 +169,13 @@
   {
    "id": "position-sensor-mass",
    "quantity": "Indoor position sensor mass",
-   "low": 2,
-   "high": 20,
+   "low": 5,
+   "high": 9,
    "sets": [
     "STANDINS.battery-rail.position_sensor.0"
    ],
-   "basis": "A guess: not chosen. From a small optical-flow and range board to a camera module",
-   "settle": "Choose it",
+   "basis": "MicoAir MTF-01: 4.5 g in several listings, 8 g in one; about 1 g of lead",
+   "settle": "Weigh it with its lead",
    "steps": [
     "pod.py$",
     "joint.py$",
@@ -329,6 +329,9 @@
   },
   {
    "id": "full-thrust",
+   "fixed_by": [
+    "--set rotors.max_thrust_N="
+   ],
    "quantity": "Full thrust per rotor",
    "unit": "N",
    "low": 6,
@@ -347,6 +350,9 @@
   },
   {
    "id": "rotor-inertia",
+   "fixed_by": [
+    "--set rotors.rotor_inertia_kg_m2="
+   ],
    "quantity": "Rotor inertia, and the gyroscopic moment it gives",
    "times": true,
    "low": 0.7,
@@ -381,6 +387,7 @@
     "strength.py",
     "craft.py",
     "bicopter/flights.py",
+    "corners.py",
     "balloon_flights.py"
    ],
    "worse": "high",
@@ -388,6 +395,9 @@
   },
   {
    "id": "rotor-lag",
+   "fixed_by": [
+    "--set rotors.motor_time_constant_s="
+   ],
    "quantity": "Time constant of the rotor's speed",
    "unit": "s",
    "low": 0.02,
@@ -408,6 +418,9 @@
   },
   {
    "id": "servo-speed",
+   "fixed_by": [
+    "--set tilt.rate_deg_s="
+   ],
    "quantity": "Servo speed under load",
    "unit": "°/s",
    "low": 300,
@@ -473,6 +486,7 @@
    "steps": [
     "craft.py",
     "bicopter/flights.py",
+    "corners.py",
     "balloon_flights.py"
    ],
    "worse": "high",
@@ -532,7 +546,29 @@
    "why": "more friction twists and bends the wire more at the leg"
   },
   {
+   "id": "side-stiffness",
+   "quantity": "The wire foot's sideways stiffness at the tip, over its vertical stiffness",
+   "unit": "",
+   "low": 0.5,
+   "high": 2.0,
+   "sets": [
+    "GEAR.side_stiffness"
+   ],
+   "basis": "Not calculated: the arc bends and twists across its plane, which an elastica in its plane does not give. The sideways force goes as its square root",
+   "settle": "Push a foot sideways with a spring scale",
+   "steps": [
+    "gear.py check",
+    "strength.py"
+   ],
+   "worse": "high",
+   "why": "a stiffer foot stops the drift with more force",
+   "times": true
+  },
+  {
    "id": "servo-backlash",
+   "fixed_by": [
+    "--set tilt.backlash_deg="
+   ],
    "quantity": "Free play of the servo's gears, at the pod",
    "unit": "°",
    "low": 0.2,
@@ -553,6 +589,9 @@
   },
   {
    "id": "servo-deadband",
+   "fixed_by": [
+    "--set tilt.deadband_deg="
+   ],
    "quantity": "The servo's own dead band",
    "unit": "°",
    "low": 0.0,
@@ -573,6 +612,9 @@
   },
   {
    "id": "servo-stall-error",
+   "fixed_by": [
+    "--set tilt.deadband_deg="
+   ],
    "quantity": "Error at which the servo gives its stall torque",
    "unit": "°",
    "low": 2.0,
@@ -594,6 +636,9 @@
   },
   {
    "id": "pivot-friction-ball",
+   "fixed_by": [
+    "--set tilt.deadband_deg="
+   ],
    "quantity": "Friction of the shielded ball bearings, at the axle's radius",
    "unit": "",
    "low": 0.001,

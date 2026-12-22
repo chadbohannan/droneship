@@ -477,7 +477,7 @@
     -21.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_r"
@@ -494,7 +494,7 @@
     -21.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_r"
@@ -511,7 +511,7 @@
     -47.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_r"
@@ -528,7 +528,7 @@
     -47.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_r"
@@ -558,11 +558,11 @@
   "params": {
    "center": [
     -40.0,
-    46.25,
+    45.75,
     -76.0
    ],
-   "length": 11.0,
-   "width": 11.5,
+   "length": 10.0,
+   "width": 10.5,
    "height": 52.0,
    "targets": [
     "bulkhead_r"
@@ -575,11 +575,11 @@
   "params": {
    "center": [
     40.0,
-    46.25,
+    45.75,
     -76.0
    ],
-   "length": 11.0,
-   "width": 11.5,
+   "length": 10.0,
+   "width": 10.5,
    "height": 52.0,
    "targets": [
     "bulkhead_r"
@@ -1074,7 +1074,7 @@
   "params": {
    "base": [
     -40.0,
-    46.5,
+    46.0,
     -103.0
    ],
    "axis": "Z",
@@ -1091,7 +1091,7 @@
   "params": {
    "base": [
     40.0,
-    46.5,
+    46.0,
     -103.0
    ],
    "axis": "Z",
@@ -1581,7 +1581,7 @@
     -21.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_l"
@@ -1598,7 +1598,7 @@
     -21.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_l"
@@ -1615,7 +1615,7 @@
     -47.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_l"
@@ -1632,7 +1632,7 @@
     -47.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_l"
@@ -1662,11 +1662,11 @@
   "params": {
    "center": [
     -40.0,
-    46.25,
+    45.75,
     -76.0
    ],
-   "length": 11.0,
-   "width": 11.5,
+   "length": 10.0,
+   "width": 10.5,
    "height": 52.0,
    "targets": [
     "bulkhead_l"
@@ -1679,11 +1679,11 @@
   "params": {
    "center": [
     40.0,
-    46.25,
+    45.75,
     -76.0
    ],
-   "length": 11.0,
-   "width": 11.5,
+   "length": 10.0,
+   "width": 10.5,
    "height": 52.0,
    "targets": [
     "bulkhead_l"
@@ -2178,7 +2178,7 @@
   "params": {
    "base": [
     -40.0,
-    46.5,
+    46.0,
     -103.0
    ],
    "axis": "Z",
@@ -2195,7 +2195,7 @@
   "params": {
    "base": [
     40.0,
-    46.5,
+    46.0,
     -103.0
    ],
    "axis": "Z",
@@ -2274,7 +2274,7 @@
     39.5,
     -43.0
    ],
-   "length": 90.0,
+   "length": 86.0,
    "width": 3.0,
    "height": 20.0,
    "body_name": "hardware_r"
@@ -2288,7 +2288,7 @@
     -39.5,
     -43.0
    ],
-   "length": 90.0,
+   "length": 86.0,
    "width": 3.0,
    "height": 20.0,
    "body_name": "hardware_l"
@@ -2340,7 +2340,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_hardware_r",
-   "density_g_cm3": 0.5555555555555556
+   "density_g_cm3": 0.5813953488372093
   }
  },
  {
@@ -2354,7 +2354,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_hardware_l",
-   "density_g_cm3": 0.5555555555555556
+   "density_g_cm3": 0.5813953488372093
   }
  },
  {

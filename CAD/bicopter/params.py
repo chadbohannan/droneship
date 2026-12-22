@@ -40,21 +40,26 @@ FLIGHT = {
     "body_CdA_m2": 0.010,
 }
 # The flight controllers' tune. TUNE_AP: ArduPilot parameters over its copter defaults and sim/bicopter/bicopter.parm
-# (sim/bicopter/flights.py writes them to a parm file); these are ArduCopter 4.7's defaults, which roll by thrust
-# difference and pitch and yaw by tilt. TUNE_HOLD and TUNE_LAND: gains over sim/bicopter/balloon_control.py's and
+# (sim/bicopter/flights.py writes them to a parm file); ArduCopter 4.7's defaults but for roll D and yaw (firmware 0.0036; 0.18 and 0.018). It rolls by thrust
+# difference, and pitches and yaws by tilt. TUNE_HOLD and TUNE_LAND: gains over sim/bicopter/balloon_control.py's and
 # balloon_loss.py's GAINS, for the hold under the balloon and the landing after a burst; listed as those files set them.
-# ATC_RAT_RLL_D: stock 0.0036 diverged in roll at a 0.08 s rotor time constant; 0.007 still did, 0.010 and up thrashed the rotors
-# at 0.02 s (400-570 W against 120). 0.0085 is the middle of the window that flies at both ends (flight-control/1)
+# ATC_RAT_YAW_P and _I: half the 0.3 and 0.02 that SITL's copter.parm sets and earlier iterations flew. Yaw is made by the tilt
+# servos, and at 0.3 their free play, or weak rotors, lose the craft with slow actuators. 0.25 still lost one corner of the actuator
+# estimates; 0.20 lost none (flight-control/2)
+# ATC_RAT_RLL_D: at yaw 0.15, 0.002 to 0.007 flew the seven hardest corners and 0.0075 thrashed a fast 10 N rotor (380-630 W against
+# 100). Lower values leave less room in yaw: the firmware's 0.0036 lost the slow, weak, loose corner at yaw 0.18, where 0.006 did not
 TUNE_AP = {"ATC_ANG_RLL_P": 4.5, "ATC_ANG_PIT_P": 4.5,
-           "ATC_RAT_RLL_P": 0.135, "ATC_RAT_RLL_I": 0.135, "ATC_RAT_RLL_D": 0.0085,
+           "ATC_RAT_RLL_P": 0.135, "ATC_RAT_RLL_I": 0.135, "ATC_RAT_RLL_D": 0.006,
            "ATC_RAT_PIT_P": 0.135, "ATC_RAT_PIT_I": 0.135, "ATC_RAT_PIT_D": 0.0036,
-           "ATC_RAT_YAW_P": 0.3, "ATC_RAT_YAW_I": 0.02}
+           "ATC_RAT_YAW_P": 0.15, "ATC_RAT_YAW_I": 0.01}
 TUNE_HOLD = {"pos": 0.25, "vel": 0.8, "yaw": 0.8, "yaw_rate": 2.0, "roll_damp": 0.12}
 # brake: stock 1.2 left the empty craft crossing at 0.6-0.9 m/s when it landed from a sideways burst with a 300 °/s servo;
 # 2.0 lands it at 0.43 (limit 0.5). servo_rate: the speed the landing controller reckons its pods swing at, the low end of
 # servo-speed, so that it puts thrust along where a pod points while it swings (flight-control/1)
 TUNE_LAND = {"roll": 7.0, "pitch": 6.0, "damp": 0.8, "yaw_rate": 4.0, "yaw": 1.0, "brake": 2.0, "brake_i": 0.6, "servo_rate": 300.0}
-LOADS = {"gyro_Nmm": 130.0, "lip_share": 0.56, "touchdown_m_s": 1.0, "landing_kg": 0.88}  # gyroscopic moment of tilting at 600°/s at hover speed (wiki, Bicopter Design: Loads); thrust on the duct's lip
+# Landing after a balloon burst (owner, 2026-12-21): 0.6 m/s down and 0.45 m/s sideways, about 1.7 times the worst descent simulated with
+# the balloon (0.35 m/s) and the worst drift outside the joint-play corner (0.43 m/s); balloon_loss.LIMITS holds the controller to them
+LOADS = {"gyro_Nmm": 130.0, "lip_share": 0.56, "touchdown_m_s": 0.6, "side_m_s": 0.45, "landing_kg": 0.88}  # gyroscopic moment of tilting at 600°/s at hover speed (wiki, Bicopter Design: Loads); thrust on the duct's lip
 # Every printed part is ABS (owner's decision, 2026-12-16). UltiMaker ABS, printed pieces: stiffness 1962 MPa flat, 1699 upright;
 # break 33.9 MPa along the layers, 19.0 across. Stress limits are half of those (wiki, Bicopter Airframe: PETG or ABS)
 PRINT = {"density_g_cm3": 1.10, "E_MPa": 1950.0, "poisson": 0.35, "break_along_MPa": 33.9, "break_across_MPa": 19.0}   # printed solid
@@ -129,11 +134,11 @@ BULKHEAD = {
     "window_gap": 0.3, "coupling_gap": 0.65, "bolt_hole_r": 1.4,
     "socket_r": 7.5, "socket_l": 6.0, "tube_gap": 0.1,       # the tie tube's socket, inboard, bonded
     "rail_z": (-21.0, -50.0, -98.5), "side_x": 42.0, "top_x": (-25.0, 15.5), "mid_x": -4.75,
-    "tray_holes": ((-25.0, -21.0), (15.5, -21.0), (-40.0, -47.0), (40.0, -47.0)), "node_r": 3.8,   # the upper two right under the joint
+    "tray_holes": ((-25.0, -21.0), (15.5, -21.0), (-40.0, -47.0), (40.0, -47.0)), "node_r": 4.5,   # the upper two right under the joint
     # legs: a column outboard of each lower corner, holding a wire foot in a blind hole drilled up from below (gear/gear.py). It reaches
     # up to just under the enclosure's lower screw, so that the wire's moment, out of the plate's plane, goes up the column and not
     # through the thin truss (boom/7)
-    "foot_x": 40.0, "foot": (11.0, 11.0, 52.0),   # airframe/9: 8 x 8 bent to 37.7 MPa at the root (G6); 11 gives 14.5
+    "foot_x": 40.0, "foot": (10.0, 10.0, 52.0),   # airframe/11: under the 0.6 m/s landing, 10 gives 12.4 MPa at the root (G6) and 9.5 fails with friction 0.8
     "foot_hole_r": 1.3,
     "floor_tie": True,      # the battery floor is bolted along both bottom rails and ties them across: strength.py holds them in y
 }
@@ -150,7 +155,7 @@ TRAY = {
     "brace": False,                     # diagonals in each side, from the upper bosses down to the floor's corners
     "corner_pad": (32.0, 22.0, 0.0),   # from |x|, from |y|, thickness of a pad under each corner (battery-rail/6 tried 1 mm; the thicker floor does more)
     "boss_to_wall": True,   # battery-rail/6: the lower bosses, alone on the 1 mm floor, reached 21 MPa where the legs' moment comes in
-    "boss_r": 3.5, "boss_l": 6.0, "insert_r": 1.6, "insert_l": 5.0, "side_gap": 0.2,
+    "boss_r": 4.2, "boss_l": 6.0, "insert_r": 1.6, "insert_l": 5.0, "side_gap": 0.2,
     "standoff_r": 2.5, "pilot_r": 1.1,
     # [(x range, y range)] cut from the floor: its middle, under the wiring, which is strapped across it. Bays beside it (tray/6) and
     # forward of the Pi's standoffs put 20-27 MPa at their corners once the floor's landing loads were in the model (battery-rail/6)
@@ -182,7 +187,8 @@ GEAR = {
     # music wire, ASTM A228: least tensile strength at 2.0 mm, scaled by d^-0.145 (Shigley, Table 10-4); a static bend may reach 0.78 of it
     # (Shigley, torsion springs: Sy = 0.78 Sut for music wire; applied so in a Purdue ME 354 exam solution, textbook page not rechecked)
     "Sut_MPa_2mm": 1950.0, "Sut_exp": 0.145, "bend_share": 0.78,
-    "floor_mu": 0.5,        # friction at the tip, sideways, while the craft slides at touchdown
+    "floor_mu": 0.5,        # friction at the tip, sideways, while the craft slides at touchdown: the most the floor can give
+    "side_stiffness": 1.0,  # the arc's sideways stiffness at the tip over its vertical one; an estimate (estimates.json)
 }
 
 # v3 duct (CAD/quad/ducted-motor-mount/gen_ducted_mount.V3)
@@ -193,6 +199,14 @@ duct_z = 17.5
 mass_limit = 600.0              # R0 (580 g target; 600 g allowed while the layout settles)
 com_below_axis = (30.0, 50.0)   # R7
 
+# What the "power_wiring" stand-in is made of, 45.8 g (sources and doubts: wiki, Bicopter Airframe, Mass). Totals are plain numbers
+# below, as `tool ranges` varies them:
+#   26.0  Emlid's Navio2 power module with its XT60s: one owner's weighing
+#   10.8  four ESC leads of 0.18 m, 18 AWG silicone at 15 g/m (16 AWG: 21), for 30 A bursts and 13.5 A in the powered landing
+#    4.0  regulator, 4S to 8.2 V, 3.3 A, for the servos (Pololu D30V33MAS); weight not published, judged by its 23 x 30 mm board
+#    5.0  ESC signal leads 2, regulator leads 1, solder, sleeves and ties 2: estimated
+# The capacitors, 2.7 g each (470 uF 35 V, 10 x 20 mm; listings 2.0 and 2.7 g), are weighed with the ESCs, in the pods.
+
 # Stand-in bodies: name -> (mass g, centre [x, y, z], size [x, y, z]), right side for the paired parts.
 # Masses are estimates (estimates.json) or the designed parts'. The simulator flies these too: craft.py weighs the same parts as airframe/check.py layout.
 STANDINS = {
@@ -201,7 +215,7 @@ STANDINS = {
     "tilt-pod": {"motor_prop": (38.5, [0, 0, 15.5], None),  # duct (DUCT_MASS) added by the generator
                  # tilt-pod/pod.py's beam, seat, spokes and boss (5.5 cm³) with 4.1 g of M3 screws and nuts; a box round the beam
                  "beam": (5.5 * PRINT["density_g_cm3"] + 4.1, [0, -28, 0], [7, 62, 11]),
-                 "esc": (8.0, [3.1, 31, -0.5], [5, 30, 10]),  # on edge against the outboard spoke
+                 "esc": (10.7, [3.1, 31, -0.5], [5, 30, 10]),  # on edge against the outboard spoke; 8 g and a 2.7 g capacitor, which is not drawn
                  "axle": (4.9, [0, -59.25, 0], None)},  # 4 mm steel, 51.5 mm: from the beam through both bearings into the coupling
     "tilt-joint": {"joint_block": (11.5, [-4.75, wall_y + 15 - servo_in / 2, 0], [39.5, 40.7, 28]),  # box round joint.py's block; standin.json only
                    "bearing_in": (1.0, [0, wall_y + 22 - servo_in, 0], [10.3, 4, 10.3]), "bearing_out": (1.0, [0, wall_y + 34 - servo_in, 0], [10.3, 4, 10.3]),
@@ -216,14 +230,14 @@ STANDINS = {
     # the bulkheads themselves are boom/bulkhead.py's
     "boom": {"boom": (7.3, [0, 0, 14.0], None),  # glass-fibre tube 10 × 1 mm through the bulkhead tops, y ±(wall_y + 3)
              # bolts and inserts (housings, servos, tray, floor, bars), about 16 M2–M2.5, spread on the bulkheads
-             "hardware_r": (3.0, [0, wall_y + 1.5, -43], [90, 3, 20]), "hardware_l": (3.0, [0, -wall_y - 1.5, -43], [90, 3, 20])},
+             "hardware_r": (3.0, [0, wall_y + 1.5, -43], [86, 3, 20]), "hardware_l": (3.0, [0, -wall_y - 1.5, -43], [86, 3, 20])},
     "tray": {"tray": (12.0, [0, 0, -32.5], [90, 76, 35]),  # lid (structural) and floor; the bulkheads are its sides
              "pi_navio": (69.0, [0, 0, -29], [85, 56, 27]),  # Navio2 on top, near the tilt axis (R8)
-             "power_wiring": (35.0, [0, 0, -47], [60, 42, 6]),   # between the Pi's standoffs
+             "power_wiring": (45.8, [0, 0, -47], [60, 42, 6]),   # between the Pi's standoffs
              "receiver": (5.0, [37.0, 0, -47.5], [12, 20, 5])},  # inside the fore wall
-    "battery-rail": {"position_sensor": (8.0, [0, 0, -100], [30, 20, 6]),  # looks down from under the floor, for R17; not chosen, mass a guess
+    "battery-rail": {"position_sensor": (5.5, [0, 0, -104.5], [30, 18, 15]),  # looks down from under the floor, for R17: MicoAir MTF-01 optical flow and range, 4.5 g and a 1 g lead
                      # the floor and the fore web are battery-rail/bay.py's; the battery slides out aft, strapped
-                     "battery": (180.0, [0, 0, -80], [75, 35, 30])},
+                     "battery": (167.0, [0, 0, -80], [76, 38, 30])},
     # the gear is gear/gear.py's
 }
 COMPASS = "pi_navio"

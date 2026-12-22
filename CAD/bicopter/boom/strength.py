@@ -79,6 +79,11 @@ def foot_load():
     return r["force_N"], r["moment_Nmm"] / r["force_N"], GR.G["R"] - r["travel_mm"]
 
 
+def side_load():
+    """The sideways force at one tip in that landing (gear.py, side_force)."""
+    return max(GR.landing()[0].values(), key=lambda r: r["force_N"])["side_N"]
+
+
 def landing_N():
     """The floor's push on this bulkhead's two feet together."""
     return 2 * foot_load()[0]
@@ -86,15 +91,15 @@ def landing_N():
 
 def foot_cases():
     """Unit landing cases on this bulkhead's two feet, each loading the leg's hole as the wire does: "land" the floor's push at the
-    tip, "slide_x" and "slide_y" floor friction of μ × push at the tip along x and y. Each tip force becomes, at the hole, its
+    tip, "slide_x" and "slide_y" the sideways force at the tip (gear.py, side_force) along x and y. Each tip force becomes, at the hole, its
     resultant (vertical at the hole's end, horizontal at the mouth) and its moment about the mouth, as opposite horizontal forces
     at the mouth and the hole's end (the twist about the hole is left to the glue)."""
     F, arm, drop = foot_load()
     a, L, y0 = GR.turn(), GR.G["socket_l"], GR.socket()[1]
     mouth = lambda x: {"cylinder": [x, y0, B["foot_hole_r"] + 0.05], "z": [B["bottom"] - 0.01, B["bottom"] + 2.0]}  # noqa: E731
     end = lambda x: {"cylinder": [x, y0, B["foot_hole_r"] + 0.05], "z": [B["bottom"] + L - 2.0, B["bottom"] + L + 0.6]}  # noqa: E731
-    out = {}
-    for name, force in (("land", (0.0, 0.0, F)), ("slide_x", (GR.G["floor_mu"] * F, 0.0, 0.0)), ("slide_y", (0.0, GR.G["floor_mu"] * F, 0.0))):
+    out, S = {}, side_load()
+    for name, force in (("land", (0.0, 0.0, F)), ("slide_x", (S, 0.0, 0.0)), ("slide_y", (0.0, S, 0.0))):
         loads = []
         for sx in (-1, 1):
             x = sx * B["foot_x"]

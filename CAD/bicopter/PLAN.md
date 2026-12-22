@@ -66,7 +66,7 @@ Fixed for this craft. Changing one is the person's decision.
 
 ### Assumed until chosen
 
-- **Position source for R17.** The external GPS was dropped on 2026-12-15. An 8 g sensor under the battery floor holds its place (`position_sensor`, 2–20 g). Optical flow with a rangefinder works to about 3 m above the floor; higher flight needs something else, such as beacons or cameras.
+- **Position source for R17.** The external GPS was dropped on 2026-12-15. An optical-flow and range sensor of about 5.5 g with its lead (MicoAir MTF-01 assumed) sits under the battery floor (`position_sensor`). Optical flow with a rangefinder works to about 3 m above the floor; higher flight needs something else, such as beacons or cameras.
 
 `requirements.json` also checks two things that no requirement here asks for: a downwash keep-out below each duct (`craft-wash`) and a 1 mm minimum gap (`craft-gap`).
 

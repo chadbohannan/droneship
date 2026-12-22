@@ -11,7 +11,7 @@ report tools' form (tool, inputs with sha256, created) and, for --out in an iter
       level, the gap between each body and the body that carries it (params.ATTACH) and the volume any two
       non-pod bodies share, other than a body and its carrier. undeclared_overlap_mm3 is what any two bodies of the
       craft share, within a part too, beyond params.OVERLAP_ALLOWED; `allowances` lists what that and CLEARANCE_EXEMPT let pass.
-      --figures DIR adds snapshots of the assembly (from the right, along x; and iso)
+      --figures DIR adds snapshots of the assembly: level from iso, right (along x), front (along the tilt axis), top and bottom; tilted 45° from iso and front
 """
 import argparse
 import json
@@ -187,7 +187,7 @@ def cmd_layout(a):
                       for n, z in P.PLACEMENTS["tilt-pod"]]
             if a.figures and tilt in (0, 45):
                 (t / f"place{tilt:+.0f}.json").write_text(json.dumps(script))
-                for view in ("right", "iso"):
+                for view in (("iso", "right", "front", "top", "bottom") if tilt == 0 else ("iso", "front")):  # every face level; tilted, the side shows the tilt
                     png = Path(a.figures) / f"layout_tilt{tilt:+.0f}_{view}.png"
                     cad.snapshot(png, t / f"place{tilt:+.0f}.json", view, (1400, 900))
                     evidence.write(f"{png}.json", "CAD/bicopter/airframe/check.py layout", made_from(files), view=view, tilt_deg=tilt)
@@ -272,7 +272,7 @@ def main():
     p = sub.add_parser("layout")
     p.add_argument("--part", action="append", default=[], help="NAME=SCRIPT instead of params.PARTS's")
     p.add_argument("--out", required=True)
-    p.add_argument("--figures", help="folder for right and iso snapshots at 0° and 45° tilt")
+    p.add_argument("--figures", help="folder for the assembly snapshots (level: iso, right, front, top, bottom; 45° tilt: iso, front)")
     p.set_defaults(fn=cmd_layout)
     a = ap.parse_args()
     a.fn(a)

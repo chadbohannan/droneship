@@ -394,8 +394,8 @@
     0.0,
     -80.0
    ],
-   "length": 75.0,
-   "width": 35.0,
+   "length": 76.0,
+   "width": 38.0,
    "height": 30.0,
    "body_name": "battery"
   }
@@ -406,11 +406,11 @@
    "center": [
     0.0,
     0.0,
-    -103.0
+    -107.5
    ],
    "length": 30.0,
-   "width": 20.0,
-   "height": 6.0,
+   "width": 18.0,
+   "height": 15.0,
    "body_name": "position_sensor"
   }
  },
@@ -446,7 +446,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_battery",
-   "density_g_cm3": 2.285714285714286
+   "density_g_cm3": 1.9275161588180982
   }
  },
  {
@@ -460,7 +460,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_position_sensor",
-   "density_g_cm3": 2.2222222222222223
+   "density_g_cm3": 0.6790123456790124
   }
  },
  {

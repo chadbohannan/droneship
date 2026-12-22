@@ -218,9 +218,9 @@
    ]
   },
   {
-   "name": "wire 22% weaker than the standard's least",
+   "name": "wire half as strong as the standard's least",
    "set": {
-    "GEAR.Sut_MPa_2mm": "1530"
+    "GEAR.Sut_MPa_2mm": "960"
    },
    "must_fail": [
     "G1"
@@ -267,9 +267,9 @@
    ]
   },
   {
-   "name": "legs 10.4 mm square",
+   "name": "legs 8.9 mm square",
    "set": {
-    "BULKHEAD.foot": "(10.4, 10.4, 52.0)"
+    "BULKHEAD.foot": "(8.9, 8.9, 52.0)"
    },
    "must_fail": [
     "G6"
@@ -279,9 +279,9 @@
    ]
   },
   {
-   "name": "hole 1 mm shorter",
+   "name": "hole 5 mm shorter",
    "set": {
-    "GEAR.socket_l": "20.0"
+    "GEAR.socket_l": "16.0"
    },
    "must_fail": [
     "G7"
@@ -343,12 +343,13 @@
    ]
   },
   {
-   "name": "touchdown at 1.2 m/s",
+   "name": "touchdown at 1.75 m/s",
    "set": {
-    "LOADS.touchdown_m_s": "1.2"
+    "LOADS.touchdown_m_s": "1.75"
    },
    "must_fail": [
     "F3",
+    "F7",
     "F9",
     "F11"
    ],
@@ -357,9 +358,9 @@
    ]
   },
   {
-   "name": "touchdown at 2.1 m/s",
+   "name": "touchdown at 2.6 m/s",
    "set": {
-    "LOADS.touchdown_m_s": "2.1"
+    "LOADS.touchdown_m_s": "2.6"
    },
    "must_fail": [
     "F8",
@@ -375,32 +376,19 @@
     "LOADS.touchdown_m_s": "2.7"
    },
    "must_fail": [
-    "F4",
-    "F5"
+    "F4"
    ],
    "steps": [
     "battery-rail/strength.py"
    ]
   },
   {
-   "name": "touchdown at 5.4 m/s",
+   "name": "touchdown at 6.6 m/s",
    "set": {
-    "LOADS.touchdown_m_s": "5.4"
+    "LOADS.touchdown_m_s": "6.6"
    },
    "must_fail": [
     "F6"
-   ],
-   "steps": [
-    "battery-rail/strength.py"
-   ]
-  },
-  {
-   "name": "floor friction 0.65",
-   "set": {
-    "GEAR.floor_mu": "0.65"
-   },
-   "must_fail": [
-    "F7"
    ],
    "steps": [
     "battery-rail/strength.py"
@@ -413,6 +401,18 @@
    },
    "must_fail": [
     "F12"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 3.15 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "3.15"
+   },
+   "must_fail": [
+    "F5"
    ],
    "steps": [
     "battery-rail/strength.py"

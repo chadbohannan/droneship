@@ -13,8 +13,9 @@ rolled onto one side's two; pitched onto the fore or aft two; on one corner. In 
 stop only an effective mass, 1 / (1/m + d²/I) for the contact at d from the centre of mass. Each foot then stores its share of that
 mass's kinetic energy and of the work its weight does over the travel. The arc is solved as an elastica (large deflection, inextensible),
 clamped at the hole, with the floor's push vertical at the tip; a 15 to 20 mm travel on a 60 mm radius is too far for the linear formula.
-The craft sliding sideways at touchdown (balloon_loss.py allows 0.5 m/s) adds floor friction across the arc's plane at the tip, which
-twists and bends the wire at the leg: the stress is the equivalent of bending and torsion together. The leg is a column printed flat
+The craft drifting sideways at touchdown (LOADS.side_m_s) pushes the tip across the arc's plane. The foot stops its share of that
+drift's energy as a spring, of the arc's stiffness for small loads times GEAR.side_stiffness, and the floor can give no more than
+friction (GEAR.floor_mu) times its push: the smaller force acts. It twists and bends the wire at the leg: the stress is the equivalent of bending and torsion together. The leg is a column printed flat
 (along the layers); its bending at the root of the hole and the bearing of the wire on the hole's wall are worked out by hand.
 Not modelled: the bulkhead's own give (which lowers the force), the glue's grip against twisting, the wire's fatigue.
 """
@@ -143,22 +144,28 @@ def land(mass, feet, step=0.25):
             return F, rise, M
 
 
-def wire_stress(F, M):
+def side_force(F, mass, feet):
+    """Sideways force at one tip (N): the drift stopped by the arc as a spring, or the floor's friction if that is less."""
+    k = 1.0 / arc(1.0)[0] * G["side_stiffness"] * 1000          # N/m
+    return min(G["floor_mu"] * F, P.LOADS["side_m_s"] * math.sqrt(k * mass / feet))
+
+
+def wire_stress(F, M, S):
     """Equivalent stress at the hole, MPa: the in-plane moment with floor friction across the plane at the tip, which bends the wire
     about a second axis and twists it, each by friction × R (the tip is R out and R down from the hole)."""
     d, R = G["wire_d"], G["R"]
-    side = G["floor_mu"] * F * R
+    side = S * R
     bend = math.hypot(M, side)
     return 32 / (math.pi * d ** 3) * math.sqrt(bend ** 2 + 0.75 * side ** 2)
 
 
-def leg(F, M):
+def leg(F, M, S):
     """(bending stress at the leg's root, MPa; bearing of the wire on the hole's wall, MPa). The column is the leg's square section
     less the hole; the moment is the wire's at the hole, with friction's across it, and the floor's push acting off the plate's
     middle. The bearing is the moment carried as a couple over the hole's length, as a triangle of pressure each end."""
     fx, fy, _ = B["foot"]
     hole = B["foot_hole_r"]
-    side = G["floor_mu"] * F * G["R"]
+    side = S * G["R"]
     off = socket()[1] - (B["in"] + B["t_low"] / 2)
     Ix = fx * fy ** 3 / 12 - math.pi * hole ** 4 / 4
     Iy = fy * fx ** 3 / 12 - math.pi * hole ** 4 / 4
@@ -175,9 +182,10 @@ def landing():
     out = {}
     for name, (mass, feet, side) in cases().items():
         F, rise, M = land(mass, feet)
-        s = wire_stress(F, M)
-        lg, br = leg(F, M)
-        out[name] = dict(mass_kg=mass, feet=feet, force_N=F, travel_mm=rise, moment_Nmm=M, wire_MPa=s, wire_use=s / allow,
+        S = side_force(F, mass, feet)
+        s = wire_stress(F, M, S)
+        lg, br = leg(F, M, S)
+        out[name] = dict(mass_kg=mass, feet=feet, force_N=F, side_N=S, travel_mm=rise, moment_Nmm=M, wire_MPa=s, wire_use=s / allow,
                          bulkhead_N=F * side, leg_MPa=lg, bearing_MPa=br)
     return out, sut, allow
 

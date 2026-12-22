@@ -477,7 +477,7 @@
     -21.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_r"
@@ -494,7 +494,7 @@
     -21.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_r"
@@ -511,7 +511,7 @@
     -47.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_r"
@@ -528,7 +528,7 @@
     -47.0
    ],
    "axis": "Y",
-   "radius": 3.8,
+   "radius": 4.5,
    "height": 3.0,
    "targets": [
     "bulkhead_r"
@@ -558,11 +558,11 @@
   "params": {
    "center": [
     -40.0,
-    46.25,
+    45.75,
     -76.0
    ],
-   "length": 11.0,
-   "width": 11.5,
+   "length": 10.0,
+   "width": 10.5,
    "height": 52.0,
    "targets": [
     "bulkhead_r"
@@ -575,11 +575,11 @@
   "params": {
    "center": [
     40.0,
-    46.25,
+    45.75,
     -76.0
    ],
-   "length": 11.0,
-   "width": 11.5,
+   "length": 10.0,
+   "width": 10.5,
    "height": 52.0,
    "targets": [
     "bulkhead_r"
@@ -1074,7 +1074,7 @@
   "params": {
    "base": [
     -40.0,
-    46.5,
+    46.0,
     -103.0
    ],
    "axis": "Z",
@@ -1091,7 +1091,7 @@
   "params": {
    "base": [
     40.0,
-    46.5,
+    46.0,
     -103.0
    ],
    "axis": "Z",
