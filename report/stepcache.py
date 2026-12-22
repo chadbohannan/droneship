@@ -26,7 +26,7 @@ from common import RECORD_KEEPING
 TRACE = Path(__file__).resolve().parent / "trace"
 SKIP = ("__pycache__",)
 UNCOUNTED = {f"report/{n}.py" for n in RECORD_KEEPING}   # they keep records or say when work runs (common.py): an edit leaves cached steps current
-PARAMS = ("CAD/bicopter/params.py",)   # parameter modules: a step is held to the values of the names it reads, not the whole file
+PARAMS = "CAD/*/params.py"   # each project's parameter module: a step is held to the values of the names it reads, not the whole file
 ENV = ("SOLIDCRAFT_CLI", "DRONESHIP_TRIAL")  # what of the environment a step's result can depend on, beyond its files
 
 
@@ -121,7 +121,7 @@ def run(home, root, step, argv, env):
         # change to it (params.py) would hit the old entry. The empty prefix hides any __pycache__ already in the copy.
         run_env = {**env, "DRONESHIP_TRACE": t.name, "PYTHONPATH": os.pathsep.join(filter(None, [str(TRACE), env.get("PYTHONPATH")])),
                    "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPYCACHEPREFIX": tempfile.mkdtemp(prefix="nopyc-"),
-                   "DRONESHIP_PARAMS": os.pathsep.join(str(root / p) for p in PARAMS)}
+                   "DRONESHIP_PARAMS": os.pathsep.join(str(p) for p in sorted(root.glob(PARAMS)))}
         began = time.time()   # a file time that trails the clock only counts a file as read: a miss, never a wrong hit
         r = jobs.run(argv, kind="step", cwd=root, env=run_env, merge=True)   # a step job of the machine's scheduler
         lines = [ln.rstrip("\n") for ln in t if len(ln) > 2]

@@ -1673,6 +1673,18 @@ class Speed(unittest.TestCase):
             self.assertIsNotNone(t())
             self.assertIsNone(run()[0])
 
+    def test_every_projects_params_is_held_to_values(self):
+        import stepcache
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as home:
+            prm = Path(a, "CAD/quad/params.py")                    # another project's, found by the same rule
+            prm.parent.mkdir(parents=True)
+            prm.write_text("ARM = {'len': 0.1, 'wall': 1.0}\n")
+            Path(a, "s.py").write_text("import sys\nsys.path.insert(0, 'CAD/quad')\nimport params as P\nP.ARM['len']\n")
+            run = lambda: stepcache.run(home, a, "python3 s.py", [sys.executable, "s.py"], {**os.environ})[0]  # noqa: E731
+            self.assertIsNotNone(run())
+            prm.write_text(prm.read_text().replace("1.0", "1.2"))  # a value the step does not read
+            self.assertIsNone(run())
+
     def test_a_file_another_program_writes_and_the_step_reads_is_an_output(self):
         import stepcache
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as home:
