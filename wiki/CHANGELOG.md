@@ -2,6 +2,9 @@
 
 ## 2026-12-21 — Bought parts listed, and a corner that depends on the mesh
 
+- CLAUDE.md made project-neutral; the bicopter's decisions to keep moved to `CAD/bicopter/PLAN.md`, so each craft carries its own.
+- `cad-tooling/design-iteration-store.md`: shared items in `CAD/common/library.py`, taken by each craft with `use()`; why estimates stay per project.
+- `cad-tooling/design-iteration-store.md`: the step cache finds every project's `params.py` by name, first step toward several craft.
 - `cad-tooling/design-iteration-store.md`: one catalogue of physical items and software (components.py) checked against the CAD bodies and git; the stale "joint block" print it found.
 - 2026-12-21 design-iteration-store: the step cache holds steps to the parameter values they read; FEM unit-load solutions kept; record-keeping modules leave the cache current
 - `cad-tooling/design-iteration-store.md`: open items read as questions and answers; the part page's completion pill; runs are out of date only by files their steps read; the airflow figure drawn from the mesh's walls.
