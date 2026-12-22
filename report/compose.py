@@ -465,9 +465,7 @@ def block(d, b, anchors):
         d.table(b["columns"], [[d.inline(c) for c in r] for r in b["rows"]], b.get("caption"))
     elif t == "open":
         d.heading(b.get("heading", "Left open, and answered"))
-        d.table(["", "Item", "For"],
-                [[badge(i.get("status") or i.get("kind", "")), (d.inline(i["text"]) if i.get("text") else d.inline(i.get("how", "")) + f'<div class="src">answers {html.escape(str(i.get("from")))}</div>'),
-                  html.escape(i.get("part") or "")] for i in b["items"]])
+        open_tables(d, b["items"])
     elif t == "assumptions":
         d.heading(b.get("heading", "Assumptions and estimates"))
         d.table(["Quantity", "Value", "Status", "Source"],
@@ -475,6 +473,28 @@ def block(d, b, anchors):
                  for a in b["items"]])
     if anchors:
         d.parts[start:] = [f'<div id="{html.escape(b["key"])}">' + "".join(d.parts[start:]) + "</div>"]
+
+
+def open_tables(d, items):
+    """An open block as two tables: what this iteration answered (the question, then what was done), and what it leaves open
+    (items it carries and new ones). Each answer shows the item it answers, found back through carried answers ("origin"),
+    with the iteration that raised it and how many have carried it, so a reader never has to follow an id."""
+    def question(i):
+        o = i.get("origin")
+        if "from" not in i:
+            return d.inline(i["text"]) + (f'<div class="src">owed by {html.escape(i["part"])}</div>' if i.get("part") else "")
+        if not o:
+            return f'<span class="src">item {html.escape(str(i["from"]))}, not found</span>'
+        age = o["carried"] + (i.get("status") == "carried")
+        since = f'raised in {html.escape(o["raised"])}' + (f", carried {age} time{'s' * (age != 1)}" if age else "")
+        return d.inline(o["text"] or "") + f'<div class="src">{badge(o["kind"] or "")} {since}</div>'
+    done = [i for i in items if "from" in i and i.get("status") != "carried"]
+    left = [i for i in items if "from" not in i or i.get("status") == "carried"]
+    if done:
+        d.table(["Answered here", "Item", "What was done"], [[badge(i.get("status", "")), question(i), d.inline(i.get("how", ""))] for i in done])
+    if left:
+        d.table(["Still open", "Item", "Note"],
+                [[badge("carried" if "from" in i else i.get("kind", "")), question(i), d.inline(i.get("how", "")) if "from" in i else "new"] for i in left])
 
 
 AUDIT = ("the checks differ from",)  # warnings that go with the detail rather than the decision
@@ -541,10 +561,12 @@ def render(d, rep, crit, lock_data, rows, review, prov, rebuild, review_where, a
             for v in grid:
                 d.figure(v["path"], v["caption"])
             P("</div>")
-        for v in (v for v in vs if v.get("section")):   # a view with its own section, full width below the grid
-            d.heading(v["section"])
-            P('<div class="view-wide">')
-            d.figure(v["path"], v["caption"])
+        for sec in dict.fromkeys(v["section"] for v in vs if v.get("section")):   # views with a section of their own, below the grid:
+            these = [v for v in vs if v.get("section") == sec]                    # one full width, several two to a row
+            d.heading(sec)
+            P('<div class="view-wide">' if len(these) == 1 else '<div class="views">')
+            for v in these:
+                d.figure(v["path"], v["caption"])
             P("</div>")
     folded = []  # author blocks that hold bulk detail, shown in a folded section
     for b in rep["blocks"]:

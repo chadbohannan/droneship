@@ -6,24 +6,44 @@
    "caption": "The craft from above, fore and to one side, pods level"
   },
   {
-   "path": "results/layout/layout_tilt+45_right.png",
-   "caption": "The craft end-on, along the fore-aft axis, pods tilted 45°"
-  },
-  {
-   "path": "results/layout/layout_tilt+45_iso.png",
-   "caption": "From above, pods tilted 45°"
+   "path": "results/layout/layout_tilt+0_front.png",
+   "caption": "Side view, along the tilt axis, pods level"
   },
   {
    "path": "results/layout/layout_tilt+0_right.png",
    "caption": "End-on, along the fore-aft axis, pods level"
   },
   {
-   "path": "results/layout/layout_wash_level_right.png",
-   "caption": "Each duct's downwash keep-out (blue) end-on, pods level: parts inside it red, excused ones orange"
+   "path": "results/layout/layout_tilt+0_top.png",
+   "caption": "From above, pods level"
   },
   {
-   "path": "results/layout/layout_wash_worst_front.png",
-   "caption": "The keep-out along the tilt axis, at the tilt that puts most inside it"
+   "path": "results/layout/layout_tilt+0_bottom.png",
+   "caption": "From below: battery bay, feet and position sensor"
+  },
+  {
+   "path": "results/layout/layout_tilt+45_iso.png",
+   "caption": "Pods tilted 45°, from above, fore and to one side"
+  },
+  {
+   "path": "results/layout/layout_tilt+45_front.png",
+   "caption": "Side view, pods tilted 45°"
+  },
+  {
+   "path": "results/flow/flow_end.png",
+   "caption": "Simulated airflow in hover (OpenFOAM, sim/flow3d.py): air speed on the plane through both rotor axes, end-on",
+   "section": "Airflow"
+  },
+  {
+   "path": "results/flow/flow_side.png",
+   "caption": "Simulated airflow in hover: air speed on the plane through one rotor's axis, along the tilt axis",
+   "section": "Airflow"
+  },
+  {
+   "path": "results/anim/*.gif",
+   "caption": "Simulated flight under the balloon (ArduPilot SITL, sim/bicopter/animate.py)",
+   "min": 2,
+   "section": "Flights"
   }
  ],
  "check": [
@@ -38,7 +58,8 @@
   "python3 CAD/bicopter/airframe/check.py layout --out {iter}/results/layout.json --figures {iter}/results/layout",
   "python3 sim/bicopter/flights.py --out {iter}/results/flights.json",
   "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon.json --logs {iter}/results/flights --log 'hold:125 g:from east' --log burst:125:ahead:10.0",
-  "python3 sim/bicopter/animate.py figures {iter}/results/anim {iter}/results/flights"
+  "python3 sim/bicopter/animate.py figures {iter}/results/anim {iter}/results/flights",
+  "python3 sim/bicopter/flow.py figures {iter}/results/flow"
  ],
  "requirements": [
   {
@@ -343,5 +364,26 @@
     "craft-support"
    ]
   }
- ]
+ ],
+ "report": {
+  "blocks": [
+   {
+    "type": "text",
+    "heading": "Verdict",
+    "why": "what matters most, first: closer to viable or not, what failed or is marginal, the decision needed"
+   },
+   {
+    "type": "figure",
+    "why": "at least one labelled picture of the result the iteration is about"
+   },
+   {
+    "type": "assumptions",
+    "why": "every estimated and measured input"
+   },
+   {
+    "type": "open",
+    "why": "answers to the items left, and what a later iteration needs"
+   }
+  ]
+ }
 }

@@ -6,6 +6,7 @@
 
 Iterations are addressed as PROJECT/PART/NUMBER, e.g. quad/ducted-motor-mount/4.
 """
+import fnmatch
 import json
 import os
 import re
@@ -15,7 +16,7 @@ import sys
 from pathlib import Path
 
 import sources
-from common import HERE, REF, REPO, format_value, lookup, now, rel, sha
+from common import HERE, RECORD_KEEPING, REF, REPO, format_value, lookup, now, rel, sha
 from compose import judge, margin, margin_pct, relaxed, verdict
 
 ROOT = Path(os.environ.get("DRONESHIP_STORE", HERE / "store"))
@@ -144,6 +145,12 @@ CREATE TABLE IF NOT EXISTS trial_source (
   sha256 TEXT NOT NULL,
   PRIMARY KEY (trial_id, path)
 );
+CREATE TABLE IF NOT EXISTS trial_read (    -- each file the trial's steps read, as the step cache traced it, with what it held
+  trial_id INTEGER NOT NULL REFERENCES trial(id),
+  path TEXT NOT NULL,                       -- relative to the repository
+  sha256 TEXT,                              -- as the trial's copy had it (with its own changes made); NULL: gone by the step's end (a working file)
+  PRIMARY KEY (trial_id, path)
+);
 CREATE TABLE IF NOT EXISTS source (        -- snapshot of the CAD files, taken whenever results are recorded
   iteration_id INTEGER NOT NULL REFERENCES iteration(id),
   path TEXT NOT NULL,                       -- relative to the repository
@@ -198,6 +205,13 @@ def local_connect():
             db.execute("DROP TABLE trial")
             db.execute("ALTER TABLE trial_new RENAME TO trial")
         db.execute("PRAGMA foreign_keys = ON")
+    made = db.execute("SELECT sql FROM sqlite_master WHERE name='trial_read'").fetchone()["sql"]
+    if "sha256 TEXT NOT NULL" in made:  # the first trial_read, which refused a file that was absent when read; nothing could be kept in it
+        with db:
+            db.execute("DROP TABLE trial_read")
+        db.executescript(SCHEMA)
+    if "traced" not in {r["name"] for r in db.execute("PRAGMA table_info(trial)")}:  # a store from before trial_read: its trials' reads are unknown
+        db.execute("ALTER TABLE trial ADD COLUMN traced INTEGER NOT NULL DEFAULT 0")
     made = db.execute("SELECT sql FROM sqlite_master WHERE name='review'").fetchone()["sql"]
     if "'abandoned'" not in made:  # a store from before notes replaced decisions
         db.execute("PRAGMA foreign_keys = OFF")
@@ -504,12 +518,32 @@ def trial_of(db, it, file):
     return next((t for k in ("try", "fault") for t in trials(db, it, k) if t["name"] == name), None), path
 
 
+def trial_reads(db, trial):
+    """The files the trial's steps read (trial_read), or None when that is not known: a trial from before trial_read, or one
+    with a step that was not traced (run with --again, run again in order, or failed). A trial leaves out the steps that only
+    draw, so what only they read (the airflow solve's and the animations' code) is not among them, and an edit to it does
+    not make the trial out of date. The trace sees what Python opens, not what another program finds by itself, so a file
+    other than Python counts as read whatever the record says (counted())."""
+    if not trial["traced"]:
+        return None
+    return {r["path"] for r in db.execute("SELECT path FROM trial_read WHERE trial_id=?", (trial["id"],))}
+
+
+def counted(read, path):
+    """Whether an edit to `path` can make a trial with the reads `read` (trial_reads) out of date."""
+    return read is None or path in read or not path.endswith(".py")
+
+
 def trial_changes(db, it, trial, own=True):
     """The design values and functions in which a trial differs from the design as it stands: [(name, theirs, ours)].
-    Without its `own`, the values that it set itself are put back first, which leaves what the design has changed since."""
+    Without its `own`, the values that it set itself are put back first, which leaves what the design has changed since;
+    then only the files its steps read count (trial_reads, counted)."""
     ours, out = source_text(db, it), []
     theirs = {r["path"]: object_text(r["sha256"]) for r in db.execute("SELECT * FROM trial_source WHERE trial_id=? ORDER BY path", (trial["id"],))}
+    read = None if own else trial_reads(db, trial)
     for k in sorted(set(ours) & set(theirs)):
+        if not counted(read, k):
+            continue
         for name in () if own or theirs[k] == ours[k] or not k.endswith(".py") else json.loads(trial["changes"]):
             name = name.split(":", 1)[-1]
             if (value := sources.value(ours[k], name)) is not None and sources.value(theirs[k], name) is not None:
@@ -608,38 +642,79 @@ def never_failed(db, it):
 
 def named_views(db, it):
     """The pictures an iteration should show of its assembly: the part's own subassembly ("views" in its cases/plan.json),
-    then the whole craft ("views" in the project's requirements file), each [{"path", "caption", "part"}]."""
+    then the whole craft ("views" in the project's requirements file), each [{"path", "caption", "part"}]. A path may hold
+    `*` to name every file that matches (each flight's animation), and "min" says how many must match (default 1)."""
     plan = file_doc(db, it, "cases/plan.json") or {}
     return [{**v, "part": True} for v in plan.get("views", [])] + \
         [{**v, "part": False} for v in requirements_doc(it["project_id"]).get("views", [])]
 
 
+def _matches(db, it, v):
+    """The files of the iteration that the named view `v` shows: its path, or every path its `*` pattern matches."""
+    if "*" not in v["path"]:
+        return [v["path"]] if file_row(db, it, v["path"]) else []
+    rows = db.execute("SELECT path FROM file WHERE iteration_id=? ORDER BY path", (it["id"],)).fetchall()
+    return [r["path"] for r in rows if fnmatch.fnmatchcase(r["path"], v["path"])]
+
+
 def views(db, it):
-    """The named views (named_views) that this iteration has, in that order. Every iteration that runs the craft checks
-    draws the craft's; a part's plan draws its own. The report shows them first."""
-    return [v for v in named_views(db, it) if file_row(db, it, v["path"])]
+    """The named views (named_views) that this iteration has, in that order, a pattern's matches one by one. Every iteration
+    that runs the craft checks draws the craft's; a part's plan draws its own. The report shows them first."""
+    return [{**v, "path": f, "caption": v["caption"] + (f": {Path(f).stem.replace('-', ' ')}" if "*" in v["path"] else "")}
+            for v in named_views(db, it) for f in _matches(db, it, v)]
 
 
 TRIAL_KINDS = ("try", "fault", "range", "impact")  # a variant, a deliberate fault, an estimate's end, the checks as locked
 
 
-VIEWS_MIN = 2  # an assembly is shown from at least two directions, the part's subassembly too when its plan names views
-
-
 def view_problems(db, it):
-    """Views out of date, and an iteration with results but fewer than VIEWS_MIN of the craft's or of its part's named views."""
+    """Views out of date, and, once the iteration has results, every named view it lacks: a complete report shows them all."""
     named = named_views(db, it)
     if not named or not db.execute("SELECT 1 FROM file WHERE iteration_id=? AND path LIKE 'results/%' LIMIT 1", (it["id"],)).fetchone():
         return []
-    have = views(db, it)
-    out = [f"view {v['path']} is out of date: {'; '.join(why)}. Run the checks again" for v in have
+    out = [f"view {v['path']} is out of date: {'; '.join(why)}. Run the checks again" for v in views(db, it)
            if (why := outdated(db, it, v["path"] + ".json")) and why != [UNNAMED]]
-    for part, what, how in ((False, "the assembly", "run the craft checks"), (True, "the part's subassembly", "run the plan")):
-        listed = [v for v in named if v["part"] == part]
-        got = [v for v in have if v["part"] == part]
-        if len(got) < min(VIEWS_MIN, len(listed)):
-            out.append(f"the report shows {what} from {len(got)} direction{'s' * (len(got) != 1)}, at least {min(VIEWS_MIN, len(listed))} needed: "
-                       f"{how}, which draw{'s' * (how == 'run the plan')} {', '.join(v['path'] for v in listed)}")
+    for v in named:
+        got, least = len(_matches(db, it, v)), v.get("min", 1)
+        if got < least:
+            what, how = ("the part's subassembly", "run the plan") if v["part"] else ("the assembly", "run the craft checks")
+            out.append(f"the report lacks a view of {what}: {v['path']} ({v['caption']}), {got} of {least}: {how}")
+    return out
+
+
+def completeness(db, it):
+    """The elements of a complete report and whether this iteration has each, [(name, done)]: the four fields of the summary,
+    locked criteria, a current result for each criterion, deliberate faults run and all caught, estimates run at their
+    ranges' ends, each author block and view the project names (block_problems, view_problems), and an answer to each item
+    left for it. A rough measure of how far the iteration has got, for the part's page; `report check` is the full test."""
+    meta = json.loads(it["meta"])
+    out = [(f"summary's {k}", bool(meta.get(k))) for k in ("title", "subject", "prepared_by", "summary")]
+    c = db.execute("SELECT locked_at FROM criteria WHERE iteration_id=?", (it["id"],)).fetchone()
+    out.append(("criteria locked", bool(c and c["locked_at"])))
+    out += [(f"{r['id']} result", r["result"] in ("pass", "fail")) for r in evaluate(db, it)]
+    fs = faults(db, it)
+    out.append(("faults caught", bool(fs) and all(f["caught"] and not f["stale"] for f in fs)))
+    out.append(("ranges run", bool(trials(db, it, "range"))))
+    lacking = set(block_problems(db, it))
+    need = requirements_doc(it["project_id"]).get("report", {}).get("blocks", [])
+    out += [(f"{b['type']} block" + (f" {b['heading']}" if b.get("heading") else ""), not any(
+        f"lacks a {b['type']} block" + (f' headed "{b["heading"]}"' if b.get("heading") else "") in x for x in lacking)) for b in need]
+    out += [(f"view {v['path']}", len(_matches(db, it, v)) >= v.get("min", 1)) for v in named_views(db, it)]
+    said = {i["from"] for i in open_items(db, it) if "from" in i}
+    out += [(f"answer to {i['id']}", i["id"] in said) for i in items_left(db, it)]
+    return out
+
+
+def block_problems(db, it):
+    """Author blocks a complete report must have ("report": {"blocks": [{"type", "heading"?}]} in the project's requirements
+    file): each is matched by a block of that type, and of that heading when one is given (case ignored)."""
+    have = [(b["type"], str(json.loads(b["body"]).get("heading", "")).strip().lower()) for b in blocks(db, it)]
+    out = []
+    for need in requirements_doc(it["project_id"]).get("report", {}).get("blocks", []):
+        h = need.get("heading", "").strip().lower()
+        if not any(t == need["type"] and (not h or bh == h) for t, bh in have):
+            headed = f' headed "{need["heading"]}"' if h else ""
+            out.append(f"the report lacks a {need['type']} block{headed}" + (f": {need['why']}" if need.get("why") else ""))
     return out
 
 
@@ -670,9 +745,14 @@ def object_text(h):
     return p.read_text(errors="replace") if p and p.exists() else None
 
 
+KEEPING = {f"report/{n}.py" for n in RECORD_KEEPING}
+
+
 def inputs_of(doc):
+    """A result's inputs, but for the record-keeping modules (common.RECORD_KEEPING), which no result is made from: a sidecar
+    written before one joined that list still names it."""
     d = doc.get("inputs") if isinstance(doc, dict) else None
-    return {k: h for k, h in d.items() if isinstance(h, str)} if isinstance(d, dict) else {}
+    return {k: h for k, h in d.items() if isinstance(h, str) and k not in KEEPING} if isinstance(d, dict) else {}
 
 
 def outdated(db, it, file):
@@ -831,7 +911,8 @@ def impact(db, it):
         stale = "the checks changed again since it ran"
     else:
         srcs = {r["path"]: r["sha256"] for r in db.execute("SELECT * FROM trial_source WHERE trial_id=?", (t["id"],))}
-        moved_files = [k for k, h in srcs.items() if k not in changes and (REPO / k).is_file() and sha(REPO / k) != h]
+        read = trial_reads(db, t)
+        moved_files = [k for k, h in srcs.items() if k not in changes and (REPO / k).is_file() and sha(REPO / k) != h and counted(read, k)]
         if moved_files:
             stale = f"the design changed since it ran ({', '.join(moved_files[:3])})"
     now_rows = {r["id"]: r for r in evaluate(db, it)}
@@ -901,7 +982,7 @@ def check(db, it):
         errs.append("items left for this iteration that its open blocks do not answer: " + "; ".join(f"{i['id']} ({i.get('kind')}: {i.get('text')})" for i in lost)
                     + '. Answer each in an open block: {"from": ID, "status": "checked" | "carried" | "dropped", "how": ...}')
     if not frozen(db, it):
-        errs += figure_problems(db, it) + view_problems(db, it)
+        errs += figure_problems(db, it) + view_problems(db, it) + block_problems(db, it)
         errs += [f"fault test \"{f['name']}\" was not caught: {f['criterion']} gave {f['shown'] or 'no result'}, limit {f['limit']}. The check cannot be "
                  "trusted until it fails" for f in faults(db, it) if not f["caught"]]
     if not frozen(db, it):
@@ -1115,11 +1196,35 @@ def owed_to(db, it):
     return [i for i in owed if i["id"] not in shut]
 
 
+def origin(db, item_id, seen=None):
+    """The item an answer finally answers, followed back through carried answers: {"kind", "text", "part"?, "raised" (the
+    iteration that raised it), "carried" (how many iterations carried it)}; None if the chain is broken."""
+    seen = seen or set()
+    if item_id in seen or "#" not in item_id:
+        return None
+    seen.add(item_id)
+    ref, k = item_id.rsplit("#", 1)
+    try:
+        items = open_items(db, find(db, ref))
+        i = items[int(k) - 1]
+    except (KeyError, ValueError, IndexError):
+        return None
+    if "from" not in i:
+        return {"kind": i.get("kind"), "text": i.get("text"), "part": i.get("part"), "raised": ref, "carried": 0}
+    up = origin(db, i["from"], seen)
+    return up and {**up, "carried": up["carried"] + (i.get("status") == "carried")}
+
+
 def items_left(db, it):
-    """What this iteration must answer: its parent's open items (other than those owed to other parts) and items owed to its part."""
+    """What this iteration must answer: its parent's open items (other than those owed to other parts) and items owed to its part.
+    A carried answer comes with the kind and text of the item it carries (origin)."""
     up = parent(db, it)
     mine = [i for i in open_items(db, up) if still_open(i) and i.get("kind") != "owed"] if up else []
-    return mine + owed_to(db, it)
+    out = []
+    for i in mine + owed_to(db, it):
+        o = origin(db, i["id"]) if "from" in i else None
+        out.append({**i, "kind": o["kind"], "text": o["text"], "raised": o["raised"]} if o else i)
+    return out
 
 
 def unanswered(db, it):
@@ -1563,6 +1668,10 @@ def _check_block(db, it, btype, body):
         path = body.get("path", "")
         if not db.execute("SELECT 1 FROM file WHERE iteration_id=? AND path=?", (it["id"], path)).fetchone():
             raise ValueError(f"figure {path!r} is not a file of {address(it)}")
+    if btype in ("open", "assumptions", "list"):   # drawn from their items: without a list the page cannot be shown
+        kind = str if btype == "list" else dict
+        if not isinstance(body.get("items"), list) or not body["items"] or not all(isinstance(i, kind) for i in body["items"]):
+            raise ValueError(f'a block of type {btype!r} needs "items", a list of ' + ("texts" if kind is str else "objects") + (' such as {"kind": "not checked", "text": "..."}' if btype == "open" else ""))
     for a in body.get("items", []) if btype == "assumptions" else ():
         if a.get("status") not in ("estimate", *CLOSED):
             raise ValueError(f'{a.get("quantity")}: status must be "estimate", "measured" or "dropped"')

@@ -9,6 +9,10 @@
   /PROJECT/PART/N/try/NAME  a design trial: what it changed, its criteria and measures, and every figure it made
   /PROJECT/PART/N/try/NAME/files/P   a file of that trial
   /PROJECT/PART/N/events    server-sent events: 'change' when the iteration's data changes
+  /jobs                     the scheduler's jobs, live: plans, their steps and the work under each, with a cancel button
+  /jobs.json                the same as data (scheduler.Scheduler.list)
+  POST /db                  the database's one owner (storedb.py)
+  POST /jobs                the machine's scheduler for heavy work (scheduler.py, client jobs.py)
 """
 import html
 import json
@@ -20,6 +24,7 @@ from urllib.parse import unquote
 
 import compose
 import estimates
+import scheduler
 import store
 import storedb
 from common import HERE, REF, format_value
@@ -104,6 +109,9 @@ def render(db, it, img="", full=False, link=None):
     said = behind(db, it)
     span = {e["id"]: estimates.span(e) for e in said["ranges"]["estimates"] if estimates.span(e)}
     for b in rep["blocks"]:
+        for i in b["items"] if b["type"] == "open" else ():
+            if "from" in i:
+                i["origin"] = store.origin(db, i["from"])
         for a in b["items"] if b["type"] == "assumptions" else ():
             ids = [a["range"]] if isinstance(a.get("range"), str) else a.get("range") or ()
             a["tested"] = "; ".join(span[i] for i in ids if i in span)
@@ -198,7 +206,87 @@ def index(db):
                     f'<span class="kicker">{r["n"]} iteration{"s" * (r["n"] != 1)}'
                     f'{" · " + r["last"][:10] if r["last"] else ""}</span></a>')
     body = "".join(rows) or '<p class="empty">No parts yet. Start one with <code>tool iter new</code>.</p>'
-    return page("Design iterations", nav([("store", None)]) + f"<h1>Design iterations</h1>{body}", "list")
+    return page("Design iterations", nav([("store", None)], '<a class="act" href="/jobs">jobs</a>') + f"<h1>Design iterations</h1>{body}", "list")
+
+
+JOBS_JS = """<script>
+(() => {
+  const main = () => document.querySelector("main.jobs");
+  document.addEventListener("click", async e => {
+    const b = e.target.closest("button[data-cancel]");
+    if (!b) return;
+    b.disabled = true; b.textContent = "cancelling";
+    await fetch("/jobs", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({op: "cancel", id: +b.dataset.cancel})});
+  });
+  setInterval(async () => {
+    try {
+      const r = await fetch("/jobs", {cache: "no-store"});
+      const fresh = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("main.jobs");
+      if (fresh && main()) main().innerHTML = fresh.innerHTML;
+      document.querySelector(".live")?.classList.add("on");
+    } catch { document.querySelector(".live")?.classList.remove("on"); }
+  }, 1500);
+})();
+</script>"""
+
+
+def clock(sec):
+    sec = int(max(0, sec))
+    return f"{sec // 3600}:{sec // 60 % 60:02d}:{sec % 60:02d}" if sec >= 3600 else f"{sec // 60}:{sec % 60:02d}"
+
+
+def outcome(d):
+    """How a finished job ended: its exit status, or that it timed out or was cancelled."""
+    if d["timed_out"]:
+        return "timed out"
+    return d["state"] if d["state"] != "done" or d["lease"] else f"exit {d['returncode']}"
+
+
+def jobs_page(listing):
+    """The scheduler's view: how full each pool is, the live jobs as a tree (plan, its steps, the work under each), the latest done."""
+    esc, now = html.escape, time.time()
+    used, size = listing["busy"], listing["pools"]
+    meters = "".join(f'<span class="meter"><b>{esc(k)}</b> {used[k]:g} / {size[k]:g}<i style="width:{100 * min(1, used[k] / size[k]):.0f}%"></i></span>'
+                     for k in ("cores", "steps", "plans"))
+    meters += (f'<span class="meter"><b>memory</b> {listing["busy_memory_gb"]:.1f} / {listing["memory_gb"]:.0f} GB'
+               f'<i style="width:{100 * min(1, listing["busy_memory_gb"] / listing["memory_gb"]):.0f}%"></i></span>')
+    live = {j["id"]: j for j in listing["jobs"]}
+    kids = {}
+    for j in live.values():
+        kids.setdefault(j["parent"] if j["parent"] in live else None, []).append(j)
+
+    def row(j, depth):
+        t = now - (j["started"] or j["submitted"])
+        state = "granted" if j["lease"] and j["state"] == "running" else j["state"]
+        return (f'<tr class="{esc(state)}"><td>{j["id"]}</td><td><span class="kind {esc(j["kind"])}">{esc(j["kind"])}</span></td>'
+                f'<td>{esc(state)}</td><td>{j["cores"]:g}</td><td>{clock(t)}</td>'
+                f'<td style="padding-left:{8 + 18 * depth}px"><code>{esc(j["what"])}</code></td>'
+                f'<td><button data-cancel="{j["id"]}">cancel</button></td></tr>')
+
+    def walk(parent, depth):
+        return "".join(row(j, depth) + walk(j["id"], depth + 1) for j in sorted(kids.get(parent, []), key=lambda j: j["id"]))
+    head = "<tr><th>id</th><th>kind</th><th>state</th><th>cores</th><th>time</th><th>what</th><th></th></tr>"
+    body = walk(None, 0)
+    table = f'<table class="jobs">{head}{body}</table>' if body else '<p class="empty">Nothing is running or waiting.</p>'
+    done = "".join(f'<tr class="{"bad" if (d["returncode"] or d["state"] == "cancelled" or d["timed_out"]) and not d["lease"] else ""}">'
+                   f'<td>{d["id"]}</td><td><span class="kind {esc(d["kind"])}">{esc(d["kind"])}</span></td>'
+                   f'<td>{outcome(d)}</td>'
+                   f'<td>{d["cores"]:g}</td><td>{clock((d["ended"] or now) - (d["started"] or d["submitted"]))}</td>'
+                   f'<td><code>{esc(d["what"])}</code></td><td></td></tr>' for d in reversed(listing["done"][-30:]))
+    scopes = "each job in its own systemd scope" if listing["scopes"] else "no systemd scopes: jobs run in process groups"
+    return page("Jobs", nav([("store", "/"), ("jobs", None)], '<span class="live on">live</span>') +
+                f'<main class="jobs"><h1>Jobs</h1><div class="meters">{meters}</div><p class="kicker">{scopes}</p>{table}'
+                f'<h2>Finished</h2>{f"<table class=jobs>{head}{done}</table>" if done else "<p class=empty>None yet.</p>"}</main>' + JOBS_JS, "list")
+
+
+def completion(db, it):
+    """A pill with the share of a complete report's elements the iteration has (store.completeness); what it lacks on hover."""
+    els = store.completeness(db, it)
+    done = sum(d for _, d in els)
+    lack = [n for n, d in els if not d]
+    cls = "ok" if not lack else "na"
+    tip = "complete" if not lack else "lacks: " + "; ".join(lack[:12]) + (f"; and {len(lack) - 12} more" if len(lack) > 12 else "")
+    return f'<b class="badge {cls}" title="{html.escape(tip)}">{done}/{len(els)}</b>'
 
 
 def tree(db, project, part):
@@ -214,7 +302,7 @@ def tree(db, project, part):
         sub = " · ".join(x for x in (it["created"][:10], it["source_path"] and Path(it["source_path"]).name) if x)
         return (f'<li><a class="row" href="/{html.escape(store.address(it))}"><span class="n">{it["number"]}</span>'
                 f'<span class="t">{html.escape(meta.get("title") or "(untitled)")}<small>{html.escape(sub)}</small></span>'
-                f'{compose.badge(compose.verdict(store.evaluate(db, it)))}'
+                f'{completion(db, it)}'
                 f'{" " + compose.badge("abandoned") if gone else ""}</a>'
                 + (f'<ul>{"".join(node(c) for c in kids)}</ul></li>' if len(kids) > 1  # branch: indent
                    else "</li>" + "".join(node(c) for c in kids)))                      # chain: stay level
@@ -307,16 +395,22 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        if self.path.rstrip("/") != "/db":
+        path = self.path.rstrip("/")
+        if path not in ("/db", "/jobs"):
             return self.send(error(self.path, "Not found"), code=404)
         req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-        self.send(json.dumps(SESSIONS.handle(req)), "application/json")
+        self.send(json.dumps(SESSIONS.handle(req) if path == "/db" else SCHED.handle(req)), "application/json")
 
     def log_message(self, fmt, *args):
-        if not self.path.startswith("/db"):
+        if not self.path.startswith(("/db", "/jobs")):
             super().log_message(fmt, *args)
 
     def do_GET(self):
+        path = self.path.split("?")[0].rstrip("/")
+        if path == "/jobs":       # the scheduler's pages need no database
+            return self.send(jobs_page(SCHED.list()))
+        if path == "/jobs.json":
+            return self.send(json.dumps(SCHED.list(), indent=1), "application/json")
         db = storedb.InProcess(SESSIONS)
         try:
             self.get(db)
@@ -381,6 +475,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 SESSIONS = None
+SCHED = None    # the machine's scheduler for heavy work (scheduler.py)
 
 
 def own():
@@ -392,11 +487,17 @@ def own():
     store.local_connect().close()          # make or upgrade the database before anyone asks
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 1024     # connections waiting to be accepted; the default 5 overflows when every worker asks for a lease at once
+
+
 def server(port, host="127.0.0.1"):
     """The store's server, not yet serving: the only owner of the database (storedb.py)."""
+    global SCHED
     own()
-    srv = ThreadingHTTPServer((host, port), Handler)
-    srv.daemon_threads = True
+    srv = Server((host, port), Handler)
+    SCHED = scheduler.Scheduler(f"droneship-{srv.server_address[1]}")
     return srv
 
 

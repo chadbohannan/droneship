@@ -76,7 +76,7 @@ Run from `report/`, with `R=bicopter/PART/N`. Follow this order.
 | 6. Run the design | `./tool run $R` | Every criterion has a current result |
 | 7. Test the checks | `./tool faults $R` | Every fault is caught |
 | 8. Test the estimates | `./tool ranges $R` | You know which estimates could overturn a pass |
-| 9. Report | `./tool block add`, `./tool report check $R`, `./tool report build $R` | The check lists no problems. Nothing is left under Not finished: Before you decide holds only what the person must judge. The report is for a person: figures with labels carry it, text is the verdict, risks and what was not checked, and reasoning links to the wiki. What a later iteration needs goes in an `open` block: answers to the items left, and new ones (not checked, next, owed to another part) |
+| 9. Report | `./tool block add`, `./tool report check $R`, `./tool report build $R` | The check lists no problems, including every view and author block that `requirements.json` names (`views`, `report.blocks`): when a report is found to lack something, add it there, not to memory. Nothing is left under Not finished: Before you decide holds only what the person must judge. The report is for a person: figures with labels carry it, text is the verdict, risks and what was not checked, and reasoning links to the wiki. What a later iteration needs goes in an `open` block: answers to the items left, and new ones (not checked, next, owed to another part) |
 | 10. Capture | Update the wiki with the rationale and what was learned | Someone could learn it without opening the iteration |
 | 11. Hand over | Start with the decisions from Before you decide, then summarise the result and recommend the next iteration | **Stop.** The person requests the next iteration |
 
