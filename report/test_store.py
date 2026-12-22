@@ -157,6 +157,37 @@ class Loop(unittest.TestCase):
         store.add_block(self.db, boom, "open", {"items": [{"kind": "owed", "text": "no part named"}]})
         self.assertTrue(any("an owed one, and only it, the part" in e for e in self.blocking(boom)))
 
+    def test_an_answer_shows_the_item_it_answers_however_often_carried(self):
+        a = self.done()
+        store.add_block(self.db, a, "open", {"items": [{"kind": "not checked", "text": "the glue's grip"},
+                                                      {"kind": "next", "text": "slim the legs"}]})
+        b = self.done()
+        store.add_block(self.db, b, "open", {"items": [{"from": "craft/airframe/1#1", "status": "carried", "how": "not touched"},
+                                                      {"from": "craft/airframe/1#2", "status": "checked", "how": "10 mm, G6"}]})
+        c = self.done()
+        left = store.items_left(self.db, c)
+        self.assertEqual([(i["kind"], i["text"], i["raised"]) for i in left], [("not checked", "the glue's grip", "craft/airframe/1")])
+        store.add_block(self.db, c, "open", {"items": [{"from": "craft/airframe/2#1", "status": "carried", "how": "still no data"}]})
+        self.assertEqual(store.origin(self.db, "craft/airframe/2#1")["carried"], 1)
+        page = web.report_page(self.db, c)
+        self.assertIn("the glue&#x27;s grip", page.replace("'", "&#x27;"))
+        self.assertIn("raised in craft/airframe/1, carried 2 times", page)
+        self.assertIn("Still open", page)
+        self.assertNotIn("Answered here", page)                           # nothing closed in this one
+        page = web.report_page(self.db, b)
+        self.assertIn("Answered here", page)
+        self.assertIn("slim the legs", page)
+
+    def test_a_block_drawn_from_items_needs_them(self):
+        it = self.done()
+        key = store.add_block(self.db, it, "open", {"items": [{"kind": "next", "text": "x"}]})
+        for btype, body in (("open", {"heading": "Next", "body": "- weigh it"}), ("open", {"items": []}), ("open", {"items": ["weigh it"]}), ("list", {"heading": "x"}), ("assumptions", {})):
+            with self.assertRaisesRegex(ValueError, 'needs "items"'):
+                store.add_block(self.db, it, btype, body)
+        with self.assertRaisesRegex(ValueError, 'needs "items"'):
+            store.edit_block(self.db, it, key, {"body": "- weigh it"})
+        web.report_page(self.db, it)
+
     def test_figures_carry_labels_and_open_items_show(self):
         a = self.done()
         (store.workspace(a) / "results/a.png").write_bytes(b"png")
@@ -380,8 +411,10 @@ class Loop(unittest.TestCase):
     def test_the_record_keeping_modules_are_not_inputs(self):
         import evidence
         # a result written before the store was reached, as a trial without figures writes it, must name the same code as one after
-        for n in ("store", "storedb", "evidence", "compose", "web"):
+        for n in ("store", "storedb", "evidence", "compose", "web", "jobs"):     # jobs only says when work runs
             self.assertIn(store.HERE / f"{n}.py", evidence.OWN)
+        self.assertNotIn(store.HERE / "cadcheck.py", evidence.OWN)      # a check
+        self.assertNotIn(store.HERE / "fem.py", evidence.OWN)
 
     def test_evidence_records_what_the_script_loaded(self):
         a = self.new()
@@ -414,32 +447,80 @@ evidence.write({str(out)!r}, "run.py", mass_g=float(sys.argv[1]), gap_mm=3.0)
 
     # ---------------------------------------------------------------- pages
 
-    def test_an_assembly_is_shown_from_two_directions(self):
-        views = [{"path": f"results/v{i}.png", "caption": f"view {i}"} for i in (1, 2, 3)]
+    def test_a_complete_report_shows_every_named_view(self):
+        views = [{"path": f"results/v{i}.png", "caption": f"view {i}"} for i in (1, 2)] + \
+            [{"path": "results/anim/*.gif", "caption": "flight", "min": 2}]
         self.write("CAD/craft/requirements.json", json.dumps({"views": views, "requirements": []}))
         a = self.done()
-        self.assertTrue(any("from 0 directions, at least 2 needed" in e for e in store.check(self.db, a)))
+        lacks = lambda: [e for e in store.check(self.db, a) if "lacks a view" in e]  # noqa: E731
+        self.assertEqual(len(lacks()), 3)
         made = json.loads((store.workspace(a) / "results/m.json").read_text())
-        for i in (1, 2):
-            png = store.workspace(a) / f"results/v{i}.png"
+        (store.workspace(a) / "results/anim").mkdir()
+        for f in ("v1.png", "anim/a.gif"):
+            png = store.workspace(a) / "results" / f
             png.write_bytes(b"\x89PNG")
             Path(f"{png}.json").write_text(json.dumps({**made, "tool": "draw"}))
         store.sync(self.db, a)
-        self.assertFalse(any("direction" in e for e in store.check(self.db, a)))
+        self.assertEqual(sorted(e.split(": ")[1].split(" (")[0] for e in lacks()), ["results/anim/*.gif", "results/v2.png"])
+        self.assertTrue(any("1 of 2" in e for e in lacks()))   # a pattern needs as many matches as its "min"
+        for f in ("v2.png", "anim/b.gif"):
+            png = store.workspace(a) / "results" / f
+            png.write_bytes(b"\x89PNG")
+            Path(f"{png}.json").write_text(json.dumps({**made, "tool": "draw"}))
+        store.sync(self.db, a)
+        self.assertEqual(lacks(), [])
         page = web.report_page(self.db, a)
         self.assertIn('<div class="views">', page)
         self.assertLess(page.index("view 2"), page.index("2. Results"))  # first, under the summary
-        self.assertNotIn("view 3", page)  # not drawn: not shown
+        self.assertIn("anim/a.gif", page)
+        self.assertIn("anim/b.gif", page)                                 # a pattern shows each match
         store.add_block(self.db, a, "figure", {"path": "results/v1.png", "caption": "mine"})
         self.assertNotIn("view 1", web.report_page(self.db, a))  # the author's own figure is not repeated
 
-    def test_a_part_shows_its_own_subassembly_from_two_directions(self):
+    def test_a_complete_report_has_the_blocks_the_project_names(self):
+        need = [{"type": "text", "heading": "Verdict"}, {"type": "figure", "why": "a picture of the result"}]
+        self.write("CAD/craft/requirements.json", json.dumps({"report": {"blocks": need}, "requirements": []}))
+        a = self.done()
+        lacks = lambda: [e for e in store.check(self.db, a) if "lacks a" in e and "block" in e]  # noqa: E731
+        self.assertEqual(len(lacks()), 2)
+        self.assertTrue(any("a picture of the result" in e for e in lacks()))
+        store.add_block(self.db, a, "text", {"heading": "Notes", "body": "x"})
+        self.assertEqual(len(lacks()), 2)                                  # the heading must match
+        store.add_block(self.db, a, "text", {"heading": "verdict", "body": "x"})
+        self.assertEqual(len(lacks()), 1)                                  # case ignored
+        made = json.loads((store.workspace(a) / "results/m.json").read_text())
+        png = store.workspace(a) / "results/f.png"
+        png.write_bytes(b"\x89PNG")
+        Path(f"{png}.json").write_text(json.dumps({**made, "tool": "draw"}))
+        store.sync(self.db, a)
+        store.add_block(self.db, a, "figure", {"path": "results/f.png", "caption": "f"})
+        self.assertEqual(lacks(), [])
+
+    def test_the_part_page_shows_how_complete_each_report_is(self):
+        self.write("CAD/craft/requirements.json", json.dumps({"report": {"blocks": [{"type": "text", "heading": "Verdict"}]},
+                                                             "views": [{"path": "results/v.png", "caption": "v"}], "requirements": []}))
+        a = self.done()
+        els = dict(store.completeness(self.db, a))
+        self.assertFalse(els["text block Verdict"])
+        self.assertFalse(els["view results/v.png"])
+        self.assertFalse(els["ranges run"])
+        before = sum(els.values())
+        store.add_block(self.db, a, "text", {"heading": "Verdict", "body": "x"})
+        els = dict(store.completeness(self.db, a))
+        self.assertTrue(els["text block Verdict"])
+        self.assertEqual(sum(els.values()), before + 1)
+        page = web.tree(self.db, *store.address(a).split("/")[:2])
+        self.assertIn(f">{before + 1}/{len(els)}<", page)
+        self.assertIn("lacks: ", page)
+        self.assertNotIn(">supported<", page)
+
+    def test_a_part_shows_its_own_subassembly(self):
         a = self.done()
         (store.workspace(a) / "cases").mkdir(exist_ok=True)
         plan = {"steps": [], "views": [{"path": f"results/fig/p{i}.png", "caption": f"part view {i}"} for i in (1, 2)]}
         (store.workspace(a) / "cases/plan.json").write_text(json.dumps(plan))
         store.sync(self.db, a)
-        self.assertTrue(any("the part's subassembly from 0 directions, at least 2 needed: run the plan" in e for e in store.check(self.db, a)))
+        self.assertEqual(sum("lacks a view of the part's subassembly" in e and "run the plan" in e for e in store.check(self.db, a)), 2)
         made = json.loads((store.workspace(a) / "results/m.json").read_text())
         (store.workspace(a) / "results/fig").mkdir()
         for i in (1, 2):
@@ -447,7 +528,7 @@ evidence.write({str(out)!r}, "run.py", mass_g=float(sys.argv[1]), gap_mm=3.0)
             png.write_bytes(b"\x89PNG")
             Path(f"{png}.json").write_text(json.dumps({**made, "tool": "draw"}))
         store.sync(self.db, a)
-        self.assertFalse(any("direction" in e for e in store.check(self.db, a)))
+        self.assertFalse(any("lacks a view" in e for e in store.check(self.db, a)))
         page = web.report_page(self.db, a)
         self.assertIn("The part&#x27;s subassembly", page.replace("'", "&#x27;"))
         self.assertLess(page.index("part view 2"), page.index("2. Results"))
@@ -940,6 +1021,37 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
         self.assertAlmostEqual(fx["motor"]["used"], 5 / 12)
         self.assertEqual(self.ranged(it)[1], [])
 
+        g = fx["groups"] if "groups" in fx else estimates.effects(self.db, it)["groups"]
+        self.assertTrue(g["g"]["ran"])
+        self.assertFalse(any("run together, each at its worse end" in w for w in store.warnings(self.db, it)))   # 0.67 of the margin, not over it
+        it = self.estimated({**one, "id": "battery", "high": 12, "sets": ["M.a"]}, {**one, "id": "motor", "high": 13, "sets": ["M.b.0"]})
+        self.ranged(it)
+        self.assertTrue(any("run together, each at its worse end, battery, motor overturn C1" in w for w in store.warnings(self.db, it)))
+
+    def test_a_range_is_run_again_when_its_estimate_gains_a_step(self):
+        it = self.estimated({"id": "motor", "low": 2, "high": 14, "sets": ["M.b.0"], "steps": ["measure.py"]})
+        self.assertEqual(len(self.ranged(it)[1]), 2)
+        t = store.trials(self.db, it, "range")[0]
+        plan = trials.plan(it)["steps"]
+        self.assertEqual(estimates.short(t, plan), [])
+        self.assertEqual(estimates.short(t, plan + ["python3 more.py"]), ["not run then: python3 more.py"])
+        with self.db:
+            self.db.execute("UPDATE trial SET steps='[]' WHERE id=?", (t["id"],))   # as if it had run before the step was named
+        self.assertTrue(estimates.effects(self.db, it)["estimates"][0]["stale"])
+        self.assertEqual(len(self.ranged(it)[1]), 1)
+        self.assertEqual(self.ranged(it)[1], [])
+
+    def test_a_step_that_sets_its_own_value_is_left_out_of_that_estimates_range(self):
+        steps = ["python3 a.py --out r/m.json", "python3 a.py --out r/corner.json --set x.thrust=6"]
+        thrust, lag = {"fixed_by": ["--set x.thrust="], "steps": ["a.py"]}, {"steps": ["a.py"]}
+        self.assertEqual((estimates.steps_of(thrust, steps), estimates.steps_of(lag, steps)), (steps[:1], steps))
+        self.assertEqual(estimates.steps_of({"fixed_by": ["--set x.thrust="]}, steps), steps[:1])   # with no "steps" too
+        it = self.estimated({"id": "motor", "low": 2, "high": 14, "sets": ["M.b.0"], "fixed_by": ["measure.py"]})   # the plan's only step
+        self.assertEqual(self.ranged(it)[1], [])
+        self.write("CAD/craft/estimates.json", json.dumps({"estimates": [{"id": "e", "quantity": "e", "basis": "b", "settle": "s", "low": 0, "high": 99, "sets": ["M.a"], "fixed_by": "--set"}]}))
+        with self.assertRaisesRegex(ValueError, "is a list of texts"):
+            estimates.listed(self.db, it)
+
     def test_calculated_ends_must_agree_with_the_checks(self):
         it = self.estimated({"id": "motor", "low": 2, "high": 30, "sets": ["M.b.0"], "calc": ["nothing"]})
         with self.assertRaisesRegex(ValueError, "names no command to calculate"):
@@ -959,6 +1071,67 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
             self.ranged(it)
         fx, ran = self.ranged(it, full=True)
         self.assertEqual((sorted(ran), fx["motor"]["calculated"], fx["motor"]["stale"]), (["motor high", "motor low"], [], []))  # ends at once
+
+    def test_an_edit_no_trial_step_reads_leaves_its_runs_current(self):
+        it = self.tried_with("CHECK_RULES = ()\nlimit = 580.0\nB, c = {'tray': {'wall': 0.0}}, 1\n")
+        self.write("CAD/craft/draw.py", "def picture():\n    return 1\n")   # code only a drawing step would read
+        store.snapshot(self.db, it, ["CAD/craft/draw.py"])
+        trials.faults(self.db, it, say=lambda s: None)
+        t = store.trials(self.db, it, "fault")[0]
+        read = store.trial_reads(self.db, t)
+        self.assertIn("CAD/craft/params.py", read)                        # recorded with the trial, from its own trace
+        self.assertNotIn("CAD/craft/draw.py", read)
+        self.assertIn("CAD/craft/draw.py", store.source_text(self.db, it))   # tracked, so only trial_read keeps it out
+        held = dict(self.db.execute("SELECT path, sha256 FROM trial_read WHERE trial_id=?", (t["id"],)).fetchall())
+        self.assertEqual(held["CAD/craft/measure.py"], store.sha(self.repo / "CAD/craft/measure.py"))
+        self.write("CAD/craft/draw.py", "def picture():\n    return 2\n")
+        store.sync(self.db, it)
+        self.assertEqual(store.trial_changes(self.db, it, t, own=False), [])
+        self.assertFalse(any("earlier state" in w for w in store.warnings(self.db, it)))
+        self.write("CAD/craft/params.py", (self.repo / "CAD/craft/params.py").read_text().replace("580.0", "570.0"))
+        store.sync(self.db, it)                             # a file its steps read still counts
+        self.assertTrue(any("earlier state" in w for w in store.warnings(self.db, it)))
+
+    def test_what_a_trial_read_is_unknown_unless_every_step_was_traced(self):
+        it = self.tried_with("CHECK_RULES = ()\nlimit = 580.0\nB, c = {'tray': {'wall': 0.0}}, 1\n")
+        trials.faults(self.db, it, say=lambda s: None, again=True)        # --again still goes through the cache: traced
+        t = store.trials(self.db, it, "fault")[0]
+        self.assertEqual(t["traced"], 1)
+        self.assertIn("CAD/craft/params.py", store.trial_reads(self.db, t))
+        os.environ["DRONESHIP_NOCACHE"] = "1"                              # every step anew: still traced
+        try:
+            trials.faults(self.db, it, say=lambda s: None, again=True)
+        finally:
+            del os.environ["DRONESHIP_NOCACHE"]
+        t = store.trials(self.db, it, "fault")[0]
+        self.assertEqual(t["traced"], 1)
+        self.db.execute("UPDATE trial SET traced=0 WHERE id=?", (t["id"],))   # as a trial from before trial_read, or with an untraced step
+        t = store.trials(self.db, it, "fault")[0]
+        self.assertIsNone(store.trial_reads(self.db, t))                  # so every file counts, whatever older records say
+        self.assertTrue(store.counted(None, "CAD/craft/draw.py"))
+        self.assertTrue(store.counted({"CAD/craft/params.py"}, "CAD/craft/part.scad"))   # another program's input is never left out
+        self.assertFalse(store.counted({"CAD/craft/params.py"}, "CAD/craft/draw.py"))
+
+    def test_a_failed_step_leaves_the_reads_unknown(self):
+        record = []
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "ok.py").write_text("print(1)\n")
+            (root / "bad.py").write_text("raise SystemExit(3)\n")
+            home = root / "cache"
+            trials.run_steps(root, root, ["python3 ok.py", "python3 bad.py"], {}, lambda m: None, cache=home, jobs=1, record=record)
+        self.assertIsInstance(record[0], dict)
+        self.assertIsNone(record[1])
+
+    def test_a_file_looked_for_and_absent_is_kept_as_read(self):
+        it = self.tried_with("CHECK_RULES = ()\nlimit = 580.0\nB, c = {'tray': {'wall': 0.0}}, 1\n")
+        self.write("CAD/craft/look.py", "import os, subprocess\nsubprocess.run(['touch', 'CAD/craft/absent.json'])\n"
+                   "subprocess.run(['true', 'CAD/craft/absent.json'])\nos.remove('CAD/craft/absent.json')\n")   # a working file handed to a solver, then removed
+        trials.run(self.db, it, "looks", kind="try", then=["python3 CAD/craft/look.py"], say=lambda s: None)
+        t = store.trials(self.db, it, "try")[-1]
+        held = dict(self.db.execute("SELECT path, sha256 FROM trial_read WHERE trial_id=?", (t["id"],)).fetchall())
+        self.assertIn("CAD/craft/absent.json", held)      # read, and gone by the step's end: kept, with no hash
+        self.assertIsNone(held["CAD/craft/absent.json"])
 
     def test_caught_faults_are_kept_until_the_fault_or_its_check_changes(self):
         it = self.tried_with("CHECK_RULES = ()\nlimit = 580.0\nB, c = {'tray': {'wall': 0.0}}, 1\n")  # the fault's value shares a line
@@ -1192,17 +1365,56 @@ class Tune(unittest.TestCase):
         self.assertEqual(len(set(got)), 4, got)
 
 
-class Budget(unittest.TestCase):
-    """Heavy solves share one machine-wide set of slots (budget.py), across processes."""
+class Scheduling(unittest.TestCase):
+    """One scheduler in the store's server runs the machine's heavy work (scheduler.py, client jobs.py)."""
 
-    def test_slots_hold_across_processes(self):
+    def setUp(self):
+        import jobs
+        self.jobs = jobs
+        jobs._reach = None
+        self.addCleanup(setattr, jobs, "_reach", None)
+
+    def sched(self, cores=2, memory=10.0):
+        import scheduler
+        return scheduler.Scheduler(f"droneship-test-{os.getpid()}-{len(self.id())}-{time.monotonic_ns()}", cores=cores, memory_gb=memory)
+
+    def serve(self, cores=2, memory=10.0):
+        """A server whose /jobs is a scheduler of `cores`; the client (jobs.py) is pointed at it."""
+        from http.server import ThreadingHTTPServer
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
+        srv.daemon_threads = True
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        was = web.SCHED
+        web.SCHED = self.sched(cores, memory)
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close(), setattr(web, "SCHED", was)))
+        patch = unittest.mock.patch.dict(os.environ, {"DRONESHIP_URL": f"http://127.0.0.1:{srv.server_address[1]}", "DRONESHIP_JOBS": ""})
+        patch.start()
+        self.addCleanup(patch.stop)
+        return web.SCHED
+
+    def until(self, test, s=10.0):
+        end = time.monotonic() + s
+        while not test():
+            self.assertLess(time.monotonic(), end, "timed out waiting")
+            time.sleep(0.05)
+
+    def test_many_clients_can_connect_at_once(self):
+        """Every worker of several pools asks for a lease at once: a server slow to accept must keep them waiting, not reset them."""
+        import socket
+        srv = web.Server(("127.0.0.1", 0), web.Handler)     # listening, but accepting nothing yet
+        self.addCleanup(srv.server_close)
+        for _ in range(100):
+            c = socket.create_connection(srv.server_address, timeout=0.5)
+            self.addCleanup(c.close)
+
+    def test_cores_hold_across_processes(self):
+        self.serve(cores=2)
         with tempfile.TemporaryDirectory() as d:
             log = Path(d) / "log"
-            code = ("import os, time, sys; sys.path.insert(0, %r); import budget\n"
-                    "with budget.slot():\n"
-                    "    open(%r, 'a').write('+\\n'); time.sleep(0.4); open(%r, 'a').write('-\\n')\n") % (str(Path(__file__).parent), str(log), str(log))
-            env = {**os.environ, "DRONESHIP_SLOTS_DIR": str(Path(d) / "slots"), "DRONESHIP_SOLVE_SLOTS": "2"}
-            ps = [subprocess.Popen([sys.executable, "-c", code], env=env) for _ in range(6)]
+            code = ("import sys; sys.path.insert(0, %r); import jobs\n"
+                    "r = jobs.run(['sh', '-c', 'echo + >> %s; sleep 0.4; echo - >> %s'])\n"
+                    "sys.exit(r.returncode)\n") % (str(Path(__file__).parent), log, log)
+            ps = [subprocess.Popen([sys.executable, "-c", code]) for _ in range(6)]
             self.assertEqual([p.wait() for p in ps], [0] * 6)
             now = most = 0
             for line in log.read_text().split():
@@ -1210,19 +1422,157 @@ class Budget(unittest.TestCase):
                 most = max(most, now)
             self.assertEqual(most, 2)
 
-    def test_slots_follow_memory(self):
-        import budget
-        with unittest.mock.patch.dict(os.environ, {"DRONESHIP_SOLVE_SLOTS": ""}), \
-                unittest.mock.patch.object(budget, "memory_gb", return_value=10.0):
-            self.assertEqual(budget.slots(), 2)   # half of 10 GB at 2.5 GB a solve
+    def test_run_returns_like_subprocess(self):
+        self.serve()
+        r = self.jobs.run(["sh", "-c", "echo out; echo err >&2; exit 3"])
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (3, "out\n", "err\n"))
+        with tempfile.TemporaryDirectory() as d:
+            self.jobs.run(["sh", "-c", "echo a; echo b >&2"], stdout=Path(d) / "log", merge=True)
+            self.assertEqual((Path(d) / "log").read_text(), "a\nb\n")
 
-    def test_slots_leave_a_physical_core(self):
-        import budget
-        with unittest.mock.patch.dict(os.environ, {"DRONESHIP_SOLVE_SLOTS": ""}), \
-                unittest.mock.patch.object(budget, "memory_gb", return_value=64.0), \
-                unittest.mock.patch.object(budget, "physical_cores", return_value=8):
-            self.assertEqual(budget.slots(), 7)   # hyperthreads do not count, and one core is left over
-        self.assertLessEqual(budget.physical_cores(), os.cpu_count())
+    def test_realtime_first_and_nothing_overtakes_the_head(self):
+        s = self.sched(cores=2)
+        add = lambda kind, sec, **kw: s.handle({"op": "submit", "argv": ["sleep", str(sec)], "kind": kind, **kw})["id"]  # noqa: E731
+        add("solve", 0.3), add("solve", 0.5)
+        batch, lane = add("batch", 0.1), add("realtime", 0.2, cores=1.5)    # the lane, asking for 1.5 cores, waits for both solves; the batch job waits behind it
+        for n in (batch, lane):
+            self.assertEqual(s.handle({"op": "wait", "id": n, "for_s": 10})["state"], "done")
+        got = {d.id: d for d in s.done}
+        self.assertGreaterEqual(got[batch].started, got[lane].ended - 0.05)
+
+    def test_memory_is_shared_out(self):
+        s = self.sched(cores=4, memory=5.0)
+        a, b = (s.handle({"op": "submit", "argv": ["sleep", "0.3"], "mem_gb": 3})["id"] for _ in range(2))
+        for n in (a, b):
+            s.handle({"op": "wait", "id": n, "for_s": 10})
+        got = {d.id: d for d in s.done}
+        self.assertGreaterEqual(got[b].started, got[a].ended - 0.05)
+
+    def test_leases_are_granted_and_taken_back(self):
+        s = self.serve(cores=3)
+        with self.jobs.lease(10) as n:
+            self.assertEqual((n, s.busy()[0]), (3, 3))
+        self.assertEqual(s.busy()[0], 0)
+        code = "import sys, time; sys.path.insert(0, %r); import jobs\nwith jobs.lease(2):\n    print('held', flush=True); time.sleep(60)\n" % str(Path(__file__).parent)
+        p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+        self.assertEqual(p.stdout.readline().strip(), "held")
+        self.assertEqual(s.busy()[0], 2)
+        p.kill(), p.wait()
+        self.until(lambda: s.busy()[0] == 0)    # its owner died
+
+    def test_timeout_and_cancel_kill_the_whole_tree(self):
+        self.serve()
+        mark = f"{time.monotonic_ns() % 997 + 2000}.25"
+        gone = lambda: subprocess.run(["pgrep", "-f", f"sleep {mark}"], capture_output=True).returncode == 1  # noqa: E731
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.jobs.run(["sh", "-c", f"sleep {mark} & sleep {mark}; wait"], timeout=0.5)
+        self.until(gone)
+        code = "import sys; sys.path.insert(0, %r); import jobs\njobs.run(['sh', '-c', 'sleep %s & sleep %s; wait'])\n" % (str(Path(__file__).parent), mark, mark)
+        p = subprocess.Popen([sys.executable, "-c", code])
+        self.until(lambda: not gone())
+        p.kill(), p.wait()          # the job's owner died: the scheduler cancels the job, and with it its children
+        self.until(gone)
+
+    def test_jobs_die_with_their_server(self):
+        import socket
+        with tempfile.TemporaryDirectory() as d, socket.socket() as sk:
+            sk.bind(("127.0.0.1", 0))
+            port = sk.getsockname()[1]
+            sk.close()
+            env = {**os.environ, "DRONESHIP_STORE": str(Path(d) / "store"), "DRONESHIP_URL": f"http://127.0.0.1:{port}", "DRONESHIP_JOBS": ""}
+            srv = subprocess.Popen([sys.executable, str(Path(__file__).with_name("tool")), "serve", "--port", str(port)], env=env,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            self.addCleanup(lambda: (srv.kill(), srv.wait()))
+            self.until(lambda: storedb.answers(env["DRONESHIP_URL"], env["DRONESHIP_STORE"]))
+            mark = f"{time.monotonic_ns() % 997 + 3000}.75"
+            code = "import sys; sys.path.insert(0, %r); import jobs\njobs.run(['sh', '-c', 'sleep %s & sleep %s; wait'])\n" % (str(Path(__file__).parent), mark, mark)
+            client = subprocess.Popen([sys.executable, "-c", code], env=env, stderr=subprocess.DEVNULL)
+            self.addCleanup(lambda: (client.kill(), client.wait()))
+            count = lambda: len(subprocess.run(["pgrep", "-f", f"^sleep {mark}"], capture_output=True, text=True).stdout.split())  # noqa: E731
+            self.until(lambda: count() == 2)
+            srv.kill()      # SIGKILL: no handler runs; the death signal and the scope take both sleeps down
+            self.until(lambda: count() == 0, 5)
+            self.assertNotEqual(client.wait(10), 0)
+
+    def test_plans_follow_a_job_the_server_owns(self):
+        sch = self.serve()
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = self.jobs.follow(["sh", "-c", "echo one; echo two >&2; sleep 0.3; echo three; exit 4"])
+        self.assertEqual((rc, out.getvalue(), err.getvalue()), (4, "one\nthree\n", "two\n"))
+        plan = sch.done[-1]
+        self.assertEqual((plan.kind, plan.owner, plan.env["DRONESHIP_IN_JOB"]), ("plan", None, "1"))   # no owner: the terminal can close
+
+    def test_steps_wait_in_their_own_pool(self):
+        s = self.sched(cores=1, memory=10.0)
+        s.size["steps"] = 2.0
+        add = lambda kind, sec: s.handle({"op": "submit", "argv": ["sleep", str(sec)], "kind": kind})["id"]  # noqa: E731
+        a, b, c = add("step", 0.4), add("step", 0.4), add("step", 0.1)
+        solve = add("solve", 0.1)          # steps hold no core: a step waiting on its solves can always get them
+        for n in (a, b, c, solve):
+            s.handle({"op": "wait", "id": n, "for_s": 10})
+        got = {d.id: d for d in s.done}
+        self.assertLess(got[solve].started, got[a].ended)
+        self.assertGreaterEqual(got[c].started, min(got[a].ended, got[b].ended) - 0.05)
+
+    def test_a_plan_outlives_its_client_and_cancelling_it_takes_its_work_down(self):
+        sch = self.serve()
+        mark = f"{time.monotonic_ns() % 997 + 4000}.5"
+        here = str(Path(__file__).parent)
+        inner = f"import sys; sys.path.insert(0, {here!r}); import jobs; jobs.run(['sh', '-c', 'sleep {mark} & sleep {mark}; wait'])"
+        code = f"import sys; sys.path.insert(0, {here!r}); import jobs; jobs.follow([sys.executable, '-c', {inner!r}])"
+        client = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        count = lambda: len(subprocess.run(["pgrep", "-f", f"^sleep {mark}"], capture_output=True, text=True).stdout.split())  # noqa: E731
+        self.until(lambda: count() == 2)
+        client.kill(), client.wait()       # the terminal closes: the plan goes on
+        time.sleep(1.2)
+        self.assertEqual(count(), 2)
+        plan = next(j for j in sch.jobs.values() if j.kind == "plan")
+        sch.handle({"op": "cancel", "id": plan.id})    # its solve's owner dies with it, so the solve is cancelled, children and all
+        self.until(lambda: count() == 0)
+
+    def test_jobs_show_as_a_tree_and_cancel_from_the_command_line(self):
+        sch = self.serve()
+        here = str(Path(__file__).parent)
+        inner = f"import sys; sys.path.insert(0, {here!r}); import jobs; jobs.run(['sleep', '30'])"
+        got = {}
+        follower = threading.Thread(target=lambda: got.setdefault("rc", self.jobs.follow([sys.executable, "-c", inner])), daemon=True)
+        with contextlib.redirect_stderr(io.StringIO()):
+            follower.start()
+            self.until(lambda: len(sch.jobs) == 2)
+            plan, solve = sorted(sch.jobs.values(), key=lambda j: j.id)
+            self.assertEqual((plan.kind, solve.kind, solve.parent), ("plan", "solve", plan.id))   # the solve's owner runs in the plan's scope
+            with urllib.request.urlopen(os.environ["DRONESHIP_URL"] + "/jobs") as r:
+                text = r.read().decode()
+            self.assertIn(f'data-cancel="{plan.id}"', text)
+            self.assertIn("padding-left:26px\"><code>sleep 30</code>", text)      # one level under its plan
+            env = {**os.environ, "DRONESHIP_JOBS": ""}
+            listed = subprocess.run([sys.executable, str(Path(here) / "tool"), "jobs"], env=env, capture_output=True, text=True).stdout
+            self.assertRegex(listed, rf"\n\s*{solve.id} solve\s+running .*  sleep 30")
+            r = subprocess.run([sys.executable, str(Path(here) / "tool"), "cancel", str(plan.id)], env=env, capture_output=True, text=True)
+            self.assertEqual(r.stdout, f"{plan.id}: cancelled\n")
+            follower.join(15)
+        self.assertEqual(got.get("rc"), 130)
+        self.until(lambda: not sch.jobs)
+
+    def test_local_runs_without_a_server(self):
+        with unittest.mock.patch.dict(os.environ, {"DRONESHIP_JOBS": "local"}):
+            self.assertEqual(self.jobs.run(["sh", "-c", "echo hi"]).stdout, "hi\n")
+            with self.jobs.lease(1000) as n:
+                self.assertEqual(n, self.jobs.default_cores())
+
+    def test_default_cores_and_lane_size(self):
+        with unittest.mock.patch.dict(os.environ, {"DRONESHIP_CORES": ""}):
+            for logical, cores in ((16, 12), (4, 3), (1, 1)):
+                with unittest.mock.patch.object(os, "cpu_count", return_value=logical):
+                    self.assertEqual(self.jobs.default_cores(), cores)      # three quarters of the logical CPUs
+        with unittest.mock.patch.dict(os.environ, {"DRONESHIP_CORES": "5"}):
+            self.assertEqual(self.jobs.default_cores(), 5)
+        s = self.sched(cores=2)
+        lanes = [s.handle({"op": "submit", "argv": ["sleep", "0.3"], "kind": "realtime"})["id"] for _ in range(4)]
+        self.assertEqual(s.busy()[0], 2.0)      # half a core a lane, so four run at once
+        for n in lanes:
+            s.handle({"op": "wait", "id": n, "for_s": 10})
 
 
 class Speed(unittest.TestCase):
@@ -1256,6 +1606,110 @@ class Speed(unittest.TestCase):
             self.assertIsNotNone(self.step(b, home, "python3 s.py again"))  # another step
             Path(a, "s.py").write_text(Path(a, "s.py").read_text() + "# changed\n")  # the script itself
             self.assertIsNotNone(self.step(a, home))
+
+    def test_a_record_keeping_input_named_by_an_old_result_is_left_out(self):
+        import store
+        doc = {"inputs": {"CAD/x.py": "a", "report/trace/paramvalues.py": "b", "report/store.py": "c"}}
+        self.assertEqual(store.inputs_of(doc), {"CAD/x.py": "a"})
+
+    def test_record_keeping_modules_do_not_outdate_a_step(self):
+        from common import RECORD_KEEPING
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as home:
+            Path(a, "report").mkdir()
+            for n in ("store", "evidence", "jobs", "fem"):
+                Path(a, "report", f"{n}.py").write_text("x = 1\n")
+            Path(a, "s.py").write_text("import sys\nsys.path.insert(0, 'report')\nimport store, evidence, jobs, fem\n")
+            self.assertIsNotNone(self.step(a, home))
+            for n in ("store", "evidence", "jobs"):                # they keep records or say when work runs
+                self.assertIn(n, RECORD_KEEPING)
+                Path(a, f"report/{n}.py").write_text("x = 1  # an edit to how results are kept\n")
+                self.assertIsNone(self.step(a, home))
+            Path(a, "report/fem.py").write_text("x = 2\n")        # a file that computes
+            self.assertIsNotNone(self.step(a, home))
+
+    def test_a_step_is_held_to_the_parameter_values_it_reads(self):
+        import stepcache
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as home:
+            prm = Path(a, "CAD/bicopter/params.py")
+            prm.parent.mkdir(parents=True)
+            prm.write_text("LOADS = {'touchdown': 0.6}\nPOD = {'wall': 0.8}\nDUCT = POD['wall'] * 2\n")
+            Path(a, "s.py").write_text("import sys\nsys.path.insert(0, 'CAD/bicopter')\nimport params as P\nfrom params import DUCT\n"
+                                       "open('out.txt', 'w').write(str(P.POD['wall'] + DUCT))\n")
+            run = lambda: stepcache.run(home, a, "python3 s.py", [sys.executable, "s.py"], {**os.environ})  # noqa: E731
+            r, _, reads = run()
+            self.assertIsNotNone(r)
+            self.assertIn("CAD/bicopter/params.py", reads)          # still a read, for whether a trial is out of date
+            prm.write_text(prm.read_text().replace("0.6", "2.7"))  # a value the step does not read
+            self.assertIsNone(run()[0])
+            self.assertEqual(Path(a, "out.txt").read_text(), "2.4000000000000004")
+            prm.write_text(prm.read_text() + "NEW = 1\n")         # a new name
+            self.assertIsNone(run()[0])
+            prm.write_text(prm.read_text().replace("'wall': 0.8", "'wall': 0.9"))   # one it reads, and one derived from it
+            self.assertIsNotNone(run()[0])
+            self.assertEqual(Path(a, "out.txt").read_text(), "2.7")
+            Path(a, "k.py").write_text("import sys\nsys.path.insert(0, 'CAD/bicopter')\nimport params as P\n"
+                                       "P.POD['wall'] += 1\nassert P.POD['wall'] > 1 and 'wall' in P.POD and P.LOADS.get('side') is None\n")
+            k = lambda: stepcache.run(home, a, "python3 k.py", [sys.executable, "k.py"], {**os.environ})[0]  # noqa: E731
+            self.assertEqual(k().returncode, 0)                     # the dicts still change in place
+            prm.write_text(prm.read_text().replace("'touchdown': 2.7", "'touchdown': 3.0"))   # another key of a dict it reads
+            self.assertIsNone(k())
+            prm.write_text(prm.read_text().replace("'touchdown': 3.0", "'touchdown': 3.0, 'side': 0.4"))   # a key it found absent
+            self.assertIsNotNone(k())
+            Path(a, "w.py").write_text("import sys\nsys.path.insert(0, 'CAD/bicopter')\nimport params as P\nx = {**P.LOADS}\n")
+            w = lambda: stepcache.run(home, a, "python3 w.py", [sys.executable, "w.py"], {**os.environ})[0]  # noqa: E731
+            self.assertIsNotNone(w())
+            prm.write_text(prm.read_text().replace("'side': 0.4", "'side': 0.5"))   # a step that copied the whole dict
+            self.assertIsNotNone(w())
+            Path(a, "h.py").write_text("import hashlib, sys\nsys.path.insert(0, 'CAD/bicopter')\nimport params as P\nP.DUCT\n"
+                                       "hashlib.sha256(open('CAD/bicopter/params.py', 'rb').read())\n")   # as craft.made_from()
+            h = lambda: stepcache.run(home, a, "python3 h.py", [sys.executable, "h.py"], {**os.environ})[0]  # noqa: E731
+            self.assertIsNotNone(h())
+            prm.write_text(prm.read_text().replace("'side': 0.5", "'side': 0.6"))   # a value it never reads, but it read the text
+            self.assertIsNotNone(h())
+            Path(a, "t.py").write_text("import sys\nsys.path.insert(0, 'CAD/bicopter')\nimport params\ndir(params)\n")
+            t = lambda: stepcache.run(home, a, "python3 t.py", [sys.executable, "t.py"], {**os.environ})[0]  # noqa: E731
+            self.assertIsNotNone(t())
+            prm.write_text(prm.read_text() + "MORE = 2\n")        # a step that listed the names depends on every one
+            self.assertIsNotNone(t())
+            self.assertIsNone(run()[0])
+
+    def test_a_file_another_program_writes_and_the_step_reads_is_an_output(self):
+        import stepcache
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as home:
+            Path(a, "in.txt").write_text("x")
+            Path(a, "log.txt").write_text("old")                      # the simulator's log from another run
+            Path(a, "s.py").write_text("import subprocess, time\nopen('in.txt').read()\n"
+                                       "subprocess.run(['sh', '-c', 'date +%N > log.txt'])\nopen('out.txt', 'w').write(open('log.txt').read())\n")
+            run = lambda: stepcache.run(home, a, "python3 s.py", [sys.executable, "s.py"], {**os.environ})  # noqa: E731
+            self.assertIsNotNone(run()[0])
+            made = Path(a, "log.txt").read_text()
+            Path(a, "log.txt").write_text("old")                      # as a fresh copy of the design has it
+            self.assertIsNone(run()[0])                               # its own log is no input: kept
+            self.assertEqual(Path(a, "log.txt").read_text(), made)    # and restored as an output
+            Path(a, "in.txt").write_text("y")
+            self.assertIsNotNone(run()[0])
+
+    def test_evidence_hashing_params_is_no_text_read(self):
+        import evidence
+        import stepcache
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as home:
+            prm = Path(a, "CAD/bicopter/params.py")
+            prm.parent.mkdir(parents=True)
+            prm.write_text("A = 1\nB = 2\n")
+            Path(a, "s.py").write_text("import os, sys\nsys.path.insert(0, 'CAD/bicopter')\nimport params as P\n"
+                                       "open('CAD/bicopter/params.py', 'rb').read()\n"                 # hashed, as evidence.write does
+                                       "open(os.environ['DRONESHIP_TRACE'], 'a').write('x ' + os.path.abspath('CAD/bicopter/params.py') + '\\n')\n"
+                                       "open('out.txt', 'w').write(str(P.A))\n")
+            run = lambda: stepcache.run(home, a, "python3 s.py", [sys.executable, "s.py"], {**os.environ})[0]  # noqa: E731
+            self.assertIsNotNone(run())
+            prm.write_text("A = 1\nB = 3\n")                         # a value it never read
+            self.assertIsNone(run())
+            prm.write_text("A = 5\nB = 3\n")
+            self.assertIsNotNone(run())
+            # evidence.write marks what it hashes so
+            with tempfile.NamedTemporaryFile("r", suffix=".trace") as t, unittest.mock.patch.dict(os.environ, {"DRONESHIP_TRACE": t.name}):
+                evidence.write(Path(a, "r.json"), "test", [Path(__file__)])
+                self.assertIn(f"x {Path(__file__).resolve()}\n", t.read())
 
     def test_failed_step_not_kept(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as home:

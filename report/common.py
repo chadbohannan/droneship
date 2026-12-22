@@ -8,6 +8,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
+# Modules of report/ that only keep records or say when work runs, never what a check computes: an edit to one leaves every result,
+# cached step and trial current. evidence.py leaves them out of a result's inputs, the step cache out of what a step read.
+RECORD_KEEPING = ("common", "evidence", "store", "sources", "compose", "web", "estimates", "storedb", "jobs", "scheduler", "jobwrap",
+                  "trace/paramvalues")  # the step cache's own reading of params.py
 
 
 def now():

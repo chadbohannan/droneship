@@ -1,12 +1,15 @@
 """Tests of cadcheck.py on simple solids whose answers are known. Run: python3 -m unittest test_cadcheck (needs SolidCraft)."""
 import json
 import math
+import os
 import tempfile
 import unittest
 from pathlib import Path
 
-import cadcheck as cad
-from cadcheck import box, cmd, pin
+os.environ.setdefault("DRONESHIP_JOBS", "local")   # SolidCraft runs here, not through a store server (jobs.py) these tests have none of
+
+import cadcheck as cad  # noqa: E402
+from cadcheck import box, cmd, pin  # noqa: E402
 
 PLATE = [box((0, 20), (0, 20), (0, 5), body_name="plate"), pin(2, 10, 10, (-1, 6), operation="cut", targets=["plate"])]
 PEG = [pin(1.5, 10, 10, (0, 5), body_name="peg")]
@@ -128,3 +131,39 @@ class Printable(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(cad.CLI and __import__("shutil").which("ccx") and __import__("shutil").which("gmsh"), "needs SolidCraft, CalculiX and Gmsh")
+class UnitLoadSolves(unittest.TestCase):
+    """fea.solve keeps each case's unit-load fields by its input deck: a trial that only changes how large the loads are solves nothing."""
+
+    def test_a_larger_load_is_scaled_from_the_kept_solve(self):
+        import importlib
+        import sys
+        import unittest.mock
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "CAD/bicopter"))
+        bar = [box((0, 40), (0, 6), (0, 6), body_name="bar")]
+        held = [{"axis": "x", "cylinder": [3, 3, 20], "along": [-0.01, 0.3]}]
+        load = lambda n: {"tip": [{"nodes": [{"axis": "x", "cylinder": [3, 3, 20], "along": [39.7, 40.01]}], "force_N": [0, 0, n]}]}  # noqa: E731
+        with tempfile.TemporaryDirectory() as cache, unittest.mock.patch.dict(os.environ, {"DRONESHIP_CACHE": cache}):
+            os.environ.pop("DRONESHIP_TRIAL", None)
+            import fea
+            fea = importlib.reload(fea)
+            real = fea.solve(bar, load(10.0), 2.0, held)["tip"]          # the real run: solved, twice
+            kept = list(Path(cache, "solve").glob("*.npz"))
+            self.assertEqual(len(kept), 1)
+            os.environ["DRONESHIP_TRIAL"] = "1"
+            try:
+                fea = importlib.reload(fea)
+                calls = []
+                with unittest.mock.patch.object(fea.jobs, "run", side_effect=lambda *a, **k: calls.append(a)):
+                    trial = fea.solve(bar, load(25.0), 2.0, held)["tip"]  # 2.5 times the load: no solve
+                self.assertEqual(calls, [])
+                self.assertAlmostEqual(float(trial["vm"].max()), 2.5 * float(real["vm"].max()), delta=1e-4 * float(real["vm"].max()))
+                self.assertAlmostEqual(float(trial["load_f"].sum()), 25.0, places=6)
+                with unittest.mock.patch.object(fea.jobs, "run", side_effect=lambda *a, **k: calls.append(a) or (_ for _ in ()).throw(RuntimeError("solved"))):
+                    with self.assertRaisesRegex(RuntimeError, "solved"):
+                        fea.solve(bar, {"tip": [{**load(10.0)["tip"][0], "force_N": [0, 10.0, 0]}]}, 2.0, held)   # another direction: solved
+            finally:
+                os.environ.pop("DRONESHIP_TRIAL", None)
+                importlib.reload(fea)

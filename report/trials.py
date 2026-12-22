@@ -14,7 +14,9 @@ keeps its result files, images and the design files it ran on.
 Faults and ranges only need values, so they leave out what only draws: a step whose second word is "figures", and a step's
 "--figures DIR". They run several at a time (`--jobs`). A fault stops after the step that makes every criterion it names fail, unless a
 later step names the file that criterion reads. Every trial keeps each step's output in a cache (stepcache.py) and skips a step whose
-files are as they were in an earlier trial, unless `again`.
+files are as they were in an earlier trial. `again` repeats trials that are kept, still through the cache: an entry is used only when every
+file its step read is as it was, so a step kept is as current as one run anew, and the trial's reads are recorded either way
+(trial_read). DRONESHIP_NOCACHE=1 runs every step anew, still traced.
 """
 import contextlib
 import json
@@ -30,12 +32,13 @@ from pathlib import Path
 
 import estimates
 import sources
+import jobs
 import stepcache
 import store
 from common import now, sha
 
 KEEP = {".json", ".png", ".svg", ".gif"}  # result files kept from a trial; solver fields are not
-JOBS = max(1, min(4, (os.cpu_count() or 4) // 4))  # faults or range ends at a time; each solve or SolidCraft run uses a few cores itself
+JOBS = 4  # faults or range ends at a time, each in a scratch copy of the repository (disk and copying time); their steps, solves and lanes queue at the scheduler
 
 
 def without_figures(steps):
@@ -104,34 +107,35 @@ def pick(steps, parts, absent=None):
     return [s for s in steps if not parts or any(has(s, p) for p in parts)] if parts or absent is None or not absent else []
 
 
-STEP_JOBS = int(os.environ.get("DRONESHIP_STEP_JOBS") or max(1, min(4, (os.cpu_count() or 4) // 4)))  # steps of one run at a time
+STEP_JOBS = int(os.environ.get("DRONESHIP_STEP_JOBS") or 8)  # steps of one run at a time; the scheduler's steps pool bounds the whole machine
 
 
-def run_steps(root, ws, steps, env=None, say=print, cache=None, done=None, deps=None, jobs=None):
+def run_steps(root, ws, steps, env=None, say=print, cache=None, done=None, deps=None, jobs=None, record=None):
     """Run the steps in `root`; through the step cache in the folder `cache` if one is given. `done(later steps)` says when to stop early.
     With `deps`, a step cache's folder, steps whose recorded files do not meet run side by side, `jobs` at a time (stepcache.depends);
-    a step with no record runs alone, after those before it. Returns (the step that failed or None, the end of its output)."""
+    a step with no record runs alone, after those before it. Returns (the step that failed or None, the end of its output).
+    `record`, a list, gets each step's reads as it ran ({path: sha256}, or None when the step was not traced: no cache, or it failed)."""
     jobs = STEP_JOBS if jobs is None else jobs
     if deps and not done and jobs > 1 and len(steps) > 1:
-        return run_side_by_side(root, ws, steps, env, say, cache, deps, jobs)
-    return run_in_order(root, ws, steps, env, say, cache, done)
+        return run_side_by_side(root, ws, steps, env, say, cache, deps, jobs, record)
+    return run_in_order(root, ws, steps, env, say, cache, done, record)
 
 
 def one_step(root, ws, s, env, cache):
-    """Run one step: (CompletedProcess, or None if the cache gave it, its output, seconds)."""
+    """Run one step: (CompletedProcess, or None if the cache gave it, its output, seconds, what it read or None: stepcache.run)."""
     import time
     argv = [a.replace("{iter}", str(ws)) for a in shlex.split(s)]
     argv[0] = sys.executable if argv[0] == "python3" else argv[0]
     full, t = {**os.environ, **(env or {})}, time.monotonic()
     if cache:
-        r, out = stepcache.run(cache, root, s, argv, full)
+        r, out, reads = stepcache.run(cache, root, s, argv, full)
     else:
-        r = subprocess.run(argv, cwd=root, env=full, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        out = r.stdout
-    return r, out, time.monotonic() - t
+        r = jobs.run(argv, kind="step", cwd=root, env=full, merge=True)   # a step job: the scheduler bounds how many run at once
+        out, reads = r.stdout, None                                         # not traced: what it read is not known
+    return r, out, time.monotonic() - t, reads
 
 
-def run_side_by_side(root, ws, steps, env, say, cache, deps, jobs):
+def run_side_by_side(root, ws, steps, env, say, cache, deps, jobs, record=None):
     """Each step starts once every earlier step it depends on has finished; the first failure, in the plan's order, stops new starts."""
     import concurrent.futures as cf
     full = {**os.environ, **(env or {})}
@@ -149,8 +153,10 @@ def run_side_by_side(root, ws, steps, env, say, cache, deps, jobs):
                 break
             for f in cf.wait(running, return_when=cf.FIRST_COMPLETED).done:
                 k = running.pop(f)
-                r, out, t = f.result()
+                r, out, t, reads = f.result()
                 say(f"  {steps[k]}  ({'kept' if r is None else f'{t:.0f} s'})")
+                if record is not None:
+                    record.append(reads)
                 finished.add(k)
                 if r is not None and r.returncode:
                     failed[k] = out[-3000:]
@@ -162,13 +168,17 @@ def run_side_by_side(root, ws, steps, env, say, cache, deps, jobs):
         late = [k for k in range(len(steps)) if any(stepcache.depends(feet[i], feet[k]) and i not in before[k] for i in range(k))]
         if late:
             say(f"  {steps[min(late)]} started before a step it reads had finished: running again in order from there")
-            return run_in_order(root, ws, steps[min(late):], env, say, None)
+            if record is not None:
+                record.append(None)   # run again untraced: what those runs read is not known
+            return run_in_order(root, ws, steps[min(late):], env, say, None, None, record)
     return None, ""
 
 
-def run_in_order(root, ws, steps, env=None, say=print, cache=None, done=None):
+def run_in_order(root, ws, steps, env=None, say=print, cache=None, done=None, record=None):
     for k, s in enumerate(steps):
-        r, out, t = one_step(root, ws, s, env, cache)
+        r, out, t, reads = one_step(root, ws, s, env, cache)
+        if record is not None:
+            record.append(reads)
         say(f"  {s}  ({'kept' if r is None else f'{t:.0f} s'})")
         if r is not None and r.returncode:
             return s, out[-3000:]
@@ -239,8 +249,12 @@ def run(db, it, name, changes=None, note="", steps=None, kind="try", must_fail=N
             (root / k).write_text(text)
         used = {f: store.put_object(root / f) for f in store.source_now(db, it) if (root / f).is_file()}
         env = {"DRONESHIP_TRIAL": "1", "DRONESHIP_STORE": str(root / "report/store"), "DRONESHIP_CACHE": str(store.ROOT / "cache")}
-        failed, log = run_steps(root, ws, todo, env, say, None if again else store.ROOT / "cache/steps",
-                                (lambda later: caught(it, ws, must_fail, later)) if kind == "fault" else None, deps=store.ROOT / "cache/steps")
+        record = []   # what each step read, for trial_read: whether a later edit makes this trial out of date
+        failed, log = run_steps(root, ws, todo, env, say, store.ROOT / "cache/steps",
+                                (lambda later: caught(it, ws, must_fail, later)) if kind == "fault" else None, deps=store.ROOT / "cache/steps",
+                                record=record)
+        traced = bool(record) and all(r is not None for r in record)
+        read = {p: h for r in record if r for p, h in r.items()}
         if failed:  # say why, not only where: a stop is either the design breaking a step or a fault in the tools
             say(f"  stopped at {failed}:\n" + "\n".join("    " + x for x in log.strip().splitlines()[-12:]))
         made = [f for f in sorted((ws / "results").rglob("*")) if f.is_file() and f.suffix in KEEP
@@ -251,11 +265,13 @@ def run(db, it, name, changes=None, note="", steps=None, kind="try", must_fail=N
                     store.put_object(root / k)
         rows = [(str(f.relative_to(ws)), store.put_object(f), f.read_text() if f.suffix == ".json" else None) for f in made]
     with db:
-        i = db.execute("""INSERT INTO trial (iteration_id, kind, name, note, changes, steps, must_fail, failed_step, log, created)
-                          VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                       (it["id"], kind, name, note, json.dumps(changes or {}), json.dumps(todo), json.dumps(must_fail) if must_fail else None, failed, log, now())).lastrowid
+        i = db.execute("""INSERT INTO trial (iteration_id, kind, name, note, changes, steps, must_fail, failed_step, log, created, traced)
+                          VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                       (it["id"], kind, name, note, json.dumps(changes or {}), json.dumps(todo), json.dumps(must_fail) if must_fail else None, failed, log, now(),
+                        int(traced))).lastrowid
         db.executemany("INSERT INTO trial_file VALUES (?,?,?,?)", [(i, *r) for r in rows])
         db.executemany("INSERT INTO trial_source VALUES (?,?,?)", [(i, f, h) for f, h in used.items()])
+        db.executemany("INSERT INTO trial_read VALUES (?,?,?)", [(i, f, h) for f, h in sorted(read.items())])
     return db.execute("SELECT * FROM trial WHERE id=?", (i,)).fetchone()
 
 
@@ -319,10 +335,10 @@ def ranges(db, it, only=None, again=False, say=print, full=False, jobs=JOBS):
     every = [e for e in estimates.listed(db, it) if not only or any(o in e["id"] for o in only)]
     command = next((e["command"] for e in every if e["command"]), None)
 
-    def holds(name, changes):
+    def holds(name, changes, need=()):
         t = runs.get(name)
         sums = t is not None and estimates.calculated(t, command)
-        return t is not None and not (full and sums) and not (again and name not in done) and not estimates.old(db, it, t, changes, [] if sums else files)
+        return t is not None and not (full and sums) and not (again and name not in done) and not estimates.old(db, it, t, changes, [] if sums else files) and (sums or not estimates.short(t, need))
 
     queue = []
 
@@ -340,7 +356,7 @@ def ranges(db, it, only=None, again=False, say=print, full=False, jobs=JOBS):
 
     def one(e, end):
         name, changes = f"{e['id']} {end}", e["ends"][end]
-        if not holds(name, changes):
+        if not holds(name, changes, estimates.steps_of(e, steps)):
             if e["command"] and not full:
                 absent = []
                 todo = pick(steps, e["calc"], absent)

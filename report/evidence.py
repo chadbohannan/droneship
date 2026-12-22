@@ -15,10 +15,10 @@ import sys
 import time
 from pathlib import Path
 
-from common import HERE, REPO, now, rel, sha, write_json
+from common import HERE, RECORD_KEEPING, REPO, now, rel, sha, write_json
 
 START = time.time()
-OWN = {HERE / f"{n}.py" for n in ("common", "evidence", "store", "sources", "compose", "web", "estimates", "storedb")}  # they only keep records
+OWN = {HERE / f"{n}.py" for n in RECORD_KEEPING}
 
 
 def loaded():
@@ -37,6 +37,9 @@ def write(out, tool, inputs=(), **values):
     ws = next((str(p) + "/" for p in Path(out).resolve().parents if p.parent.parent.parent == (store.ROOT / "work").resolve()), None)
     names = {f: str(f).removeprefix(ws) if ws and str(f).startswith(ws) else rel(f)
              for f in {Path(i).resolve() for i in inputs} | code}
+    if trace := os.environ.get("DRONESHIP_TRACE"):   # these opens only record what the result was made from (stepcache.held_values)
+        with open(trace, "a") as t:
+            t.writelines(f"x {f}\n" for f in names)
     doc = {"tool": tool, "created": now(), "inputs": {n: sha(f) for f, n in sorted(names.items(), key=lambda x: x[1])}, **values}
     write_json(out, doc)
     if ws and not os.environ.get("DRONESHIP_TRIAL"):  # a trial's results are kept by trials.py
