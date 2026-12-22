@@ -16,10 +16,12 @@ Units: mm. To show that a check can fail, give the iteration's plan a fault (tri
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jobs  # noqa: E402
 
 CLI = os.environ.get("SOLIDCRAFT_CLI") or shutil.which("solidcraft-cli")
 
@@ -61,7 +63,7 @@ def names(cmds):
 def solidcraft(*args):
     if not CLI:
         sys.exit("SolidCraft CLI not found: set SOLIDCRAFT_CLI or put solidcraft-cli on PATH")
-    r = subprocess.run([CLI, *map(str, args)], capture_output=True, text=True)
+    r = jobs.run([CLI, *args], kind="cad")   # through the machine's scheduler (scheduler.py)
     if r.returncode:
         sys.exit(f"solidcraft-cli {args[0]} failed:\n{r.stdout[-3000:]}{r.stderr[-3000:]}")
     return r.stdout

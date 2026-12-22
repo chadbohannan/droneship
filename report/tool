@@ -26,6 +26,8 @@ current directory. Run `tool <command> -h` for details.
   report build ITER                         render report.json to ITER/<id>-report.pdf
   report build PROJECT/PART/N [--out PDF] [--full]  render a store iteration to a PDF; --full prints the detail open
   serve [--port 8765] [--host 0.0.0.0]      local web view of the store; open pages update live
+  jobs [--all]                              the scheduler's jobs: plans, their steps, the work under each
+  cancel ID [ID ...]                        cancel scheduled jobs; a plan takes its steps and their work with it
   store import FOLDER PROJECT PART N        import an iteration folder into the document store
   show PROJECT/PART/N [--json]              an iteration from the store: what its parent left to do, criteria, verdict
   compare PROJECT/PART/N [BASE]             metrics, parameters and source files against its parent or BASE
@@ -537,8 +539,13 @@ def cmd_ranges(a):
         for y in e["effects"]:
             if y["flips"] or y is x:
                 print(f"         {'OVERTURNS ' if y['flips'] else ''}{estimates.said(y, e['quantity'])}")
-        for line in estimates.how(e):
+        for line in estimates.how(e) + ([f"not tested against {', '.join(e['untested'])}"] if e["untested"] else []):
             print(f"         {line}")
+    for name, g in fx["groups"].items():
+        if g["ran"]:
+            x = max(g["effects"], key=lambda x: (x["flips"], x["used"]), default=None)
+            print(f"group {name} ({', '.join(g['members'])}), run together at their worse ends: "
+                  + (f"{x['criterion']} {x['now']} -> {x['shown']}, {100 * min(x['used'], 99):.0f}% of its margin{', OVERTURNED' if x['flips'] else ''}" if x else "no effect"))
     print("all at their worse ends:")
     for c in fx["criteria"]:
         print(f"  {c['id']:12} {c['now']:>8} -> {c['sum']:>8} added up{' FAIL' if c['sum_fails'] else ''}, {c['root']:>8} root sum of squares{' FAIL' if c['root_fails'] else ''}"
@@ -739,6 +746,51 @@ def cmd_serve(a):
     web.serve(a.port, a.host)
 
 
+def cmd_jobs(a):
+    """The scheduler's jobs as a tree: plans, their steps, the work under each; with --all, the latest finished too."""
+    import jobs
+    import web
+    if not jobs.server():
+        sys.exit("no scheduler: DRONESHIP_JOBS=local, or no store server could start")
+    listing = jobs.call("list")
+    print("  ".join(f"{k} {listing['busy'][k]:g}/{listing['pools'][k]:g}" for k in ("cores", "steps", "plans"))
+          + f"  memory {listing['busy_memory_gb']:.1f}/{listing['memory_gb']:.0f} GB" + ("" if listing["scopes"] else "  (no systemd scopes)"))
+    live = {j["id"]: j for j in listing["jobs"]}
+    kids = {}
+    for j in live.values():
+        kids.setdefault(j["parent"] if j["parent"] in live else None, []).append(j)
+    now = __import__("time").time()
+
+    def walk(parent, depth):
+        for j in sorted(kids.get(parent, []), key=lambda j: j["id"]):
+            state = "granted" if j["lease"] and j["state"] == "running" else j["state"]
+            print(f"{j['id']:>5} {j['kind']:8} {state:8} {j['cores']:>4g} {web.clock(now - (j['started'] or j['submitted'])):>7}  {'  ' * depth}{j['what']}")
+            walk(j["id"], depth + 1)
+    if live:
+        print(f"{'id':>5} {'kind':8} {'state':8} {'cores':>4} {'time':>7}  what")
+        walk(None, 0)
+    else:
+        print("nothing is running or waiting")
+    if a.all and listing["done"]:
+        print("finished:")
+        for d in listing["done"][-30:]:
+            print(f"{d['id']:>5} {d['kind']:8} {web.outcome(d):12} {web.clock((d['ended'] or now) - (d['started'] or d['submitted'])):>7}  {d['what']}")
+
+
+def cmd_cancel(a):
+    """Cancel jobs by id: a plan takes its steps and their work with it."""
+    import jobs
+    if not jobs.server():
+        sys.exit("no scheduler: DRONESHIP_JOBS=local, or no store server could start")
+    known = {j["id"] for j in jobs.call("list")["jobs"]}
+    for n in a.ids:
+        if n not in known:
+            print(f"{n}: not running or waiting", file=sys.stderr)
+            continue
+        jobs.call("cancel", id=n)
+        print(f"{n}: cancelled")
+
+
 def cmd_store_import(a):
     import store
     db = store.connect()
@@ -910,14 +962,14 @@ def main():
     p = top.add_parser("faults", help="run the plan's deliberate faults; each must fail the criterion it names")
     p.add_argument("iter", help=ITER)
     p.add_argument("--only", help="only faults whose name contains this text")
-    p.add_argument("--again", action="store_true", help="also repeat those whose fault and check have not changed, with no step kept from the cache; do so before a review")
+    p.add_argument("--again", action="store_true", help="also repeat those whose fault and check have not changed; do so before a review. Steps whose files are unchanged still come from the cache (DRONESHIP_NOCACHE=1 runs them all anew)")
     p.add_argument("--jobs", type=int, help="how many run at a time; by default a quarter of the cores, at most 4")
     p.add_argument("--list", action="store_true", help="show the last results without running")
     p.set_defaults(fn=cmd_faults)
 
     p = top.add_parser("impact", help="run the plan with the checks put back as they were locked; shows which criteria their changes reach")
     p.add_argument("iter", help=ITER)
-    p.add_argument("--again", action="store_true", help="run every step, none kept from the cache")
+    p.add_argument("--again", action="store_true", help="run it again even if it is current; steps whose files are unchanged come from the cache (DRONESHIP_NOCACHE=1 runs them all anew)")
     p.add_argument("--list", action="store_true", help="show the last impact run without running")
     p.set_defaults(fn=cmd_impact)
 
@@ -940,6 +992,12 @@ def main():
     p.add_argument("--full", action="store_true", help="print the detail sections open (by default they print closed, as the web page shows them)")
     p.set_defaults(fn=cmd_report_build)
 
+    p = top.add_parser("jobs", help="the machine's scheduled jobs: plans, their steps, the work under each (also /jobs in the web view)")
+    p.add_argument("--all", action="store_true", help="the latest finished jobs too")
+    p.set_defaults(fn=cmd_jobs)
+    p = top.add_parser("cancel", help="cancel scheduled jobs by id; a plan takes its steps and their work with it")
+    p.add_argument("ids", nargs="+", type=int)
+    p.set_defaults(fn=cmd_cancel)
     p = top.add_parser("serve", help="web view of the store; pages update live")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--host", default="127.0.0.1", help="bind address; 0.0.0.0 serves on all interfaces")
@@ -1035,6 +1093,10 @@ def main():
     p.set_defaults(fn=cmd_note_add)
 
     a = ap.parse_args()
+    if a.fn in (cmd_run, cmd_try, cmd_faults, cmd_ranges, cmd_impact) and not getattr(a, "list", False) \
+            and not os.environ.get("DRONESHIP_IN_JOB") and os.environ.get("DRONESHIP_JOBS") != "local":
+        import jobs   # the plan belongs to the store server's scheduler: listed, cancelled with Ctrl-C, not stopped by closing the terminal
+        sys.exit(jobs.follow([sys.executable, Path(__file__).resolve(), *sys.argv[1:]]))
     import sqlite3
     try:
         a.fn(a)

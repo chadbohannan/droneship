@@ -1,4 +1,4 @@
-"""Run the report tests in parallel: python3 test_all.py [-j N] [MODULE ...] (default: test_store test_cadcheck, N: the cores).
+"""Run the report tests in parallel: python3 test_all.py [-j N] [MODULE ...] (default: test_store test_cadcheck test_sim, N: the cores).
 
 Each test has its own temporary store, so they are independent. The test methods are dealt out to N processes, each running its share
 with `python -m unittest` and starting its own store server (test_store.SERVER). The fast tests are spread evenly with the slow ones,
@@ -31,7 +31,7 @@ def names(modules):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-j", type=int, default=os.cpu_count() or 1)
-    ap.add_argument("modules", nargs="*", default=["test_store", "test_cadcheck"])
+    ap.add_argument("modules", nargs="*", default=["test_store", "test_cadcheck", "test_sim"])
     a = ap.parse_args()
     os.chdir(HERE)
     sys.path.insert(0, str(HERE))

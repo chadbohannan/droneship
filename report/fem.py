@@ -10,12 +10,19 @@ Two meshes:
 
 Units: mm, N, MPa.
 """
-import subprocess
+import os
+import sys
 import time
 from pathlib import Path
 
 import numpy as np
 from scipy.spatial import cKDTree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jobs  # noqa: E402
+
+SOLVE_GB = float(os.environ.get("DRONESHIP_SOLVE_GB") or 2.5)   # memory of the largest solve (frame FEM), with a margin: the scheduler's share
+MESH_GB = 1.0
 
 
 # ---------------------------------------------------------------- STL and voxels
@@ -115,8 +122,8 @@ def hex_mesh(occ, origin, pitch):
 def tet_mesh(step, size, work):
     """Nodes (n, 3) and C3D10 connectivity (m, 10), both 0-based, meshed from STEP by Gmsh."""
     inp = Path(work) / "gmsh.inp"
-    log = subprocess.run(["gmsh", str(step), "-3", "-order", "2", "-clmax", str(size), "-optimize_ho",
-                          "-format", "inp", "-o", str(inp)], capture_output=True, text=True)
+    log = jobs.run(["gmsh", str(step), "-3", "-order", "2", "-clmax", str(size), "-optimize_ho",
+                    "-format", "inp", "-o", str(inp)], kind="solve", mem_gb=MESH_GB)
     (Path(work) / "gmsh.log").write_text(log.stdout + log.stderr)
     if log.returncode or not inp.exists():
         raise RuntimeError(f"gmsh failed, see {Path(work) / 'gmsh.log'}")
@@ -265,9 +272,7 @@ def solve(stl, case, out, step=None):
         raise ValueError(f"selectors matched {len(fixed)} fixed and {len(load_idx)} load nodes; both must be > 0")
     write_inp(work / "model.inp", nodes, elems, fixed, load_idx, load_f, case["material"], etype)
     t_mesh = time.time() - t0
-    import budget
-    with budget.slot():   # machine-wide limit on heavy solves (budget.py); tet_mesh itself takes none, as fea.py holds one round it
-        log = subprocess.run(["ccx", "-i", "model"], cwd=work, capture_output=True, text=True)
+    log = jobs.run(["ccx", "-i", "model"], cwd=work, kind="solve", mem_gb=SOLVE_GB)   # through the machine's scheduler (scheduler.py)
     (work / "ccx.log").write_text(log.stdout + log.stderr)
     if log.returncode or not (work / "model.frd").exists():
         raise RuntimeError(f"ccx failed, see {work / 'ccx.log'}")
