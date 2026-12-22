@@ -2,6 +2,7 @@
 
 ## 2026-12-21 — Bought parts listed, and a corner that depends on the mesh
 
+- `cad-tooling/design-iteration-store.md`: one catalogue of physical items and software (components.py) checked against the CAD bodies and git; the stale "joint block" print it found.
 - 2026-12-21 design-iteration-store: the step cache holds steps to the parameter values they read; FEM unit-load solutions kept; record-keeping modules leave the cache current
 - `cad-tooling/design-iteration-store.md`: open items read as questions and answers; the part page's completion pill; runs are out of date only by files their steps read; the airflow figure drawn from the mesh's walls.
 - `cad-tooling/design-iteration-store.md`: a complete report is codified: every named view required, view patterns for the flight animations, required author blocks, face views and an OpenFOAM airflow figure in place of the keep-out pictures.

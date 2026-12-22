@@ -129,6 +129,91 @@ class Printable(unittest.TestCase):
         self.assertTrue(np.allclose(pr.read_stl(data), t))
 
 
+class Catalogue(unittest.TestCase):
+    """report/catalogue.py: each item says what it is and where it sits, once each; every body is accounted for; counts follow placement."""
+    BODIES = {"pod": ["shroud", "beam", "motor", "esc"], "boom": ["bulkhead_r", "bulkhead_l", "hardware_r"]}
+    PLACE = {"pod": [("pod_r", 0), ("pod_l", 180)], "boom": [("boom", 0)]}
+    PRINTS = {"pod": ("pod/print.json", "pod"), "bulkhead": ("boom/print.json", "bulkhead_r")}
+    TRACKED = {"CAD/x/pod/pod.py", "CAD/x/pod/print.json", "CAD/x/boom/print.json", "sim/tune.parm"}
+
+    def good(self):
+        return {"pod": {"kind": "printed", "files": ["CAD/x/pod/pod.py", "CAD/x/pod/print.json"], "part": "pod", "bodies": ["shroud+beam"],
+                        "print": "pod", "material": "ABS"},
+                "bulkhead": {"kind": "printed", "files": ["CAD/x/boom/print.json"], "part": "boom", "bodies": ["bulkhead_r", "bulkhead_l"],
+                             "print": "bulkhead", "material": "ABS"},
+                "motor": {"kind": "electrical", "ref": "M 2207", "part": "pod", "bodies": ["motor"], "estimate": "motor-mass"},
+                "esc": {"kind": "electronic", "ref": None, "part": "pod", "bodies": ["esc"]},
+                "screw": {"kind": "fastener", "ref": None, "within": "beam", "count": 4},
+                "bolt": {"kind": "fastener", "ref": None, "within": ["hardware_r"], "count": 8},
+                "firmware": {"kind": "software", "ref": "ArduCopter 4.7.3", "runs_on": "motor"},
+                "esc-firmware": {"kind": "software", "ref": None, "runs_on": "esc"},
+                "tune": {"kind": "software", "files": ["sim/tune.parm"], "runs_on": None}}
+
+    def problems(self, change=lambda c: None, prints=PRINTS):
+        import catalogue as K
+        cat = self.good()
+        change(cat)
+        return K.catalogue_problems(cat, self.BODIES, prints, {"motor-mass"}, self.TRACKED)
+
+    def test_a_complete_catalogue_has_no_problems_and_counts_by_where_each_item_sits(self):
+        import catalogue as K
+        self.assertEqual(self.problems(), [])
+        self.assertEqual(K.catalogue_counts(self.good(), self.BODIES, self.PLACE),
+                         {"pod": 2, "bulkhead": 2, "motor": 2, "esc": 2, "screw": 8, "bolt": 8, "firmware": 2, "esc-firmware": 2, "tune": 1})
+
+    def test_each_gap_is_named(self):
+        for change, said in (
+                (lambda c: c.pop("motor"), "body 'motor' of pod is not in the catalogue"),
+                (lambda c: c.pop("bolt"), "body 'hardware_r' of boom is not in the catalogue"),
+                (lambda c: c.update(extra={"kind": "mechanical", "ref": None, "part": "pod", "bodies": ["beam"]}),
+                 "body 'beam' of pod is drawn for both pod and extra"),
+                (lambda c: c["motor"].update(part="boom"), "motor: body 'motor' is not in boom"),
+                (lambda c: c["screw"].update(within="axle"), "screw: within body 'axle', which no part has"),
+                (lambda c: c["screw"].pop("count"), "screw: within needs a whole count"),
+                (lambda c: c["motor"].update(estimate="motor-weight"), "motor: estimate 'motor-weight' is not in estimates.json"),
+                (lambda c: c["pod"].pop("material"), "pod: printed items name their material"),
+                (lambda c: c["pod"].update(print="shell"), "pod: print 'shell' is not in PRINTS"),
+                (lambda c: c["pod"].update(files=["CAD/x/pod/pod.py"]), "pod: its files leave out pod/print.json, the script PRINTS prints"),
+                (lambda c: c["tune"].update(files=["sim/other.parm"]), "tune: file 'sim/other.parm' is not tracked by git"),
+                (lambda c: c["firmware"].update(runs_on="tune"), "firmware: runs on 'tune', which is no hardware item"),
+                (lambda c: c["firmware"].update(runs_on="computer"), "firmware: runs on 'computer', which is no hardware item"),
+                (lambda c: c["firmware"].update(count=1.5), "firmware: runs_on needs a whole count"),
+                (lambda c: c["motor"].update(kind="motorish"), "motor: kind 'motorish' is none of printed, stock, software, "
+                 "mechanical, electrical, electronic, fastener")):
+            with self.subTest(said):
+                self.assertIn(said, self.problems(change))
+        self.assertIn("PRINTS 'block' is made by no printed item of the catalogue",
+                      self.problems(prints={**self.PRINTS, "block": ("joint/block.json", "joint_block")}))
+
+    def test_each_kind_gives_one_answer_it_allows_to_each_question(self):
+        for change, said in (
+                (lambda c: c["motor"].pop("ref"), "motor: electrical items say what they are by one of ref"),
+                (lambda c: c["motor"].update(files=["CAD/x/pod/pod.py"]), "motor: electrical items say what they are by one of ref"),
+                (lambda c: c["pod"].update(ref="ABS"), "pod: printed items say what they are by one of files"),
+                (lambda c: c["motor"].update(within="beam", count=1), "motor: electrical items say where they sit by one of bodies or within"),
+                (lambda c: c["firmware"].pop("runs_on"), "firmware: software items say where they sit by one of runs_on"),
+                (lambda c: c["tune"].update(ref="1"), "tune: software items say what they are by one of ref or files"),
+                (lambda c: c["screw"].update(runs_on="esc"), "screw: fastener items say where they sit by one of bodies or within")):
+            with self.subTest(said):
+                self.assertIn(said, self.problems(change))
+
+    def test_a_project_file_is_referenced_by_its_last_commit_and_marked_when_changed(self):
+        import subprocess
+        import catalogue as K
+        with tempfile.TemporaryDirectory() as d:
+            git = lambda *a: subprocess.run(["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)  # noqa: E731
+            git("init", "-q")
+            Path(d, "tune.parm").write_text("A 1\n")
+            git("add", "tune.parm")
+            git("commit", "-qm", "tune")
+            head = K.git(d, "rev-parse", "--short", "HEAD")
+            Path(d, "new.parm").write_text("B 1\n")
+            self.assertEqual(K.git_refs(d, ["tune.parm", "new.parm"]), {"tune.parm": (head, False), "new.parm": (None, True)})
+            self.assertEqual(K.tracked(d), {"tune.parm"})
+            Path(d, "tune.parm").write_text("A 2\n")
+            self.assertEqual(K.git_refs(d, ["tune.parm"]), {"tune.parm": (head, True)})
+
+
 if __name__ == "__main__":
     unittest.main()
 

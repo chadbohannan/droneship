@@ -46,6 +46,7 @@ Airframes are developed in CAD and simulation until a person selects a complete 
 | `CAD/bicopter/params.py` | Every shared dimension, mass and flight figure. Change numbers here, not in generated files |
 | `CAD/bicopter/PART/` | One folder per part: generator and checks (`pod.py`), generated SolidCraft scripts (`*.json`) |
 | `CAD/bicopter/requirements.json` | Craft-wide criteria that every part iteration inherits, and the commands that measure them |
+| `CAD/bicopter/components.py` | Every physical item (printed, stock, bought) and the software, with the CAD bodies or git files behind each; `python3 CAD/bicopter/components.py` checks that every body is accounted for |
 | `CAD/bicopter/estimates.json` | Every estimate, its range, and how to settle it in the build phase |
 | `CAD/bicopter/craft.py` | Writes `craft.json`, the simulator's craft, from the CAD parts |
 | `report/tool` | Runs iterations: criteria, analyses, trials, faults, ranges, reports. Commands: `report/README.md` |

@@ -260,6 +260,20 @@ The boom/7 report went from 32 pages to 7, with the figures on pages 2 and 3; th
 
 **Lesson.** A minimum count lets a report pass that lacks what a reviewer needs. Name what a complete report holds, in the project's files, and let the check refuse anything less. A figure that exists but is not listed is as good as missing.
 
+## One Catalogue of Physical Items (2026-12-21)
+
+**Problem.** The owner wants a bill of materials that holds both the files to print and the hardware, electrical and electronic parts to buy. The store's parts are subassemblies, not items. What a BOM needs was spread over five places in five shapes: `PRINTS` (printed pieces, nearly a fabrication list), `STANDINS` (bought items as name, mass and box), `estimates.json` (the supplier behind each mass), the `bought()` geometry of each part, and comments (`power_wiring` as 45.8 g of module, leads and regulator; `hardware_r` as about 16 M2 to M2.5 bolts). Nothing gave one physical item one name.
+
+**Change.** `CAD/bicopter/components.py` lists every item once, with its kind, part number (`None` while not chosen) and estimate. It also says which CAD bodies draw the item, or which bodies' mass already includes it. A check (`report/catalogue.py`) refuses any body of the craft that no item accounts for, an item that names a body, estimate or print that does not exist, and a print entry that no item makes. The bodies were not renamed after items. One printed pod is three bodies split to weigh it, and one body (`pi_navio`, `power_wiring`) can hold several bought items. So the catalogue maps items to bodies, not names to names. It is a Python dict, so a later step that reads it can be held to the values it reads, not the whole file.
+
+**What the first run found.** `PRINTS` still lists a "joint block", two to a craft. Since the joint went to the shaft drive, no block is in the craft: `block.json` is only the FEM's housing with a disc of bulkhead. So the printability check has been judging a part that is not built. It is left as it is until airframe/12, because changing `PRINTS` now would make airframe/11's print results out of date. Nine bought items have no part number yet: the ESC, the capacitor, the Pi, the receiver, the leads, and every fastener.
+
+**Software is an item (owner, 2026-12-21).** The craft's software had no entry, though the simulator flies one exact firmware and parameter file. Outside software starts as a name and version string (ArduCopter 4.7.3; the ESC firmware is not chosen). The project's own files are named by repository path, must be tracked by git, and are listed with the commit that last changed each, so the reference comes from git rather than being typed. The balloon controller has no hardware to run on yet (Lua on the flight controller or a program on the Pi is not decided), and the catalogue shows that as `runs_on: None`.
+
+**Two questions per item, not a case per kind.** The first version added software as a special case beside the physical items, with its own keys, and gave git references only to software. A review against the owner's rule (project files need git references) showed that printed parts' generators and scripts are project files too. Every item answers the same two questions: what it is (`ref` made outside, or `files` made here) and where it sits (`bodies`, `within` a body, or `runs_on` an item). A table says which answers each kind allows. The check became one loop with no branch per kind, printed parts gained git references, and software counts by its host (two ESCs, two firmware loads). The lesson: when a new kind needs its own branch, look for the question the existing kinds already answer.
+
+**Lesson.** A list that a check compares with the model stays complete. A comment beside a mass goes stale without anyone seeing.
+
 ## Checks Changed After Locking (2026-12-17)
 
 **Problem.** A check fixed after locking was reported as one line naming every criterion whose result file reads the changed file: airframe/8 listed 28 criteria as "may depend on it" for a change that touched a few. The reviewer could not tell what the change actually did. Nothing asked why the check changed either.
