@@ -1,6 +1,11 @@
 # Droneship
 
-Design of small ducted-rotor craft, done mostly by agents and reviewed by a person. The active project is the **bicopter**: two 4 in ducted rotors, each on a servo-driven tilt axis, flying indoors under a helium balloon that carries most of its weight. The quad (`CAD/quad/`, `CAD/parts/`) is the earlier craft.
+Design of small ducted-rotor craft, done mostly by agents and reviewed by a person. Each craft is a project in `CAD/PROJECT/`, with its own specification, design and control system; craft share only the items in `CAD/common/library.py`. Before working on a craft, read its `PLAN.md`: what the craft is, what it must achieve, and the owner's decisions to keep.
+
+| Project | Craft |
+|---------|-------|
+| `bicopter` (active) | Two 4 in ducted rotors on servo tilt axes, flying indoors under a helium balloon |
+| `quad` (`CAD/quad/`, legacy `CAD/parts/`) | The earlier quad; only its ducted motor mount is in the store |
 
 ## Purpose
 
@@ -22,7 +27,7 @@ Airframes are developed in CAD and simulation until a person selects a complete 
 - Do not propose a print, purchase or physical test as the next step, and do not hold up an iteration for one.
 - When an estimate decides a result, work on it virtually: find a better source (datasheet, published test, finer model), narrow its range, or change the design so that it passes across the whole range. If it still decides the result, record that and carry on.
 - A virtual result is conditional on its estimates. Say which ones, and never call it measured or validated by hardware.
-- `CAD/bicopter/BUILD.md` and the `settle` entries in `estimates.json` are for the build phase, not work to ask for now.
+- A project's `BUILD.md` and the `settle` entries in `estimates.json` are for the build phase, not work to ask for now.
 
 ## Knowledge: always check the wiki, always update it
 
@@ -41,37 +46,38 @@ Airframes are developed in CAD and simulation until a person selects a complete 
 
 | Path | Contents |
 |------|----------|
-| `CAD/bicopter/PLAN.md` | **The input:** the airframe specification. What is given, requirements (R0–R16), acceptance checks, and what is not specified yet |
-| `CAD/bicopter/BUILD.md` | Deferred build phase: wiring, bought parts, bench tests |
-| `CAD/bicopter/params.py` | Every shared dimension, mass and flight figure. Change numbers here, not in generated files |
-| `CAD/bicopter/PART/` | One folder per part: generator and checks (`pod.py`), generated SolidCraft scripts (`*.json`) |
-| `CAD/bicopter/requirements.json` | Craft-wide criteria that every part iteration inherits, and the commands that measure them |
-| `CAD/bicopter/components.py` | Every physical item (printed, stock, bought) and the software, with the CAD bodies or git files behind each; `python3 CAD/bicopter/components.py` checks that every body is accounted for |
-| `CAD/bicopter/estimates.json` | Every estimate, its range, and how to settle it in the build phase |
-| `CAD/bicopter/craft.py` | Writes `craft.json`, the simulator's craft, from the CAD parts |
+| `CAD/PROJECT/PLAN.md` | **The input:** the craft's specification. What is given, decisions to keep, requirements, acceptance checks, and what is not specified yet |
+| `CAD/PROJECT/BUILD.md` | Deferred build phase: wiring, bought parts, bench tests |
+| `CAD/PROJECT/params.py` | Every shared dimension, mass and flight figure. Change numbers here, not in generated files |
+| `CAD/PROJECT/PART/` | One folder per part: generator and checks (`pod.py`), generated SolidCraft scripts (`*.json`) |
+| `CAD/PROJECT/requirements.json` | Craft-wide criteria that every part iteration inherits, and the commands that measure them |
+| `CAD/PROJECT/components.py` | Every physical item (printed, stock, bought) and the software, with the CAD bodies or git files behind each; `python3 CAD/PROJECT/components.py` checks that every body is accounted for |
+| `CAD/common/library.py` | Items more than one craft uses (motor, prop, battery, avionics, firmware): what each is, fixed for all craft; a project's `components.py` takes one with `use()` and says where it sits |
+| `CAD/PROJECT/estimates.json` | Every estimate, its range, and how to settle it in the build phase |
+| `CAD/PROJECT/craft.py` | Writes `craft.json`, the simulator's craft, from the CAD parts |
 | `report/tool` | Runs iterations: criteria, analyses, trials, faults, ranges, reports. Commands: `report/README.md` |
 | `report/store/` | Iteration database and files. **Local to this machine, not in git** |
-| `sim/`, `sim/bicopter/` | Duct CFD; ArduPilot SITL flight model |
+| `sim/`, `sim/PROJECT/` | Duct CFD; each craft's ArduPilot SITL flight model and controllers |
 | `wiki/` | Engineering and aerospace knowledge (see above) |
 
 When sources disagree: `params.py` is the current design, `PLAN.md` what it must achieve, the wiki the knowledge behind it. Report the disagreement; do not silently pick one.
 
 ## Before designing
 
-1. `cd report && ./tool show bicopter/PART/N` for the part's latest iteration, or `./tool serve` to browse them all.
-2. Read `PLAN.md` and the part's entries in `params.py`. Keep `PLAN.md` a high-level specification: put solutions in `params.py` and the part folder, and reasons in the wiki.
+1. `cd report && ./tool show PROJECT/PART/N` for the part's latest iteration, or `./tool serve` to browse them all.
+2. Read the project's `PLAN.md` and the part's entries in `params.py`. Keep `PLAN.md` a high-level specification: put solutions in `params.py` and the part folder, and reasons in the wiki.
 3. Read what the wiki says about the part's function, loads, materials and analysis methods.
 4. State the one question this iteration answers.
 
 ## Developing a part
 
-Run from `report/`, with `R=bicopter/PART/N`. Follow this order.
+Run from `report/`, with `R=PROJECT/PART/N`. Follow this order.
 
 | Step | Command | Done when |
 |------|---------|-----------|
-| 1. Open | `./tool iter new CAD/bicopter/PART` | You have read what it prints: the parent's notes, failed criteria and open estimates, and the items left open for this part (by the parent, or owed by other parts) |
+| 1. Open | `./tool iter new CAD/PROJECT/PART` | You have read what it prints: the parent's notes, failed criteria and open estimates, and the items left open for this part (by the parent, or owed by other parts) |
 | 2. Set criteria | `./tool criteria get $R > FILE`, edit, `./tool criteria set $R < FILE` | Intent, hypothesis and limits are written, each limit with its `basis`. Each item left open is either checked by a criterion or planned to be carried or dropped |
-| 3. Write the plan | `CAD/bicopter/PART/plan.json`, copied to `cases/` in `$(./tool iter path $R)` | It lists the steps that make every result, and a deliberate fault for each new check. Its scripts are in the part's folder, so git has them |
+| 3. Write the plan | `CAD/PROJECT/PART/plan.json`, copied to `cases/` in `$(./tool iter path $R)` | It lists the steps that make every result, and a deliberate fault for each new check. Its scripts are in the part's folder, so git has them |
 | 4. Compare concepts | `./tool try $R NAME --set POD.wall=0.8`, then `./tool trials $R` | At least two real alternatives are compared, or you have said why there is only one |
 | 5. Baseline and lock | `./tool run $R --project`, then `./tool criteria lock $R` | Criteria are locked. They cannot change afterwards |
 | 6. Run the design | `./tool run $R` | Every criterion has a current result |
@@ -81,7 +87,7 @@ Run from `report/`, with `R=bicopter/PART/N`. Follow this order.
 | 10. Capture | Update the wiki with the rationale and what was learned | Someone could learn it without opening the iteration |
 | 11. Hand over | Start with the decisions from Before you decide, then summarise the result and recommend the next iteration | **Stop.** The person requests the next iteration |
 
-The plan's format is at the top of `report/trials.py`, and the estimates' format at the top of `report/estimates.py`. A new part's script follows `CAD/bicopter/tilt-pod/pod.py` and uses the shared checks in `report/cadcheck.py`.
+The plan's format is at the top of `report/trials.py`, and the estimates' format at the top of `report/estimates.py`. A new part's script follows an existing one, such as `CAD/bicopter/tilt-pod/pod.py`, and uses the shared checks in `report/cadcheck.py`.
 
 ### Keeping it fast
 
@@ -120,16 +126,10 @@ cd ../wiki && python3 scripts/wiki_check.py broken
 
 ## Environment
 
-- CAD and layout checks need SolidCraft 0.53.0: set `SOLIDCRAFT_CLI` or put `solidcraft-cli` on `PATH`. Before saying it is missing, look in `~/tools/`. Structural checks need `ccx` and Gmsh, flights an ArduPilot SITL build (`sim/bicopter/README.md`), and PDFs Google Chrome.
+- CAD and layout checks need SolidCraft 0.53.0: set `SOLIDCRAFT_CLI` or put `solidcraft-cli` on `PATH`. Before saying it is missing, look in `~/tools/`. Structural checks need `ccx` and Gmsh, flights an ArduPilot SITL build (`sim/PROJECT/README.md`), and PDFs Google Chrome.
 - If a tool is missing, say which checks could not run. Never report them as passed.
 - The store's database has one owner, the `tool serve` server, which the first `tool` command starts. Reach the store only through `./tool`, never by opening `report/store/droneship.db`, not even to read it. Commands on different iterations may run at once. If one waits on another's transaction, `report/README.md` (One owner) says how to see which.
 - Each machine has its own store, so the same address can be a different iteration elsewhere. Check an iteration's title and date before relying on it. If a part's newest iteration is on another machine, rebuild its evidence here from the part's folder: open an iteration, then run its plan, faults and ranges.
-
-## Design decisions to keep
-
-- The props stay ducted (Gemfan D4-5). Do not recommend open props as the default.
-- The balloon carries about 90% of the craft's own weight, as a working target, not a requirement. Thrust lifts the payload: never size the balloon for it. Without the balloon the craft only has to make a controlled emergency landing; that landing, with payload, sizes thrust and mass.
-- The structure is non-conductive: printed ABS parts and a glass-fibre tie tube (ABS replaced PETG on 2026-12-16, by the owner's decision). Small steel parts such as the axles and wire feet are allowed.
 
 ## Git
 

@@ -26,6 +26,14 @@ Fixed for this craft. Changing one is the person's decision.
 | ESCs | Two, accepting PWM; model to come from the owner. 8 g each is assumed |
 | Structure | Printed ABS and glass fibre; no carbon or metal in the frame. Axles and bearings are steel |
 
+### Decisions to keep
+
+Settled by the owner. Design to them, and do not reopen them unless asked.
+
+- The props stay ducted (Gemfan D4-5). Do not recommend open props as the default.
+- The balloon carries about 90% of the craft's own weight, as a working target, not a requirement. Thrust lifts the payload: never size the balloon for it. Without the balloon the craft only has to make a controlled emergency landing; that landing, with payload, sizes thrust and mass.
+- The structure is non-conductive: printed ABS parts and a glass-fibre tie tube (ABS replaced PETG on 2026-12-16). Small steel parts such as the axles and wire feet are allowed.
+
 ## Requirements
 
 "Checked by" names the criterion in `requirements.json` that every iteration inherits. A dash means that no craft-wide check covers the requirement yet.
