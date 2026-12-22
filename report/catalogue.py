@@ -9,7 +9,8 @@ Each item answers two questions, each with exactly one key:
                  "runs_on": the item it is loaded onto (None while not decided), "count" on each, 1 if not given
 
 KINDS says which answers each kind may give. A printed item also names its params.PRINTS entry in "print", whose script must be
-among its files, and its "material". Kept apart from cadcheck.py, which every CAD step imports, so that a change here leaves their cached results current.
+among its files, and its "material". An item taken from the shared library (CAD/common/library.py, use()) names it in "uses"
+and must say what it is exactly as the library does. Kept apart from cadcheck.py, which every CAD step imports, so that a change here leaves their cached results current.
 """
 import subprocess
 
@@ -36,10 +37,10 @@ def answer(entry, keys):
     return given[0] if len(given) == 1 else None
 
 
-def catalogue_problems(catalogue, bodies, prints=None, estimates=None, tracked=None):
+def catalogue_problems(catalogue, bodies, prints=None, estimates=None, tracked=None, library=None):
     """What the catalogue fails to account for, as sentences. bodies: {part: [body name, ...]} of the craft's part scripts;
     prints: {name: (script, body, ...)} (params.PRINTS, scripts relative to the project's folder); estimates: the ids in
-    estimates.json; tracked: the repository paths git tracks."""
+    estimates.json; tracked: the repository paths git tracks; library: the shared items {id: item} (library.LIBRARY)."""
     out, drawn, held = [], {}, set()
     part_of = {b: p for p, names in bodies.items() for b in names}
     for k, e in catalogue.items():
@@ -74,6 +75,11 @@ def catalogue_problems(catalogue, bodies, prints=None, estimates=None, tracked=N
             out += [f"{k}: file {f!r} is not tracked by git" for f in e.get("files", ()) if f not in tracked]
         if estimates is not None and e.get("estimate") and e["estimate"] not in estimates:
             out.append(f"{k}: estimate {e['estimate']!r} is not in estimates.json")
+        if library is not None and "uses" in e:
+            if e["uses"] not in library:
+                out.append(f"{k}: uses {e['uses']!r}, which the shared library does not have")
+            else:
+                out += [f"{k}: {f} differs from the shared library's {e['uses']}" for f, v in library[e["uses"]].items() if e.get(f) != v]
         if e["kind"] == "printed" and not e.get("material"):
             out.append(f"{k}: printed items name their material")
         if e["kind"] == "printed" and prints is not None:

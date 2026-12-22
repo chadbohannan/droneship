@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -196,6 +197,24 @@ class Catalogue(unittest.TestCase):
                 (lambda c: c["screw"].update(runs_on="esc"), "screw: fastener items say where they sit by one of bodies or within")):
             with self.subTest(said):
                 self.assertIn(said, self.problems(change))
+
+    def test_a_shared_item_keeps_what_it_is_from_the_library_and_each_craft_says_where(self):
+        import catalogue as K
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "CAD/common"))
+        import library as L
+        lib = {"m": {"kind": "electrical", "title": "Motor", "ref": "M 2207"}}
+        here = L.use("motor-2207-2450", part="pod", bodies=["motor"])
+        self.assertEqual((here["uses"], here["ref"], here["bodies"]), ("motor-2207-2450", L.LIBRARY["motor-2207-2450"]["ref"], ["motor"]))
+        with self.assertRaises(ValueError):
+            L.use("motor-2207-2450", ref="other", part="pod", bodies=["motor"])   # a craft cannot redefine a shared item
+        with self.assertRaises(KeyError):
+            L.use("no-such-item", within="beam", count=1)
+        ok = {**self.good(), "motor": {**lib["m"], "uses": "m", "part": "pod", "bodies": ["motor"]}}
+        self.assertEqual(K.catalogue_problems(ok, self.BODIES, self.PRINTS, None, self.TRACKED, lib), [])
+        ok["motor"]["ref"] = "M 2306"                                   # edited by hand after use()
+        self.assertIn("motor: ref differs from the shared library's m", K.catalogue_problems(ok, self.BODIES, self.PRINTS, None, None, lib))
+        ok["motor"]["uses"] = "gone"
+        self.assertIn("motor: uses 'gone', which the shared library does not have", K.catalogue_problems(ok, self.BODIES, None, None, None, lib))
 
     def test_a_project_file_is_referenced_by_its_last_commit_and_marked_when_changed(self):
         import subprocess
