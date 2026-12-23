@@ -498,6 +498,15 @@ def open_tables(d, items):
 
 
 AUDIT = ("the checks differ from",)  # warnings that go with the detail rather than the decision
+
+
+def split_notes(notes):
+    """store.warnings() as (audit, not finished, before you decide): the detail, the agent's work left, and what the person
+    judges. The report and the craft page count them alike."""
+    import store
+    audit = [n for n in notes if (store.CATEGORIES.get(n.cat, ("",))[0] == "audit" if hasattr(n, "cat") else n.startswith(AUDIT))]
+    todo = [n for n in notes if n not in audit and store.for_agent(n)]
+    return audit, todo, [n for n in notes if n not in audit and n not in todo]
 NEAR = 0.5  # share of a criterion's margin an estimate's range must use to be named in the results
 
 
@@ -582,10 +591,7 @@ def render(d, rep, crit, lock_data, rows, review, prov, rebuild, review_where, a
         d.table(["Criterion", "Limit", "Measured", "Result"],
                 [[f"<b>{r['id']}</b> {d.inline(r['text'])}", d.inline(r["limit_text"]), crit_value(r),
                   badge(r["result"])] for r in rows], cls="criteria")
-    import store
-    audit = [n for n in notes if n.startswith(AUDIT)]  # for the detail, not the decision
-    todo = [n for n in notes if n not in audit and store.for_agent(n)]
-    mine = [n for n in notes if n not in audit and n not in todo]
+    audit, todo, mine = split_notes(notes)
     if todo:
         d.heading("Not finished")
         P("<p>Work the agent has not done yet; the report check refuses a hand-over until it is.</p>")

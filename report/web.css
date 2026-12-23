@@ -45,9 +45,6 @@
   .err { border-left: 3px solid var(--bad); background: #fbeceb; padding: 10px 14px; white-space: pre-wrap; }
 }
 @media print { nav.bar, .anchor { display: none; } }
-.trial-list { margin: 8px 0 0; font-size: 0.9em; }
-.trial-list ul { display: inline; margin: 0; padding: 0 0 0 8px; }
-.trial-list li { display: inline; margin-right: 12px; }
 .trial-figs { display: flex; flex-wrap: wrap; gap: 12px; }
 .trial-figs figure { margin: 0; max-width: 480px; }
 .trial-figs img { max-width: 100%; border: 1px solid var(--rule); }
@@ -67,3 +64,81 @@ table.jobs tr.bad td:nth-child(3) { color: #b42318; font-weight: 600; }
 table.jobs button { font-size: 12px; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 4px; background: none; cursor: pointer; }
 .kind { font-size: 11.5px; padding: 1px 6px; border-radius: 3px; background: var(--soft); }
 .kind.realtime { background: #fde8e7; } .kind.plan { background: #e6eefb; } .kind.step { background: #eef4ea; }
+/* Navigation: every page's top bar, the report's context strip and its contents list (screen only). */
+@media screen {
+  form.go input { width: 190px; font: inherit; font-size: 12.5px; padding: 3px 8px; border: 1px solid var(--rule); border-radius: 5px; }
+  nav.bar a.jobs i { font-style: normal; font-size: 11px; }
+  nav.bar a.jobs::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #b9c0c8; vertical-align: 1px; }
+  nav.bar a.jobs.busy::before { background: var(--ok); }
+  .context { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: -12px 0 18px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); font-size: 13px; }
+  .context b { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; }
+  .chip { display: inline-block; padding: 0 7px; margin: 1px 2px; border-radius: 9px; border: 1px solid var(--rule); font-size: 12px; }
+  .chip.current { border-color: #9fcdaa; } .chip.stale { border-color: #e0c46a; background: #fdf6e0; }
+  aside.toc { display: none; }
+  @media (min-width: 1340px) {
+    aside.toc { display: block; position: fixed; top: 70px; left: calc(50% - 440px - 220px); width: 200px; max-height: calc(100vh - 90px);
+                overflow: auto; font-size: 12.5px; line-height: 1.35; }
+    aside.toc a { display: block; padding: 3px 8px; border-left: 2px solid var(--rule); color: var(--muted); }
+    aside.toc a.on { border-left-color: var(--accent); color: var(--ink); font-weight: 600; }
+  }
+}
+@media print { .context, aside.toc, form.go { display: none; } }
+/* The craft page and the store's front page: cards (screen only). */
+@media screen {
+  body.list.wide { max-width: 1040px; }
+  .card { display: flex; gap: 16px; color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 12px; margin: 10px 0; }
+  a.card:hover { background: var(--soft); border-color: #b9c0c8; text-decoration: none; }
+  .card img, .card .noimg { width: 150px; height: 120px; object-fit: contain; flex: none; background: #fff; }
+  .card .noimg { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; background: var(--soft); }
+  .card .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .card .body > b { font-size: 16px; } .card .body p { margin: 2px 0; color: var(--ink); }
+  .card .foot { margin-top: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .card.hero img, .card.hero .noimg { width: 300px; height: 230px; }
+  .card.hero .body > b { font-size: 19px; }
+  .card.dim { opacity: .7; }
+  .count.newer { background: #fff1e0; color: #8a4b00; }
+  .chip.differs { border-color: #d9534f; background: #fdecea; } .card.differs { border-color: #e6a3a1; }
+  .count.differs { background: #fdecea; color: #a12622; }
+  .chip.unused { opacity: .6; border-style: dashed; }
+  .tree .tier { margin-left: calc(var(--depth) * 36px); position: relative; }
+  .tree .tier[style*="--depth:1"]::before, .tree .tier[style*="--depth:2"]::before { content: ""; position: absolute; left: -20px; top: 0; bottom: 50%; width: 14px; border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .card .shot { position: relative; flex: none; } .card .shot i { position: absolute; left: 4px; bottom: 4px; font-size: 11px; font-style: normal; background: #fffbe6; border: 1px solid #e3d48a; padding: 0 4px; border-radius: 3px; color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 14px; }
+  .grid .card { flex-direction: column; } .grid .card img, .grid .card .noimg { width: 100%; height: 160px; }
+  .count { font-size: 11.5px; padding: 1px 7px; border-radius: 9px; }
+  .count.decide { background: #fdf0d5; color: #7a5300; } .count.todo { background: #e6eefb; color: var(--accent); }
+  p.kicker a { margin-right: 10px; }
+}
+
+/* shelves: every iteration of each part, newest on the left; the chosen assembly's set outlined */
+.shelf { margin: 0.6rem 0 1.1rem; }
+.shelf h3 { margin: 0 0 0.2rem; font-size: 0.95rem; }
+.shelf .loading { color: var(--muted); padding: 1rem; }
+.shelf-row { display: flex; gap: 12px; overflow-x: auto; padding: 6px 6px 10px; align-items: stretch; }
+/* a scrollbar always shown while the shelf can scroll (overlay scrollbars hide it otherwise) */
+.shelf-row::-webkit-scrollbar { height: 10px; }
+.shelf-row::-webkit-scrollbar-track { background: var(--soft); border-radius: 5px; }
+.shelf-row::-webkit-scrollbar-thumb { background: #aab3bd; border-radius: 5px; }
+.shelf-row::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+@supports not selector(::-webkit-scrollbar) { .shelf-row { scrollbar-color: #aab3bd var(--soft); } }
+/* shelf cards stand upright: picture on top, text below */
+.shelf-row .card { flex: 0 0 200px; flex-direction: column; gap: 6px; margin: 0; padding: 10px; }
+.shelf-row .card img, .shelf-row .card .noimg, .shelf-row .card .shot { width: 100%; height: 120px; }
+.shelf-row .card .body > b { font-size: 14px; line-height: 1.3; }
+.shelf-row .card .kicker { font-size: 10.5px; }
+.card.inset { outline: 3px solid var(--accent); outline-offset: 2px; }
+.card.open { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.card.inset.differs { outline-color: #c0504d; }
+.shelf:has(.inset) .card:not(.inset):not(.open) { opacity: 0.55; }
+.shelf:has(.inset) .card:not(.inset):not(.open):hover { opacity: 1; }
+.card.inset.differs .count.newer { background: #fdecea; color: #a12622; }
+
+/* labelled badges from the kept status (web.chips) */
+.chips { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.chips.stale .chip-b { opacity: .5; }
+.chip-b { font-size: 12.5px; padding: 2px 9px; border-radius: 10px; background: var(--soft); color: var(--ink); border: 1px solid var(--rule); }
+.chip-b b { font-weight: 600; margin-right: 3px; } .chip-b small { color: var(--muted); font-size: 11.5px; }
+.chip-b.decide { background: #fdf0d5; border-color: #ecd59a; } .chip-b.todo { background: #e6eefb; border-color: #c3d3ee; }
+a.chip-b:hover { text-decoration: none; border-color: var(--accent); }
+.chip-b i { font-style: normal; } .r-pass { color: var(--ok); } .r-fail { color: var(--bad); font-weight: 600; } .r-out-of-date, .r-not-run { color: #8a6d00; }
+.chip-note { font-size: 11.5px; color: var(--muted); font-style: italic; }

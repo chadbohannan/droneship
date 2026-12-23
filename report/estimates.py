@@ -155,6 +155,7 @@ def short(trial, todo):
     return [f"not run then: {s}" for s in trials.without_figures(todo) if s not in had]
 
 
+@store.audited
 def effects(db, it):
     """{"estimates": [...], "criteria": [...]}.
 
@@ -333,21 +334,21 @@ def notes(db, it):
     out = []
     for e in fx["estimates"]:
         if not e["stale"]:
-            out += [f"an estimate could overturn a result: {said(x, e['quantity'])}. To settle it: {e['settle']}" for x in e["effects"] if x["flips"]]
+            out += [store.Note("estimate_overturns", f"an estimate could overturn a result: {said(x, e['quantity'])}. To settle it: {e['settle']}") for x in e["effects"] if x["flips"]]
     for c in fx["criteria"]:
         if c["passes"] and not c["alone"] and (c["run_fails"] or (c["run"] is None and c["sum_fails"])):
-            out.append(f"no single estimate overturns {c['id']} ({c['text']}), but together at their worse ends they give "
-                       + (f"{c['run']}" if c["run"] else f"about {c['sum']} (added up, not run)") + f"; limit {c['limit']}")
+            out.append(store.Note("estimates_together", f"no single estimate overturns {c['id']} ({c['text']}), but together at their worse ends they give "
+                                  + (f"{c['run']}" if c["run"] else f"about {c['sum']} (added up, not run)") + f"; limit {c['limit']}"))
     for g in fx["groups"].values():   # its members were then run alone too, which can miss what they do together
         if g["ran"] and not g["enough"]:
-            out += [f"run together, each at its worse end, {', '.join(g['members'])} overturn {x['criterion']} ({x['text']}): {x['shown']}; limit {x['limit']}"
+            out += [store.Note("estimates_together", f"run together, each at its worse end, {', '.join(g['members'])} overturn {x['criterion']} ({x['text']}): {x['shown']}; limit {x['limit']}")
                     for x in g["effects"] if x["flips"]]
     todo = [e["id"] for e in fx["estimates"] if e["missing"] or e["stale"]]
     if todo:
-        out.append(f"the ranges of {len(todo)} estimates are not tested on this design ({', '.join(todo[:6])}{', ...' if len(todo) > 6 else ''}): `tool ranges {store.address(it)}`")
+        out.append(store.Note("ranges_untested", f"the ranges of {len(todo)} estimates are not tested on this design ({', '.join(todo[:6])}{', ...' if len(todo) > 6 else ''}): `tool ranges {store.address(it)}`"))
     if not todo and (never := unreached(db, it, fx)):
-        out.append(f'no estimate\'s range reaches {", ".join(never)}: name the step that measures it in the "steps" of the estimates it depends on ({FILE})')
-    out += [f"with {e['quantity']} at its {' and '.join(e['stopped'])} end the plan stops with an error, so part of the results is unknown there" for e in fx["estimates"] if e["stopped"]]
+        out.append(store.Note("estimate_unreached", f'no estimate\'s range reaches {", ".join(never)}: name the step that measures it in the "steps" of the estimates it depends on ({FILE})'))
+    out += [store.Note("estimate_stops", f"with {e['quantity']} at its {' and '.join(e['stopped'])} end the plan stops with an error, so part of the results is unknown there") for e in fx["estimates"] if e["stopped"]]
     if (left := unranged(db, it)):
-        out.append(f"estimates without a tested range: {', '.join(left)}")
+        out.append(store.Note("estimate_unranged", f"estimates without a tested range: {', '.join(left)}"))
     return out

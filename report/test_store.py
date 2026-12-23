@@ -78,6 +78,13 @@ class Loop(unittest.TestCase):
         self.addCleanup(lambda: (web.SESSIONS.close(),
                                  os.environ.pop("DRONESHIP_URL") if was is None else os.environ.__setitem__("DRONESHIP_URL", was)))
 
+    def tree(self, children):
+        """Each part folder's plan.json naming its children: the craft's assembly tree."""
+        for part, kids in children.items():
+            f = self.repo / f"CAD/craft/{part}/plan.json"
+            doc = json.loads(f.read_text()) if f.is_file() else {"steps": []}
+            self.write(f"CAD/craft/{part}/plan.json", json.dumps({**doc, "children": kids}))
+
     def write(self, path, text):
         (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
         (self.repo / path).write_text(text)
@@ -228,6 +235,390 @@ class Loop(unittest.TestCase):
         self.note(b, "a dead end: the servo cannot reach", abandoned=True)
         self.assertEqual(self.new()["parent_id"], a["id"])
         self.assertIsNone(self.new(root=True)["parent_id"])
+
+    def test_the_report_page_says_where_the_iteration_sits(self):
+        j1 = self.done(part="joint")
+        a = self.done()
+        store.add_dependency(self.db, a, j1, "tilt joint")
+        b, c = self.done(), self.new(parent=a["number"])
+        self.done(part="joint")
+        page = web.report_page(self.db, a)
+        strip = page[page.index('<div class="context">'):]
+        strip = strip[:strip.index("</div>")]
+        self.assertIn("<b>from</b> none", strip)
+        self.assertIn(f'<a href="/craft/airframe/{b["number"]}">{b["number"]}</a>, <a href="/craft/airframe/{c["number"]}">', strip)  # every child
+        self.assertIn('class="chip stale" href="/craft/joint/1"', strip)    # a part used with a newer iteration
+        self.assertIn("craft/joint/2 is newer", strip)
+        self.assertIn(f'<b>from</b> <a href="/craft/airframe/{a["number"]}">', web.report_page(self.db, b))
+        self.assertIn('<form class="go">', page)                           # every page's bar: go to an address, and jobs
+        self.assertIn('class="act jobs" href="/jobs"', web.tree(self.db, "craft", "airframe"))
+        self.assertIn('aside.toc', page)                                    # the contents list
+        pdf = web.render(self.db, a)
+        self.assertFalse(any(x in pdf for x in ('class="context"', 'form class="go"', "aside")))   # none of it is printed
+
+    def test_the_craft_page_leads_with_the_assembly_then_each_part(self):
+        joint = self.done(part="joint")
+        store.add_block(self.db, joint, "text", {"heading": "Verdict", "body": "**The joint holds.** More text."})
+        self.done(part="joint")                                              # its own earlier iteration is not a part used
+        self.assertEqual(web.latest(self.db, "craft")[1], None)
+        with self.assertRaises(KeyError):
+            web.craft(self.db, "nothing")
+        self.assertIn("No assembly yet", web.craft(self.db, "craft"))
+        frame = self.done()
+        store.add_dependency(self.db, frame, joint, "tilt joint")
+        store.add_block(self.db, frame, "text", {"heading": "Verdict", "body": "**Closer to viable.** Mass is left."})
+        its, top = web.latest(self.db, "craft")
+        self.assertEqual((top, sorted(its)), ("airframe", ["airframe", "joint"]))
+        page = web.craft(self.db, "craft")
+        hero = page[page.index('class="card hero"'):page.index("<h2>Parts</h2>")]   # noqa
+        self.assertIn(f'href="/{store.address(frame)}"', hero)
+        self.assertIn("<p>Closer to viable.</p>", hero)                      # the verdict's lead sentence
+        _, todo, mine = compose.split_notes(store.warnings(self.db, frame))
+        self.assertTrue(mine or todo)
+        self.assertIn("status not computed yet", hero)                       # a page never audits
+        web.STATUS.clear()
+        self.addCleanup(web.STATUS.clear)
+        saved = store.ROOT
+        web.refresh_status(self.db, [frame])                                 # the server's refresher
+        hero = web.chips(frame)
+        self.assertEqual(f"for you {len(mine)}</b>" in hero, bool(mine))     # counted as the report sorts them
+        self.assertEqual(f"for the agent {len(todo)}</b>" in hero, bool(todo))
+        self.assertIn("<b>report</b>", hero)
+        self.assertIn("updating…", hero)                                     # not known to be current: greyed, never shown as current
+        self.assertIn('class="chips stale"', hero)
+        store.GENERATION, gen = (lambda: 7), store.GENERATION
+        self.addCleanup(setattr, store, "GENERATION", gen)
+        with unittest.mock.patch.object(store, "repo_stamp", lambda: 1):
+            web.refresh_status(self.db, [frame])
+            self.assertNotIn("updating", web.chips(frame))                    # current
+            store.GENERATION = lambda: 8                                       # the store changed since
+            self.assertIn("updating", web.chips(frame))
+        self.assertTrue(web.status_file().is_file())                          # kept beside the store, not in it
+        doc = web.status_doc(self.db, frame)
+        store.record_hand_over(self.db, frame, {**doc, "decide": {}, "todo": {}})     # handed over with nothing waiting
+        self.assertIn("handed over", web.chips(store.find(self.db, store.address(frame))))
+        self.assertIn("since then:", web.chips(store.find(self.db, store.address(frame))))   # what has come up since
+        self.assertIn('href="/craft/joint/2"', page[page.index("<h2>Parts</h2>"):])
+        home = web.index(self.db)
+        self.assertIn('href="/craft"', home)
+        self.assertIn("2 parts · assembly airframe", home)
+        self.assertIn('<a href="/craft">craft</a>', web.tree(self.db, "craft", "joint"))   # the crumb leads to the craft
+
+    def test_the_craft_is_browsed_by_its_assembly_tree(self):
+        joint, frame, pod = self.done(part="joint"), self.done(), self.done(part="pod")
+        self.assertEqual(web.latest(self.db, "craft")[1], None)            # no tree, and no part uses another
+        self.tree({"airframe": ["joint"], "joint": ["pod"]})
+        self.assertEqual(store.assembly("craft"), {"airframe": {"joint": {"pod": {}}}})
+        self.assertEqual(web.latest(self.db, "craft")[1], "airframe")      # the tree's root is the assembly
+        store.add_dependency(self.db, frame, joint, "tilt joint")
+        later = self.done(part="joint")                                    # newer than the one the frame was built from
+        page = web.craft(self.db, "craft")
+        self.assertNotIn('<div class="tree">', page)                       # the shelves carry the set; only the assembly's card is audited
+        joints = web.shelf_page(self.db, "craft", "joint", None)
+        self.assertIn(f'class="card part inset" href="/{store.address(joint)}"', joints)   # the iteration the assembly used, not the newest
+        self.assertIn(f'class="card part" href="/{store.address(later)}"', joints)
+        self.assertIn('data-src="/craft?shelf=pod', page)                      # under the joint: its own shelf
+        self.assertNotIn("inset", web.shelf_page(self.db, "craft", "pod", None))   # the joint records no use of it
+        self.assertNotIn("Not in the assembly", page)
+        self.assertIn("no picture of this part yet", joints)               # never the craft's view in its place
+        ctx = web.context(self.db, frame)
+        self.assertIn(f'<b>contains</b> <a class="chip stale" href="/{store.address(joint)}"', ctx)   # down the tree
+        self.assertNotIn("<b>parts used</b>", ctx)                         # the joint is shown once, under contains
+        self.assertIn('class="chip unused" href="/craft/pod/', web.context(self.db, joint))
+        crumbs = web.report_page(self.db, pod)
+        crumbs = crumbs[crumbs.index('<span class="crumbs">'):crumbs.index("</span>", crumbs.index('<span class="crumbs">'))]
+        self.assertIn('<a href="/craft/airframe">airframe</a> / <a href="/craft/joint">joint</a> / <a href="/craft/pod">pod</a>', crumbs)
+        self.assertEqual(web.lineage("craft", "nowhere"), ())
+        self.assertIn('<b>the craft</b> <a href="/craft/airframe/', web.context(self.db, pod))     # a part links up to the craft's pictures
+        self.assertNotIn("<b>the craft</b>", web.context(self.db, frame))
+
+    def test_an_assembly_built_from_another_design_of_a_part_than_it_records_is_caught(self):
+        self.write("CAD/craft/joint/joint.json", '[{"command": "solid.box", "params": {"size": 1}}]')
+        self.write("CAD/craft/joint/plan.json", '{"steps": []}')
+        joint = self.done(part="joint")
+        store.snapshot(self.db, joint)
+        frame = self.done()
+        store.snapshot(self.db, frame)
+        store.add_dependency(self.db, frame, joint, "tilt joint")
+        self.assertEqual(store.built_differently(self.db, frame), {})               # built with what the joint holds
+        self.write("CAD/craft/joint/plan.json", '{"steps": ["x"]}')                 # a plan is not the design
+        other = self.done()
+        store.snapshot(self.db, other)
+        store.add_dependency(self.db, other, joint, "tilt joint")
+        self.assertEqual(store.built_differently(self.db, other), {})
+        self.write("CAD/craft/joint/joint.json", '[{"command": "solid.box", "params": {"size": 2}}]')
+        self.write("CAD/craft/joint/block.json", "[]")                               # new in the assembly's: differs too
+        third = self.done()
+        store.snapshot(self.db, third)
+        store.add_dependency(self.db, third, joint, "tilt joint")
+        self.assertEqual(store.built_differently(self.db, third), {store.address(joint): ["block.json", "joint.json"]})
+        self.assertTrue(any(p.startswith(f"built a different joint from the {store.address(joint)}") for p in store.check(self.db, third)))
+        self.tree({"airframe": ["joint"]})
+        self.assertIn('class="chip differs"', web.context(self.db, third))
+        self.assertIn(f"in airframe/{third['number']}, which built it differently", web.shelf_page(self.db, "craft", "joint", None))
+
+    def test_a_new_iteration_pins_its_children_and_below_the_root_its_siblings(self):
+        joint, pod, gear = self.new(part="joint"), self.new(part="pod"), self.new(part="gear")
+        self.tree({"airframe": ["joint", "gear"], "joint": ["pod"]})
+        frame = self.new()
+        roles = lambda it: {d["iteration"]: d["role"] for d in store.dependencies(self.db, it)}   # noqa: E731
+        self.assertEqual(roles(frame), {store.address(joint): "child", store.address(gear): "child"})   # its children, at their newest
+        j2 = self.new(part="joint")
+        self.assertEqual(roles(j2), {store.address(pod): "child", store.address(gear): "context"})    # not the frame above it
+        g2 = self.new(part="gear")
+        self.assertEqual(roles(self.new())[store.address(g2)], "child")                              # a pin replaces the parent's
+        self.assertNotIn(store.address(gear), roles(self.new()))
+        g3 = self.new(part="gear")                                           # opened after j2: pin again to take it
+        store.pin_tree(self.db, j2)
+        self.assertEqual(roles(j2)[store.address(g3)], "context")
+        self.assertFalse(store.frozen(self.db, g3))                          # a sibling's context pin is not a use
+        store.set_criteria(self.db, j2, json.dumps(CRITERIA))
+        store.lock_criteria(self.db, j2)
+        self.new(part="gear")
+        with self.assertRaisesRegex(sqlite3.Error, "locked"):                # fixed with the criteria
+            store.pin_tree(self.db, j2)
+
+    def roles(self, it):
+        return {d["iteration"]: d["role"] for d in store.dependencies(self.db, store.find(self.db, store.address(it)))}
+
+    def finish(self, it):
+        store.set_criteria(self.db, it, json.dumps(CRITERIA))
+        store.lock_criteria(self.db, it)
+        self.results(it, mass_g=40.0, gap_mm=3.0)
+
+    def test_parts_are_made_for_an_assembly_opened_first(self):
+        self.tree({"airframe": ["joint", "gear"], "joint": ["pod"]})
+        j1, g1, p1 = self.new(part="joint"), self.new(part="gear"), self.new(part="pod")
+        frame = self.new()
+        a = store.address(frame)
+        j2 = self.new(part="joint", made_for=a)
+        self.assertEqual(j2["made_for"], frame["id"])
+        self.assertEqual(self.roles(frame)[store.address(j2)], "child-open")      # the assembly's pin follows its child
+        self.assertNotIn(store.address(j1), self.roles(frame))
+        self.assertFalse(store.frozen(self.db, j2))                               # an open pin is not a use
+        g2 = self.new(part="gear", made_for=a)
+        self.assertEqual(self.roles(g2)[store.address(j2)], "context")            # the assembly's set, not the newest
+        self.assertEqual(self.roles(j2)[store.address(g2)], "context")            # an earlier sibling re-pins the new one
+        self.new(part="gear")                                                      # newer, but made for no assembly
+        self.assertEqual(self.roles(j2)[store.address(g2)], "context")
+        p2 = self.new(part="pod", made_for=a)                                      # a grandchild: its parent part's iteration pins it
+        self.assertEqual(self.roles(j2)[store.address(p2)], "child-open")
+        self.assertNotIn(store.address(p2), self.roles(frame))
+        with self.assertRaisesRegex(ValueError, "not finished"):                   # the assembly waits for its parts
+            store.set_criteria(self.db, frame, json.dumps(CRITERIA))
+            store.lock_criteria(self.db, frame)
+        for it in (j2, g2, p2):
+            self.finish(it)
+        self.assertFalse(store.frozen(self.db, j2))                               # locked and run, still not used
+        store.lock_criteria(self.db, frame)
+        self.assertEqual(self.roles(frame)[store.address(j2)], "child")
+        self.assertTrue(store.frozen(self.db, j2))                                # the assembly's lock fixes the set
+        self.assertEqual(self.roles(j2)[store.address(p2)], "child")
+
+    def test_attaching_is_refused_where_it_cannot_apply(self):
+        self.tree({"airframe": ["joint", "gear"], "joint": ["pod"]})
+        frame, other = self.new(), self.new()
+        joint = self.new(part="joint", made_for=store.address(frame))
+        with self.assertRaisesRegex(ValueError, "already made for"):
+            store.attach(self.db, store.find(self.db, store.address(joint)), store.address(other))
+        j2 = self.new(part="joint")
+        with self.assertRaisesRegex(ValueError, "not a part under"):              # a joint is not under a gear
+            store.attach(self.db, store.find(self.db, store.address(self.new(part="pod"))), store.address(self.new(part="gear")))
+        store.set_criteria(self.db, other, json.dumps(CRITERIA))
+        store.lock_criteria(self.db, other)
+        with self.assertRaisesRegex(ValueError, "is locked"):                     # readable, before the trigger
+            store.attach(self.db, j2, store.address(other))
+
+    def test_a_part_made_for_no_assembly_is_a_problem_only_when_new(self):
+        self.tree({"airframe": ["joint"]})
+        self.new()
+        joint = self.new(part="joint")
+        self.assertTrue(store.unattached(self.db, joint))
+        with self.db:
+            self.db.execute("UPDATE iteration SET created='2026-12-01T00:00:00' WHERE id=?", (joint["id"],))
+        self.assertFalse(store.unattached(self.db, store.find(self.db, store.address(joint))))   # older: not judged
+
+    def test_the_craft_page_shelves_every_iteration_with_the_chosen_set_outlined(self):
+        import re
+        import web
+        self.tree({"airframe": ["joint", "gear"]})
+        j1, g1 = self.new(part="joint"), self.new(part="gear")
+        f1 = self.new()
+        f2 = self.new()
+        j2 = self.new(part="joint", made_for=store.address(f2))
+        self.new(part="joint")                                              # j3: made for no assembly
+        page = web.craft(self.db, "craft")
+        self.assertIn('data-src="/craft?shelf=joint&amp;set=craft/airframe/2"', page)   # each shelf loads after the page
+        self.assertNotIn("in airframe/2", page[page.index("<h2>Iterations</h2>"):])
+        joint = web.shelf_page(self.db, "craft", "joint", None)
+        self.assertEqual(re.findall(r"craft/joint/(\d+) ·", joint), ["3", "2", "1"])     # newest on the left
+        self.assertIn('class="card part inset"', joint.split("craft/joint/2")[0][-300:])  # f2's set: j2, an open pin
+        self.assertIn("in airframe/2", joint)
+        self.assertNotIn("to decide", joint)                                            # light cards: no audit
+        self.assertIn('href="/craft?set=craft/airframe/1"', web.shelf_page(self.db, "craft", "airframe", None))
+        old = web.shelf_page(self.db, "craft", "joint", "craft/airframe/1")
+        self.assertIn("in airframe/1", old)
+        self.assertNotIn("in airframe/2", old)
+        self.assertIn("inset", old.split("craft/joint/1")[0][-300:])                       # f1 pinned j1
+        self.assertEqual(web.shelf_page(self.db, "craft", "joint", "craft/joint/1"), joint)   # not an assembly: ignored
+        self.assertEqual(web.shelf_page(self.db, "craft", "joint", "craft/airframe/9"), joint)  # missing: ignored
+        self.assertEqual(web.craft(self.db, "craft", "craft/airframe/9"), page)
+
+    def test_report_progress_groups_what_is_missing_by_kind(self):
+        it = self.new()
+        store.set_criteria(self.db, it, json.dumps(CRITERIA))
+        self.results(it, mass_g=40.0)
+        p = store.report_progress(self.db, it)
+        self.assertEqual(p["need"], len(store.completeness(self.db, it)))
+        self.assertEqual(p["missing"]["summary"], 4)
+        self.assertEqual(p["missing"]["result_missing"], 1)                     # gap_mm has no result
+        self.assertEqual(p["missing"]["criteria_unlocked"], 1)
+        self.assertEqual(sum(p["missing"].values()), p["need"] - p["have"])
+        self.assertEqual(store.missing_clause("summary", 4), "4 summary fields")
+
+    def test_every_warning_has_a_category_with_an_audience_and_a_clause(self):
+        import ast
+        import inspect
+        import estimates
+        for fn in (store.warnings, estimates.notes):
+            src = ast.parse(inspect.getsource(inspect.unwrap(fn)))
+            for node in ast.walk(src):
+                added = (node.args[0] if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "append" and getattr(node.func.value, "id", "") == "out"
+                         else node.value if isinstance(node, ast.AugAssign) and getattr(node.target, "id", "") == "out" else None)
+                if added is None or isinstance(added, (ast.BinOp, ast.Name)):
+                    continue                                                    # out = notes + out, or a list returned by a helper
+                items = [added.elt] if isinstance(added, ast.ListComp) else [added]
+                for x in items:
+                    name = getattr(x.func, "id", None) or getattr(x.func, "attr", None) if isinstance(x, ast.Call) else None
+                    if name in ("_out_of_date", "notes"):
+                        continue
+                    self.assertEqual(name, "Note", f"{fn.__name__}: a warning without a category at line {x.lineno}")
+                    a = x.args[0]
+                    for c in ([a.body, a.orelse] if isinstance(a, ast.IfExp) else [a]):
+                        self.assertIn(c.value, store.CATEGORIES)
+        for cat, (who, one, many) in store.CATEGORIES.items():
+            self.assertIn(who, ("person", "agent", "audit"))
+            self.assertTrue(store.clause(cat, 1) and store.clause(cat, 3))
+        n = store.Note("newer_part", "depends on x, but y is newer")
+        self.assertEqual((store.category(n), store.for_agent(n), str(n)), ("newer_part", True, "depends on x, but y is newer"))
+        import copy
+        self.assertEqual(copy.deepcopy(n).cat, "newer_part")                    # the audit cache copies its values
+
+    def test_a_check_that_writes_no_number_gives_no_result(self):
+        it = self.new()
+        store.set_criteria(self.db, it, json.dumps(CRITERIA))
+        self.results(it, mass_g=None, gap_mm=3.0)
+        rows = {r["id"]: r["result"] for r in store.evaluate(self.db, it)}
+        self.assertEqual(rows, {"C1": "not run", "C2": "pass"})              # null is not a pass or a fail, nor a crash
+        store.lock_criteria(self.db, it)
+        self.results(it, mass_g=None, gap_mm=3.0)
+        self.assertEqual([h["runs"] for h in store.history(self.db, it) if h["id"] == "C1"], [[]])   # nor a run in the history
+
+    def test_a_run_is_refused_while_a_pinned_part_differs_in_the_working_copy(self):
+        self.write("CAD/craft/joint/joint.json", "[1]")
+        self.write("CAD/craft/joint/joint.py", "x = 1\n")
+        joint = self.new(part="joint")
+        store.snapshot(self.db, joint)
+        self.tree({"airframe": ["joint"]})
+        frame = self.new()
+        self.assertEqual(store.off_pin(self.db, frame), {})
+        store.require_pins(self.db, frame)                                          # nothing to refuse
+        self.write("CAD/craft/joint/plan.json", '{"steps": ["changed"], "children": []}')
+        self.assertEqual(store.off_pin(self.db, frame), {})                         # its plan is not its design
+        self.write("CAD/craft/joint/joint.py", "x = 1   # a comment cannot change a result\n")
+        self.write("CAD/craft/joint/joint.json", "[ 1 ]")
+        self.assertEqual(store.off_pin(self.db, frame), {})                         # nor layout, nor drawing-only code (sources.meaning)
+        self.write("CAD/craft/joint/joint.py", "x = 2\n")
+        self.write("CAD/craft/joint/new.json", "[]")
+        self.assertEqual(store.off_pin(self.db, frame), {store.address(joint): ["joint.py", "new.json"]})
+        with self.assertRaisesRegex(ValueError, r"tool iter new CAD/PROJECT/PART.*\n?.*tool pins craft/airframe/\d+ --checkout"):
+            store.require_pins(self.db, frame)
+        self.assertEqual(store.off_pin(self.db, joint), {})                         # its own part is free
+        self.assertEqual(sorted(store.checkout_pins(self.db, frame)), ["CAD/craft/joint/joint.py", "CAD/craft/joint/new.json"])   # not git: nothing to lose
+        self.assertEqual(((self.repo / "CAD/craft/joint/joint.py").read_text(), (self.repo / "CAD/craft/joint/new.json").exists()), ("x = 1\n", False))
+        self.assertEqual(store.off_pin(self.db, frame), {})
+
+    def test_flights_apply_only_to_the_root_and_an_aerodynamic_part_needs_its_own_foam(self):
+        self.write("CAD/craft/requirements.json", json.dumps({
+            "check": ["python3 layout.py", {"run": "python3 sim/fly.py", "level": "assembly"}],
+            "requirements": [{"id": "craft-mass", "text": "m", "value": "results/m.json:g", "op": "<=", "limit": 1, "limit_text": "≤ 1", "basis": "b"},
+                             {"id": "craft-flies", "text": "f", "value": "results/f.json:n", "op": "<=", "limit": 0, "limit_text": "0", "basis": "b",
+                              "level": "assembly"}],
+            "faults": [{"name": "heavy", "must_fail": ["craft-mass"]}, {"name": "slow", "must_fail": ["craft-flies"], "level": "assembly"}]}))
+        ids = lambda part: [r["id"] for r in store.requirements_doc("craft", part)["requirements"]]   # noqa: E731
+        self.assertEqual((ids("airframe"), ids("joint")), (["craft-mass", "craft-flies"], ["craft-mass", "craft-flies"]))   # no tree: all
+        self.tree({"airframe": ["joint"]})
+        self.assertEqual((ids("airframe"), ids("joint")), (["craft-mass", "craft-flies"], ["craft-mass"]))
+        joint = self.new(part="joint")
+        self.assertEqual(store.requirements_doc("craft", "joint")["check"], ["python3 layout.py"])
+        self.assertEqual(store.requirements_doc("craft", "airframe")["check"], ["python3 layout.py", "python3 sim/fly.py"])
+        self.assertEqual([f["name"] for f in store.requirements_doc("craft", "joint")["faults"]], ["heavy"])
+        self.assertEqual([c["text"] for c in store.criteria(self.db, joint)["criteria"]], ["m"])   # a new part iteration starts without the flights
+        plan = {"aero": True, "steps": ["python3 CAD/craft/joint/joint.py"]}
+        (store.workspace(joint) / "cases").mkdir(parents=True, exist_ok=True)
+        (store.workspace(joint) / "cases/plan.json").write_text(json.dumps(plan))
+        store.sync(self.db, joint)
+        self.assertIn("needs an OpenFOAM analysis", store.aero_problems(self.db, joint)[0])
+        plan["steps"].append("python3 sim/run.py configs/duct.json --out {iter}/results/duct.json")
+        (store.workspace(joint) / "cases/plan.json").write_text(json.dumps(plan))
+        store.sync(self.db, joint)
+        self.assertIn("no criterion reads a result", store.aero_problems(self.db, joint)[0])
+        doc = store.criteria(self.db, joint)
+        doc["criteria"].append({"id": "D1", "text": "duct thrust", "value": "results/duct.json:thrust_N", "op": ">=", "limit": 1, "limit_text": "≥ 1 N", "basis": "b"})
+        store.set_criteria(self.db, joint, json.dumps(doc))
+        self.assertEqual(store.aero_problems(self.db, joint), [])
+
+    def test_the_craft_views_belong_to_the_root_of_the_assembly_tree(self):
+        self.write("CAD/craft/requirements.json", json.dumps({"views": [{"path": "results/craft.png", "caption": "The craft"}]}))
+        frame, joint = self.done(), self.done(part="joint")
+        both = lambda it: [v["path"] for v in store.named_views(self.db, it)]   # noqa: E731
+        self.assertEqual((both(frame), both(joint)), (["results/craft.png"], ["results/craft.png"]))   # no tree: every part
+        self.tree({"airframe": ["joint"]})
+        self.assertEqual((both(frame), both(joint)), (["results/craft.png"], []))     # the root only
+        self.assertFalse(any("results/craft.png" in p for p in store.view_problems(self.db, joint)))
+
+    def test_the_audit_is_kept_until_the_store_or_the_working_copy_changes(self):
+        import subprocess
+        runs = []
+        count = store.audited(lambda db, it: runs.append(1) or ["said"])
+        a = self.done()
+        self.assertEqual((count(self.db, a), count(self.db, a), len(runs)), (["said"], ["said"], 2))   # no git: never kept
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True)
+        count(self.db, a), count(self.db, a)
+        self.assertEqual(len(runs), 3)                                     # kept
+        count(self.db, a)[0] = "changed by a caller"
+        self.assertEqual(count(self.db, a), ["said"])                      # each caller has its own copy
+        store.add_block(self.db, a, "text", {"heading": "x", "body": "y"})
+        count(self.db, a)
+        self.assertEqual(len(runs), 4)                                     # the database changed
+        self.db.execute("UPDATE iteration SET meta=meta WHERE id=?", (a["id"],))   # inside a transaction, not yet committed
+        count(self.db, a)
+        self.db.commit()                                                   # moved again when it ends: others see it only now
+        count(self.db, a)
+        self.assertEqual(len(runs), 6)
+        self.write("CAD/craft/gen.py", "x = 2  # edited\n")
+        count(self.db, a)
+        self.assertEqual(len(runs), 7)                                     # a file of the working copy changed
+        count(self.db, self.done())
+        self.assertEqual(len(runs), 8)                                     # each iteration its own
+        saved, store.GENERATION = store.GENERATION, None
+        try:
+            count(self.db, a), count(self.db, a)
+            self.assertEqual(len(runs), 10)                                # outside the server: never kept
+        finally:
+            store.GENERATION = saved
+
+    def test_one_audit_computes_each_part_once(self):
+        runs = []
+        inner = store.once(lambda db, it, n=0: runs.append(n) or [n])
+        outer = store.once(lambda db, it: inner(db, it) + inner(db, it) + inner(db, it, 1))
+        a = self.done()
+        self.assertEqual(outer(self.db, a), [0, 0, 1])
+        self.assertEqual(runs, [0, 1])                                     # shared within the audit, by arguments
+        outer(self.db, a)
+        self.assertEqual(runs, [0, 1, 0, 1])                               # a new audit starts afresh
+        inner(self.db, a), inner(self.db, a)
+        self.assertEqual(len(runs), 6)                                     # outside an audit, nothing is shared
 
     def test_newer_part_warns_unless_abandoned(self):
         j1 = self.done(part="joint")
@@ -780,8 +1171,8 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         self.db.commit()
         n = store.address(it).split("/")[-1]
         report = web.report_page(self.db, it)
-        self.assertIn(f'href="{n}/try/light"', report)              # the trials table and the list at the top
-        self.assertIn('class="trial-list"', report)
+        self.assertIn(f'href="{n}/try/light"', report)              # the trials table
+        self.assertIn('<a href="#design-trials">1 design trial</a>', report)   # the context strip points to it
         page = web.trial_page(self.db, it, "light")
         self.assertIn("<code>limit</code>: 500.0, not 580.0", page)
         self.assertIn('src="light/files/results/fig/joint.png"', page)   # relative to /P/Q/N/try/light
@@ -1582,6 +1973,18 @@ class Speed(unittest.TestCase):
         import stepcache
         argv = [sys.executable, "s.py"]
         return stepcache.run(home, root, text, argv, {**os.environ})[0]
+
+    def test_a_cached_step_writes_into_this_iterations_workspace(self):
+        import stepcache
+        with tempfile.TemporaryDirectory() as t:
+            home, a = Path(t) / "cache", Path(t) / "a"
+            (a / "report/store/work/p/x/1/results").mkdir(parents=True)
+            (a / "report/store/work/p/x/2/results").mkdir(parents=True)
+            (a / "s.py").write_text("import sys; open(sys.argv[1], 'w').write('7')")
+            run = lambda n: stepcache.run(home, a, "python3 s.py {iter}/results/o", [sys.executable, "s.py", f"report/store/work/p/x/{n}/results/o"], {**os.environ}, a / f"report/store/work/p/x/{n}")[0]  # noqa: E731
+            self.assertIsNotNone(run(1))
+            self.assertIsNone(run(2))                                            # the same step in another iteration: from the cache
+            self.assertEqual((a / "report/store/work/p/x/2/results/o").read_text(), "7")   # and its file is in that iteration's workspace
 
     def test_step_cache(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b, tempfile.TemporaryDirectory() as home:

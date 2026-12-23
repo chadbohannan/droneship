@@ -11,7 +11,7 @@ Design of small ducted-rotor craft, done mostly by agents and reviewed by a pers
 
 The goal is a viable airframe that meets all its requirements and constraints. The tools and process in this repository exist to reach it efficiently: each iteration should settle a design question with the least work that still gives a result a reviewer can trust.
 
-**The person** requests iterations, reviews them at whatever depth suits them, and decides on requirements and constraints.
+**The person** requests iterations, reviews them at whatever depth suits them, and decides on requirements and constraints. A request for an iteration of a part covers the iterations of the parts under it that it needs (see Approval below the tree).
 
 **The agent** designs, analyses, runs the tools and maintains the documentation. In every task, lean toward two things:
 
@@ -75,7 +75,7 @@ Run from `report/`, with `R=PROJECT/PART/N`. Follow this order.
 
 | Step | Command | Done when |
 |------|---------|-----------|
-| 1. Open | `./tool iter new CAD/PROJECT/PART` | You have read what it prints: the parent's notes, failed criteria and open estimates, and the items left open for this part (by the parent, or owed by other parts) |
+| 1. Open | The assembly first: open (or find) the root's iteration the work is for, then `./tool iter new CAD/PROJECT/PART --for PROJECT/ROOT/N` for each part under it | You have read what it prints: the parent's notes, failed criteria and open estimates, and the items left open for this part (by the parent, or owed by other parts), and the parts it is pinned to (`./tool pins $R`) |
 | 2. Set criteria | `./tool criteria get $R > FILE`, edit, `./tool criteria set $R < FILE` | Intent, hypothesis and limits are written, each limit with its `basis`. Each item left open is either checked by a criterion or planned to be carried or dropped |
 | 3. Write the plan | `CAD/PROJECT/PART/plan.json`, copied to `cases/` in `$(./tool iter path $R)` | It lists the steps that make every result, and a deliberate fault for each new check. Its scripts are in the part's folder, so git has them |
 | 4. Compare concepts | `./tool try $R NAME --set POD.wall=0.8`, then `./tool trials $R` | At least two real alternatives are compared, or you have said why there is only one |
@@ -85,9 +85,17 @@ Run from `report/`, with `R=PROJECT/PART/N`. Follow this order.
 | 8. Test the estimates | `./tool ranges $R` | You know which estimates could overturn a pass |
 | 9. Report | `./tool block add`, `./tool report check $R`, `./tool report build $R` | The check lists no problems, including every view and author block that `requirements.json` names (`views`, `report.blocks`): when a report is found to lack something, add it there, not to memory. Nothing is left under Not finished: Before you decide holds only what the person must judge. The report is for a person: figures with labels carry it, text is the verdict, risks and what was not checked, and reasoning links to the wiki. What a later iteration needs goes in an `open` block: answers to the items left, and new ones (not checked, next, owed to another part) |
 | 10. Capture | Update the wiki with the rationale and what was learned | Someone could learn it without opening the iteration |
-| 11. Hand over | Start with the decisions from Before you decide, then summarise the result and recommend the next iteration | **Stop.** The person requests the next iteration |
+| 11. Hand over | Start with the decisions from Before you decide, then summarise the result and recommend the next iteration | **Stop** at the requested part. The person requests its next iteration; iterations of the parts under it go on without a request (Approval below the tree) |
 
 The plan's format is at the top of `report/trials.py`, and the estimates' format at the top of `report/estimates.py`. A new part's script follows an existing one, such as `CAD/bicopter/tilt-pod/pod.py`, and uses the shared checks in `report/cadcheck.py`.
+
+### Approval below the tree
+
+A request for an iteration of a part (or for work on the whole craft) approves the iterations of the parts under it in the plans' `children` that the request needs: open, run, report and re-open them without asking. That includes a follow-up iteration of a child that cannot be completed as it stands, such as one whose locked criterion turned out not to apply. Hand over once, for the requested part, with each child iteration listed: what it settled, what failed and what it changed.
+
+- Each child iteration still follows every step and every rule here, its own hand-over excepted: criteria locked before the run, faults and ranges, a complete report, the wiki.
+- Stop and ask only for what is the person's: a requirement or constraint to change, an iteration of a part not under the requested one, a build-phase step, or a result that makes the request itself look wrong.
+- When a child iteration replaces another (the earlier one could not be completed), say why in an agent note on the earlier one; never mark it abandoned.
 
 ### Keeping it fast
 
@@ -99,6 +107,10 @@ The plan's format is at the top of `report/trials.py`, and the estimates' format
 - Stop refining an analysis once its error is small beside the range of the estimates it rests on.
 
 ### Keeping it honest
+
+- A part is changed only in its own iteration. An iteration is built with the other parts as pinned (its children, and below the root its siblings); `tool run` refuses while their folders differ. To change one, open its iteration and `tool dep add` it before locking. The whole craft (the root of the plans' `children`) owns integration: placement, flights, and the shared values in `params.py`.
+- A part's pictures show only what it holds, never a sibling part; how parts meet is the whole craft's picture.
+- Flights run only on the whole craft. An aerodynamic part (`"aero": true` in its plan) gets its own OpenFOAM analysis and a criterion on it.
 
 - A trial is not evidence; only `tool run` on the real design is.
 - Never loosen a limit, edit a check or widen an allowance to turn a failure into a pass. If the check is wrong, fix it and say so in the report.

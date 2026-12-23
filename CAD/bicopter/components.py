@@ -18,6 +18,10 @@ may give):
   cut       stock items: what is cut, in words
   estimate  the id in estimates.json that its mass rests on
 
+How the craft's parts (the store's parts, one folder each) nest is in their plan.json: "children" names the parts each holds, and
+the one part no other holds is the whole craft. Every part an item sits in must be held. A part with a drawn item names a view of
+itself in its plan.json; one with two or more, or with parts under it, an exploded one.
+
 An item made with use(ID, ...) comes from CAD/common/library.py, which fixes what it is; this file adds only where it sits.
 
 Masses stay in the CAD bodies (params.STANDINS and the printed volumes): this file says what the bodies are.
@@ -111,6 +115,12 @@ def main():
             c, changed = refs[f]
             print(f"{'':34s}{f} @ {c or 'untracked'}{' (changed since)' if changed and c else ''}")
     problems = K.catalogue_problems(CATALOGUE, bodies, P.PRINTS, estimates, K.tracked(repo), LIBRARY)
+    plans = {d.name: json.loads((d / "plan.json").read_text()) for d in here.iterdir() if (d / "plan.json").is_file()}
+    try:
+        tree = K.tree_from_plans(plans)
+        problems += K.assembly_problems(tree, CATALOGUE, list(plans)) + K.view_problems(tree, CATALOGUE, plans) + K.aero_problems(plans)
+    except ValueError as e:
+        problems.append(str(e))
     for p in problems:
         print("problem:", p)
     sys.exit(1 if problems else 0)

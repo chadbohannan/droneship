@@ -81,6 +81,27 @@ def same(was, now):
     return now != "-" if was == "present" else now == was
 
 
+WORK = "report/store/work/"
+
+
+def generic(path, ws):
+    """A path in the copy, with the iteration's workspace (`ws`, relative to the copy) written as {iter}: an entry made in one
+    iteration's workspace then fits another's, whose steps read and write the same files there."""
+    return "{iter}" + path[len(ws):] if ws and (path == ws or path.startswith(ws + "/")) else path
+
+
+def concrete(path, ws):
+    """A path of an entry, with {iter} the workspace `ws` of this copy."""
+    return ws + path[len("{iter}"):] if path.startswith("{iter}") else path
+
+
+def placed(entry, ws):
+    """The entry with its paths for the copy whose workspace is `ws` (relative to the copy)."""
+    return {**entry, "reads": {concrete(k, ws): v for k, v in entry["reads"].items()},
+            "writes": {concrete(k, ws): v for k, v in entry["writes"].items()},
+            "dirs": {concrete(k, ws): v for k, v in entry["dirs"].items()}}
+
+
 def matches(root, entry):
     for rel, names in entry.get("values", {}).items():
         now = values(root, rel, list(names)) if names else {}
@@ -90,10 +111,12 @@ def matches(root, entry):
         all((root / d).is_dir() and listing(root / d, made_in(d, entry["writes"])) == h for d, h in entry["dirs"].items())
 
 
-def lookup(home, root, step, env):
-    """The files of an entry that fits the copy at `root`, written into it; or None."""
+def lookup(home, root, step, env, ws=""):
+    """The files of an entry that fits the copy at `root` (its workspace at `ws`, relative to it), written into it; or None."""
     for f in sorted((home / key(step, env)).glob("*.json")):
-        entry = json.loads(f.read_text())
+        entry = placed(json.loads(f.read_text()), ws)
+        if any(w.startswith(WORK) and not (ws and w.startswith(ws + "/")) for w in entry["writes"]):
+            continue   # an entry that wrote into another iteration's workspace (made before paths there were kept as {iter})
         if matches(root, entry):
             for rel, h in entry["writes"].items():
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -110,11 +133,12 @@ def inside(root, path):
     return None if not rel.parts or any(p in SKIP for p in rel.parts) or rel.suffix == ".pyc" else str(rel)
 
 
-def run(home, root, step, argv, env):
+def run(home, root, step, argv, env, ws=None):
     """Run argv in `root` as the step `step`, from the cache if it can be. Returns (CompletedProcess or None if it was cached, its log,
     {path: sha256} of what it read: the entry's record, or the trace of this run; None if it failed, so nothing was recorded)."""
     root, home = Path(root).resolve(), Path(home)
-    if env.get("DRONESHIP_NOCACHE") != "1" and (hit := lookup(home, root, step, env)) is not None:
+    ws = inside(root, ws) or "" if ws else ""   # the iteration's workspace in the copy: its paths are kept as {iter}
+    if env.get("DRONESHIP_NOCACHE") != "1" and (hit := lookup(home, root, step, env, ws)) is not None:
         return None, hit.get("log", ""), {**hit["reads"], **{r: state(root, r) for r in hit.get("values", {})}}
     with tempfile.NamedTemporaryFile("r", suffix=".trace") as t:
         # No bytecode: a module loaded from a valid .pyc is never opened as source, so the trace would miss it and a later
@@ -135,12 +159,12 @@ def run(home, root, step, argv, env):
     read |= {p for a in argv if (p := inside(root, root / a)) and (root / p).is_file()} - wrote
     dirs = {p for kind, path in events if kind == "d" and (p := inside(root, path)) and (root / p).is_dir()}
     held = held_values(root, lines, read)
-    entry = {"step": step, "reads": {p: state(root, p) for p in sorted(read - set(held))}, "values": held,
-             "dirs": {d: listing(root / d, made_in(d, wrote)) for d in sorted(dirs)}, "writes": {}, "log": r.stdout[-3000:]}
+    entry = {"step": step, "reads": {generic(p, ws): state(root, p) for p in sorted(read - set(held))}, "values": held,
+             "dirs": {generic(d, ws): listing(root / d, made_in(d, wrote)) for d in sorted(dirs)}, "writes": {}, "log": r.stdout[-3000:]}
     (home / "objects").mkdir(parents=True, exist_ok=True)
     for p in sorted(wrote):
         if (root / p).is_file():
-            h = entry["writes"][p] = sha(root / p)
+            h = entry["writes"][generic(p, ws)] = sha(root / p)
             if not (home / "objects" / h).exists():
                 shutil.copyfile(root / p, home / "objects" / h)
     folder = home / key(step, env)

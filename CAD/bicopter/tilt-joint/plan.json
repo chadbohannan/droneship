@@ -9,15 +9,39 @@
  ],
  "faults": [
   {
-   "name": "coupling 0.2 mm larger in radius",
+   "name": "horn 0.35 mm nearer the boss's end: 0.25 mm clear",
    "set": {
-    "JOINT.coupling_r": "6.55"
+    "JOINT.horn_gap": "0.25"
    },
    "must_fail": [
     "J2"
-   ],
-   "steps": [
-    "joint.py check"
+   ]
+  },
+  {
+   "name": "horn 0.03 mm thicker, into the servo it sits flush against",
+   "set": {
+    "JOINT.horn_t": "2.03"
+   },
+   "must_fail": [
+    "J1"
+   ]
+  },
+  {
+   "name": "thrust of 83 N: the shaft-drive block takes about ten times full thrust to fail across its layers",
+   "set": {
+    "FLIGHT.max_thrust_N": "83.0"
+   },
+   "must_fail": [
+    "J5"
+   ]
+  },
+  {
+   "name": "thrust of 86 N",
+   "set": {
+    "FLIGHT.max_thrust_N": "86.0"
+   },
+   "must_fail": [
+    "J4"
    ]
   },
   {
@@ -27,81 +51,6 @@
    },
    "must_fail": [
     "J3"
-   ],
-   "steps": [
-    "joint.py check"
-   ]
-  },
-  {
-   "name": "bearing bore 0.2 mm too small for the collar and bearings",
-   "set": {
-    "JOINT.collar_r": "4.6"
-   },
-   "must_fail": [
-    "J1"
-   ],
-   "steps": [
-    "joint.py check"
-   ]
-  },
-  {
-   "name": "thrust of 20 N",
-   "set": {
-    "FLIGHT.max_thrust_N": "20.0"
-   },
-   "must_fail": [
-    "J5"
-   ],
-   "steps": [
-    "joint/strength.py"
-   ]
-  },
-  {
-   "name": "thrust of 38.5 N",
-   "set": {
-    "FLIGHT.max_thrust_N": "38.5"
-   },
-   "must_fail": [
-    "J4"
-   ],
-   "steps": [
-    "joint/strength.py"
-   ]
-  },
-  {
-   "name": "block's plate 2.6 mm thinner: screws engage 1.9 mm",
-   "set": {
-    "JOINT.plate_t": "2.4"
-   },
-   "must_fail": [
-    "J6"
-   ],
-   "steps": [
-    "joint.py check"
-   ]
-  },
-  {
-   "name": "axle 0.15 mm loose in a plain bore",
-   "set": {
-    "JOINT.pivot": "\"plain\"",
-    "JOINT.bore_gap": "0.15"
-   },
-   "must_fail": [
-    "K7"
-   ],
-   "steps": [
-    "joint.py$",
-    "craft.py",
-    "layout"
-   ]
-  },
-  {
-   "name": "bulkhead's clearance round the coupling 0.25 mm, under the tube socket",
-   "set": {
-    "BULKHEAD.coupling_gap": "0.25"
-   },
-   "must_fail": [
-    "J2"
    ],
    "steps": [
     "joint.py check"

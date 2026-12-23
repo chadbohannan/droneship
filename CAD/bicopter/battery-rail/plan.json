@@ -11,7 +11,8 @@
   "python3 CAD/bicopter/battery-rail/bay.py check {iter}/results/fit.json",
   "python3 CAD/bicopter/tray/tray.py check {iter}/results/tray_fit.json",
   "python3 CAD/bicopter/battery-rail/strength.py {iter}/results/strength.json --figures {iter}/results/fig",
-  "python3 CAD/bicopter/battery-rail/bay.py figures {iter}/results/fig"
+  "python3 CAD/bicopter/battery-rail/bay.py figures {iter}/results/fig",
+  "python3 CAD/bicopter/exploded_views.py figures battery-rail {iter}/results/fig"
  ],
  "faults": [
   {
@@ -98,6 +99,11 @@
   {
    "path": "results/fig/bay_filled_right.png",
    "caption": "The bay, end-on along the fore-aft axis"
+  },
+  {
+   "path": "results/fig/bay_exploded.png",
+   "caption": "Exploded: the battery lifted out of the bay, the fore web forward, the position sensor below the floor",
+   "section": "The bay exploded"
   }
  ]
 }

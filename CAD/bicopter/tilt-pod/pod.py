@@ -215,15 +215,19 @@ FIGURES = ("figures",)   # draws only: changing it does not put results out of d
 
 
 def figures(folder):
-    """The printed part, and the pod on the joint, whole and cut along the axle. The propeller is left out."""
-    j = [dict(c, params={**c["params"], **{k: (f"j_{x}" if isinstance(x, str) else [f"j_{b}" for b in x]) for k, x in c["params"].items()
-                                           if k in ("body_name", "targets", "tools", "bodies")}}) for c in joint()]
-    j.append(cmd("solid.move", bodies=cad.names(j), translate=[0, -HALF, 0]))
-    both = printed() + [c for c in bought() if c["params"].get("body_name") != "prop"] + j
+    """The pod alone, as it is held: the printed part, then with what it carries (motor, ESC; the propeller left out so the hub
+    shows), whole and cut along the axle. The tilt joint is a sibling part: the pod on it is the whole craft's picture."""
+    held = printed() + [c for c in bought() if c["params"].get("body_name") != "prop"]
     tool = "CAD/bicopter/tilt-pod/pod.py figures"
     cad.figure(f"{folder}/print.png", printed(), tool=tool)
-    cad.figure(f"{folder}/assembly.png", both, tool=tool)
-    cad.figure(f"{folder}/section.png", both, "right", keep=((-1000, 0), (-1000, 1000), (-1000, 1000)), tool=tool)
+    cad.figure(f"{folder}/pod.png", held, tool=tool)
+    cad.figure(f"{folder}/pod_section.png", held, "right", keep=((-1000, 0), (-1000, 1000), (-1000, 1000)), tool=tool)
+    import exploded   # up the motor axis: the printed pod stays, the motor with its bolts and the propeller rise out of the duct
+    parts = printed() + bought()
+    have = set(exploded.boxes(parts))
+    exploded.view(f"{folder}/pod_exploded.png", parts, [("pod: duct, beam, tilt shaft (printed)", ["pod"], None),
+                  ("ESC 35 A", ["esc"], "-y"), ("motor 2207 2450 kV", ["motor_base", "bell"] + [b for b in have if b.startswith("bolt_")], "+z"),
+                  ("propeller D4-5", ["prop"], "+z")], "front", tool=tool, gap=15)   # from the side: seen from above the disc hides the motor
 
 
 def main():

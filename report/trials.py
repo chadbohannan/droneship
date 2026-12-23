@@ -87,7 +87,7 @@ def plan(it):
     """{"steps", "faults", "project"} of the iteration. The project's check, "project", ends the steps; its faults run only that."""
     f = store.workspace(it) / "cases/plan.json"
     doc = json.loads(f.read_text()) if f.exists() else {}
-    steps, craft = list(doc.get("steps", [])), store.requirements_doc(it["project_id"])
+    steps, craft = list(doc.get("steps", [])), store.requirements_doc(it["project_id"], it["part_id"])
     check = craft.get("check", [])
     return {"steps": steps + [s for s in check if s not in steps], "project": check,
             "faults": doc.get("faults", []) + [{"steps": check, **f} for f in craft.get("faults", [])]}
@@ -128,7 +128,7 @@ def one_step(root, ws, s, env, cache):
     argv[0] = sys.executable if argv[0] == "python3" else argv[0]
     full, t = {**os.environ, **(env or {})}, time.monotonic()
     if cache:
-        r, out, reads = stepcache.run(cache, root, s, argv, full)
+        r, out, reads = stepcache.run(cache, root, s, argv, full, ws)
     else:
         r = jobs.run(argv, kind="step", cwd=root, env=full, merge=True)   # a step job: the scheduler bounds how many run at once
         out, reads = r.stdout, None                                         # not traced: what it read is not known

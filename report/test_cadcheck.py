@@ -156,6 +156,59 @@ class Catalogue(unittest.TestCase):
         change(cat)
         return K.catalogue_problems(cat, self.BODIES, prints, {"motor-mass"}, self.TRACKED)
 
+    def test_the_assembly_tree_has_one_root_each_part_once_and_every_part_an_item_sits_in(self):
+        import catalogue as K
+        tree = {"frame": {"boom": {"pod": {}}, "control": {}}}
+        folders = ["frame", "boom", "pod", "control"]
+        self.assertEqual(K.assembly_problems(tree, self.good(), folders), [])
+        self.assertEqual(K.tree_parts(tree), [("frame", ()), ("boom", ("frame",)), ("pod", ("frame", "boom")), ("control", ("frame",))])
+        self.assertEqual(K.assembly_problems({"a": {}, "b": {}}, {}, ["a", "b"]), ["children: no part's plan names children, or more than one part is a root; one part, the whole craft, holds the rest"])
+        self.assertEqual(K.assembly_problems({"frame": {"boom": {}, "pod": {"boom": {}}}}, self.good(), folders),
+                         ["children: boom is held by 2 parts"])
+        self.assertEqual(K.assembly_problems({"frame": {"boom": {}, "pod": {}, "wing": {}}}, self.good(), folders),
+                         ["children: wing is not a part folder with a plan.json"])
+        self.assertEqual(K.assembly_problems({"frame": {"boom": {}}}, self.good(), folders),
+                         [f"{k}: part 'pod' is in no part's children" for k in ("pod", "motor", "esc")])
+
+    def test_the_tree_comes_from_the_plans_children_and_aero_parts_run_foam(self):
+        import catalogue as K
+        plans = {"frame": {"children": ["boom", "pod"]}, "boom": {}, "pod": {"children": ["prop"]}, "prop": {}}
+        self.assertEqual(K.tree_from_plans(plans), {"frame": {"boom": {}, "pod": {"prop": {}}}})
+        self.assertEqual(K.tree_from_plans({"a": {}, "b": {}}), {})
+        with self.assertRaisesRegex(ValueError, "more than one root"):
+            K.tree_from_plans({"a": {"children": ["x"]}, "b": {"children": ["y"]}})
+        with self.assertRaisesRegex(ValueError, "contains itself"):
+            K.tree_from_plans({"r": {"children": ["a"]}, "a": {"children": ["b"]}, "b": {"children": ["a"]}})
+        self.assertEqual(K.aero_problems({"pod": {"aero": True, "steps": ["python3 sim/flow3d.py figures x"]}, "boom": {"steps": []}}),
+                         ["pod: is aerodynamic (\"aero\": true) but its plan.json runs no OpenFOAM analysis (a step running sim/foam.py, "
+                          "sim/flow3d.py or sim/run.py, writing a result a criterion reads)"])          # drawing only does not count
+        self.assertEqual(K.aero_problems({"pod": {"aero": True, "steps": ["python3 sim/run.py configs/duct.json --out x.json"]}}), [])
+
+    def test_a_part_with_several_items_or_parts_under_it_names_an_exploded_view(self):
+        import catalogue as K
+        tree = {"frame": {"boom": {"pod": {}}}}
+        own, both = {"views": [{"path": "f/pod.png"}]}, {"views": [{"path": "f/pod.png"}, {"path": "f/pod_exploded.png"}]}
+        plans = {"pod": both, "boom": both, "frame": {"views": [{"path": "f/frame_exploded.png"}]}}
+        self.assertEqual(K.view_problems(tree, self.good(), plans), [])
+        self.assertEqual(K.view_problems(tree, self.good(), {**plans, "pod": own}),          # motor, esc, the printed pod
+                         ["pod: holds 3 items and 0 parts, but its plan.json names no exploded view"])
+        self.assertEqual(K.view_problems(tree, self.good(), {**plans, "frame": {}}),         # no items, but parts under it
+                         ["frame: its plan.json names no view of the part itself",
+                          "frame: holds 0 items and 1 parts, but its plan.json names no exploded view"])
+        one = {"pod": {"kind": "printed", "files": [], "part": "pod", "bodies": ["shroud"]}}
+        self.assertEqual(K.view_problems({"pod": {}}, one, {"pod": own}), [])                # one item: its own view is enough
+
+    def test_an_exploded_view_moves_each_group_clear_of_those_placed_before(self):
+        import exploded
+        bx = {"base": ([0, 0, 0], [10, 10, 2]), "lid": ([0, 0, 2], [10, 10, 4]), "cap": ([4, 4, 4], [6, 6, 5]), "side": ([9, 4, 1], [11, 6, 3])}
+        moves = dict((tuple(bs), t) for bs, t in exploded.shifts(bx, [("base", ["base"], None), ("lid", ["lid"], "+z"),
+                                                                      ("cap", ["cap"], "+z"), ("side", ["side"], "+x")], gap=1))
+        self.assertEqual(moves[("base",)], [0, 0, -2])                   # its own way, down: below the side block's bottom by the gap
+        self.assertEqual(moves[("lid",)], [0, 0, 4])                     # up past the cap above it, by the gap
+        self.assertEqual(moves[("cap",)], [0, 0, 5])                     # stacks above the lid where it now is
+        self.assertEqual(moves[("side",)], [2, 0, 0])
+        self.assertEqual(exploded.direction(([4, 4, 8], [6, 6, 10]), ([0, 0, 0], [10, 10, 10])), "+z")
+
     def test_a_complete_catalogue_has_no_problems_and_counts_by_where_each_item_sits(self):
         import catalogue as K
         self.assertEqual(self.problems(), [])

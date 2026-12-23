@@ -511,7 +511,8 @@ def main():
         meta = json.loads((args.craft / "surfaces.json").read_text())
         if meta["side"] != "right":
             ap.error("--craft needs surfaces written with --side right")
-        s.update(quarter=False, disk_share=1.0, mirror=2.0, disks=[d["centre_m"] for d in meta["disks"]],
+        # disk_share: each disk's share inside the domain; 1 for the craft's right half, 0.5 for one pod on the symmetry plane
+        s.update(quarter=False, disk_share=meta.get("disk_share", 1.0), mirror=2.0, disks=[d["centre_m"] for d in meta["disks"]],
                  surfaces={x["name"]: s["duct_level"] if x["part"] == "tilt-pod" else s["body_level"] for x in meta["surfaces"]},
                  body_box=s["body_box"], craft=str(args.craft))
         for x in meta["surfaces"]:

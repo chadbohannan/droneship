@@ -2,6 +2,12 @@
 
 ## 2026-12-21 — Bought parts listed, and a corner that depends on the mesh
 
+- 2026-12-22 design-iteration-store: categorised warnings, server-kept status, labelled badges; craft page 0.04 s cold.
+- 2026-12-22 design-iteration-store: shelves of iterations on the craft page; null results skipped in history.
+- 2026-12-22 design-iteration-store: assemblies opened first; parts made for them (made_for, child-open pins, attach).
+- 2026-12-22 design-iteration-store: step cache kept workspace paths per iteration and so missed faults; paths now {iter}. Approval below the tree. A null check value is no result.
+- `cad-tooling/design-iteration-store.md`: why pages were slow, the audit kept between views, and each of its parts computed once.
+- `cad-tooling/design-iteration-store.md`: navigating the web view: where a report sits, a contents list, a page per craft, and why the catalogue tab waits.
 - CLAUDE.md made project-neutral; the bicopter's decisions to keep moved to `CAD/bicopter/PLAN.md`, so each craft carries its own.
 - `cad-tooling/design-iteration-store.md`: shared items in `CAD/common/library.py`, taken by each craft with `use()`; why estimates stay per project.
 - `cad-tooling/design-iteration-store.md`: the step cache finds every project's `params.py` by name, first step toward several craft.
@@ -473,3 +479,9 @@ All 65 articles linted across all 6 passes (Structure, Completeness, Contradicti
 - Enriched Airframes article: expanded resonance section with damage effects and cross-link to Vibration article.
 - Added 22 ArduPilot sub-topic stubs: architecture, AP_HAL, hardware, build system, custom firmware, first flight, arming/pre-flight, flight modes, motor mixing, PID tuning, parameters, logging, sensors, GPS/GNSS, EKF/navigation, optical flow, CAN/DroneCAN, RC systems, MAVLink, GCS, telemetry radios, companion computers, Lua scripting, mission planning, failsafes, geofencing, power monitoring, SITL.
 - Added 4 Programming stubs: DroneKit, MAVSDK, PyMAVLink, ROS/ROS2 integration.
+- Iteration store: browsing by the assembly tree (`ASSEMBLY` in components.py), and why a part never shows the craft's view.
+- Iteration store: exploded, labelled views for each part with several items, and the airframe's with one label per part; how the groups are moved.
+- Iteration store: the craft's pictures and flight animations show only on the assembly tree's root; parts link up to it.
+- Iteration store: the craft page follows the parts the assembly was built from; contains links down the tree; the bicopter's tree made flat.
+- Iteration store: an assembly built from other designs of its parts than it records is caught (airframe/11: all six parts).
+- Iteration store: the tree from the plans' children; pins at iter new; runs refused while a pinned part differs; flights only on the whole craft; aero parts need OpenFOAM.

@@ -425,6 +425,7 @@ def cmd_run(a):
     if a.project and not check:
         raise ValueError(f"CAD/{it['project_id']}/requirements.json names no check")
     steps = check if a.project else trials.pick(trials.plan(it)["steps"], a.only)
+    store.require_pins(db, it)
     if not steps:
         raise ValueError(f"{store.address(it)} has no plan: write its steps to {store.workspace(it) / 'cases/plan.json'} (see trials.py)")
     failed, log = trials.run_steps(REPO, store.workspace(it), steps, say=lambda s: print(s, flush=True), deps=store.ROOT / "cache/steps")
@@ -432,6 +433,9 @@ def cmd_run(a):
     if failed:
         sys.exit(f"stopped at: {failed}\n{log}")
     cmd_criteria_eval(a)
+    for d, fs in store.built_differently(db, it).items():   # a step rewrote a pinned part (a generator reading a changed params.py value)
+        print(f"problem: the run built a different {d.split('/')[1]} from the pinned {d}: {', '.join(fs)} differ. Change it in its own "
+              f"iteration and pin that, or put back what changed (tool compare, git)", file=sys.stderr)
     for r in store.uncovered(db, it):
         print(f"{r['id']} {r['result']} {r['measured']!s} limit {r['limit_text']} (craft requirement, not a criterion here)")
 
@@ -495,6 +499,8 @@ def cmd_impact(a):
     import store
     import trials
     db, it = stored(a.iter)
+    if not a.list:
+        store.require_pins(db, it)
     r = store.impact(db, it) if a.list else trials.impact(db, it, lambda s: print(s, file=sys.stderr, flush=True), a.again)
     if r is None:
         sys.exit("no changes to the checks since locking, or no impact run yet")
@@ -513,6 +519,8 @@ def cmd_faults(a):
     import store
     import trials
     db, it = stored(a.iter)
+    if not a.list:
+        store.require_pins(db, it)
     fs = store.faults(db, it) if a.list else trials.faults(db, it, a.only, lambda s: print(s, file=sys.stderr, flush=True), a.again, a.jobs or trials.JOBS)
     for f in fs:
         print(f"{'caught' if f['caught'] else 'MISSED':7} {f['criterion']:4} {f['now'] or '-':>8} -> {f['shown'] or 'no result':>9}  limit {f['limit']:12} {f['name']}"
@@ -525,8 +533,11 @@ def cmd_faults(a):
 
 def cmd_ranges(a):
     import estimates
+    import store
     import trials
     db, it = stored(a.iter)
+    if not a.list:
+        store.require_pins(db, it)
     fx = estimates.effects(db, it) if a.list else trials.ranges(db, it, a.only, a.again, lambda s: print(s, file=sys.stderr, flush=True), a.full, a.jobs or trials.JOBS)
     if not fx["estimates"]:
         print(f"CAD/{it['project_id']}/estimates.json lists no estimates (format in report/estimates.py)")
@@ -585,12 +596,21 @@ def cmd_iter_new(a):
     import store
     db = store.connect()
     project, part = part_of(a.folder)
-    it = store.new_iteration(db, project, part, parent=a.from_, source=a.source, source_format=a.format, root=a.root)
+    asm = a.for_ or (None if part == store.root_part(project) else (lambda o: o and store.address(o))(store.open_assembly(db, project)))
+    it = store.new_iteration(db, project, part, parent=a.from_, source=a.source, source_format=a.format, root=a.root, made_for=asm)
     up = store.parent(db, it)
     if up and not store.source_rows(db, up):
         print(f"note: {store.address(up)} has no source snapshot to compare with. If the CAD files are still as it "
               f"left them, run `tool iter snapshot {store.address(up)}` before editing", file=sys.stderr)
     emit(store.show(db, store.address(it)))
+
+
+def cmd_iter_link(a):
+    import store
+    db, it = stored(a.iter)
+    holder = store.attach(db, it, a.for_)
+    emit({"iteration": store.address(it), "made_for": a.for_, "pinned_by": holder and store.address(holder),
+          "depends_on": store.dependencies(db, store.find(db, store.address(it)))})
 
 
 def cmd_iter_snapshot(a):
@@ -661,6 +681,20 @@ def cmd_dep_add(a):
     emit({"iteration": store.address(it), "depends_on": store.dependencies(db, it), "url": store.url(it)})
 
 
+def cmd_pins(a):
+    import store
+    db, it = stored(a.iter)
+    if a.newest:
+        store.pin_tree(db, it)   # the database refuses once the criteria are locked
+    if a.checkout:
+        for f in store.checkout_pins(db, it, a.force):
+            print(f"put back {f}")
+    off = store.off_pin(db, it)
+    for d in store.dependencies(db, it):
+        state = f"working copy differs: {', '.join(off[d['iteration']])}" if d["iteration"] in off else "working copy as pinned"
+        print(f"{d['role'] or '-':8} {d['iteration']:28} {state}" + (f"  ({d['newer']} is newer)" if d["newer"] else ""))
+
+
 def cmd_dep_rm(a):
     import store
     db, it = stored(a.iter)
@@ -727,11 +761,19 @@ def cmd_note_add(a):
     emit({"iteration": store.address(it), "note": "added", "url": store.url(it, "review")})
 
 
+def store_problems(db, it):
+    import store
+    return [p for p in store.check(db, it) if not p.startswith("warning:")]
+
+
 def cmd_report_build(a):
     db, it = stored(a.iter)
     if it is not None:
         import web
         print(web.build(db, it, a.out, a.full))
+        if not store_problems(db, it):        # a clean build is a hand-over: keep its status to compare the present with
+            import store
+            store.record_hand_over(db, it, web.status_doc(db, store.find(db, store.address(it))))
         return
     import compose
     pdf, rows, v = compose.build(a.iter)
@@ -1036,7 +1078,13 @@ def main():
     p.add_argument("--root", action="store_true", help="start afresh, with no parent")
     p.add_argument("--source", help="CAD source of the part, relative to the repository")
     p.add_argument("--format", choices=["scad", "solidcraft"], help="format of --source")
+    p.add_argument("--for", dest="for_", metavar="PROJECT/ROOT/N", help="the assembly iteration it is made for, which then pins it "
+                   "(default: the project's one unlocked root iteration, if there is exactly one)")
     p.set_defaults(fn=cmd_iter_new)
+    p = it.add_parser("link", help="record that an existing iteration is made for an assembly iteration, and pin it there")
+    p.add_argument("iter")
+    p.add_argument("--for", dest="for_", required=True, metavar="PROJECT/ROOT/N")
+    p.set_defaults(fn=cmd_iter_link)
     p = it.add_parser("snapshot", help="record the design's CAD files now (recording results does this)")
     p.add_argument("iter", help=ITER)
     p.add_argument("--track", action="append", default=[], metavar="FILE", help="also keep this repository file, here "
@@ -1061,6 +1109,14 @@ def main():
     p.add_argument("iter", help=ITER)
     p.add_argument("on", help="PROJECT/PART/NUMBER")
     p.set_defaults(fn=cmd_dep_rm)
+
+    p = top.add_parser("pins", help="the parts ITER is built with (its dependencies) and whether the working copy holds them as pinned")
+    p.add_argument("iter", help=ITER)
+    p.add_argument("--newest", action="store_true", help="pin again each part ITER is built with at its newest iteration (before locking): "
+                   "after opening iterations of several parts that change together")
+    p.add_argument("--checkout", action="store_true", help="write each differing part's pinned files into the working copy")
+    p.add_argument("--force", action="store_true", help="with --checkout, even over uncommitted changes")
+    p.set_defaults(fn=cmd_pins)
 
     p = top.add_parser("sync", help="record new or changed workspace files (analysis commands do this)")
     p.add_argument("iter", help=ITER)

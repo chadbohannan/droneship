@@ -41,6 +41,7 @@ class Sessions:
         self.opener, self.root = opener, str(Path(root).resolve())
         self.conns, self.seen, self.next, self.busy = {}, {}, 0, set()
         self.owner, self.closed = None, False
+        self.generation, self.dirty, self.changes = 0, set(), {}   # bumped by every change, and again when its transaction ends (store.audited)
         self.cv = threading.Condition()
         threading.Thread(target=self.reap, daemon=True).start()
 
@@ -64,6 +65,10 @@ class Sessions:
         """Roll back and forget session s. The caller holds self.cv."""
         c = self.conns.pop(s, None)
         self.seen.pop(s, None)
+        self.changes.pop(s, None)
+        if s in self.dirty:   # its changes were rolled back
+            self.dirty.discard(s)
+            self.generation += 1
         if c is not None:
             try:
                 c.rollback()
@@ -113,6 +118,13 @@ class Sessions:
         with self.cv:
             self.busy.discard(s)
             self.seen[s] = time.monotonic()
+            if c.total_changes != self.changes.get(s, 0):   # a change: visible to this session now, to the others at commit
+                self.changes[s] = c.total_changes
+                self.generation += 1
+                self.dirty.add(s)
+            if not c.in_transaction and s in self.dirty:
+                self.dirty.discard(s)
+                self.generation += 1
             if not c.in_transaction and self.owner == s:
                 self.owner = None
                 self.cv.notify_all()

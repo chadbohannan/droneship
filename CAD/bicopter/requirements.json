@@ -1,5 +1,5 @@
 {
- "about": "What every iteration of the bicopter is held to, whichever part it designs. New iterations start with these criteria, and locking needs each one tested or given a reason (report/README.md, Craft requirements).",
+ "about": "What every iteration of the bicopter is held to, whichever part it designs. New iterations start with these criteria, and locking needs each one tested or given a reason (report/README.md, Craft requirements). An entry marked \"level\": \"assembly\" (the flights, the balloon flights, their animations and the airflow) applies only to the whole craft, the root of the parts' children (airframe); the owner reserved flights for it on 2026-12-22 to see the practical consequences. Parts analyse their own airflow with OpenFOAM (\"aero\": true in their plan).",
  "views": [
   {
    "path": "results/layout/layout_tilt+0_iso.png",
@@ -56,10 +56,22 @@
   "python3 CAD/bicopter/gen_standins.py",
   "python3 CAD/bicopter/craft.py",
   "python3 CAD/bicopter/airframe/check.py layout --out {iter}/results/layout.json --figures {iter}/results/layout",
-  "python3 sim/bicopter/flights.py --out {iter}/results/flights.json",
-  "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon.json --logs {iter}/results/flights --log 'hold:125 g:from east' --log burst:125:ahead:10.0",
-  "python3 sim/bicopter/animate.py figures {iter}/results/anim {iter}/results/flights",
-  "python3 sim/bicopter/flow.py figures {iter}/results/flow"
+  {
+   "run": "python3 sim/bicopter/flights.py --out {iter}/results/flights.json",
+   "level": "assembly"
+  },
+  {
+   "run": "python3 sim/bicopter/balloon_flights.py --out {iter}/results/balloon.json --logs {iter}/results/flights --log 'hold:125 g:from east' --log burst:125:ahead:10.0",
+   "level": "assembly"
+  },
+  {
+   "run": "python3 sim/bicopter/animate.py figures {iter}/results/anim {iter}/results/flights",
+   "level": "assembly"
+  },
+  {
+   "run": "python3 sim/bicopter/flow.py figures {iter}/results/flow",
+   "level": "assembly"
+  }
  ],
  "requirements": [
   {
@@ -162,7 +174,8 @@
    "limit_text": "≥ 1.5",
    "unit": "",
    "fmt": ".2f",
-   "basis": "R15, V1. Was 2 until 2026-12-16; payload comes out of what is above it"
+   "basis": "R15, V1. Was 2 until 2026-12-16; payload comes out of what is above it",
+   "level": "assembly"
   },
   {
    "id": "craft-flies",
@@ -172,7 +185,8 @@
    "limit": 0,
    "limit_text": "0",
    "unit": "",
-   "basis": "V6. Stock ArduCopter in SITL: hover, 5 m out and back, land, in calm air"
+   "basis": "V6. Stock ArduCopter in SITL: hover, 5 m out and back, land, in calm air",
+   "level": "assembly"
   },
   {
    "id": "craft-holds",
@@ -183,7 +197,8 @@
    "limit_text": "≤ 0.1 m",
    "unit": "m",
    "fmt": ".3f",
-   "basis": "V6"
+   "basis": "V6",
+   "level": "assembly"
   },
   {
    "id": "craft-station",
@@ -194,7 +209,8 @@
    "limit_text": "≤ 0.5 m",
    "unit": "m",
    "fmt": ".2f",
-   "basis": "R17, which has no number. 0.5 m shows that the craft has the force to stay; how closely it stays is the controller's work"
+   "basis": "R17, which has no number. 0.5 m shows that the craft has the force to stay; how closely it stays is the controller's work",
+   "level": "assembly"
   },
   {
    "id": "craft-balloon",
@@ -204,7 +220,8 @@
    "limit": 0,
    "limit_text": "0",
    "unit": "",
-   "basis": "R17. balloon_control.LIMITS"
+   "basis": "R17. balloon_control.LIMITS",
+   "level": "assembly"
   },
   {
    "id": "craft-burst",
@@ -214,7 +231,8 @@
    "limit": 0,
    "limit_text": "0",
    "unit": "",
-   "basis": "R15. balloon_loss.LIMITS: 1 m/s down, 0.5 m/s sideways, 15° of lean"
+   "basis": "R15. balloon_loss.LIMITS: 1 m/s down, 0.5 m/s sideways, 15° of lean",
+   "level": "assembly"
   }
  ],
  "faults": [
@@ -301,7 +319,8 @@
    "steps": [
     "craft.py",
     "bicopter/flights.py"
-   ]
+   ],
+   "level": "assembly"
   },
   {
    "name": "rotors give 4.2 N",
@@ -314,7 +333,8 @@
    "steps": [
     "craft.py",
     "bicopter/flights.py"
-   ]
+   ],
+   "level": "assembly"
   },
   {
    "name": "servos travel only 40°",
@@ -327,7 +347,8 @@
    "steps": [
     "craft.py",
     "balloon_flights.py"
-   ]
+   ],
+   "level": "assembly"
   },
   {
    "name": "rotors give 3.3 N under the balloon",
@@ -340,7 +361,8 @@
    "steps": [
     "craft.py",
     "balloon_flights.py"
-   ]
+   ],
+   "level": "assembly"
   },
   {
    "name": "rotors give 1.4 N under the balloon, with a payload",
@@ -353,7 +375,8 @@
    "steps": [
     "craft.py",
     "balloon_flights.py"
-   ]
+   ],
+   "level": "assembly"
   },
   {
    "name": "receiver 0.2 mm off the enclosure",

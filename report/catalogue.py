@@ -12,6 +12,7 @@ KINDS says which answers each kind may give. A printed item also names its param
 among its files, and its "material". An item taken from the shared library (CAD/common/library.py, use()) names it in "uses"
 and must say what it is exactly as the library does. Kept apart from cadcheck.py, which every CAD step imports, so that a change here leaves their cached results current.
 """
+import re
 import subprocess
 
 WHAT, WHERE = ("ref", "files"), ("bodies", "within", "runs_on")
@@ -92,6 +93,81 @@ def catalogue_problems(catalogue, bodies, prints=None, estimates=None, tracked=N
     made = {e.get("print") for e in catalogue.values() if e.get("kind") == "printed"}
     out += [f"PRINTS {n!r} is made by no printed item of the catalogue" for n in (prints or {}) if n not in made]
     return out
+
+
+def tree_from_plans(plans):
+    """The craft's assembly tree {root: {child: {...}}} from each part folder's plan ("children": [part, ...]): the root is the one
+    part with children that no other part names. {} if no plan names children."""
+    kids = {k: list(p.get("children", [])) for k, p in plans.items()}
+    named = {c for cs in kids.values() for c in cs}
+    roots = [k for k, cs in kids.items() if cs and k not in named]
+
+    def grow(k, seen):
+        if k in seen:
+            raise ValueError(f"children: {k} contains itself")
+        return {c: grow(c, seen | {k}) for c in kids.get(k, [])}
+    if len(roots) > 1:
+        raise ValueError(f"children: more than one root ({', '.join(sorted(roots))}); one part must hold the rest")
+    return {roots[0]: grow(roots[0], set())} if roots else {}
+
+
+def tree_parts(tree, up=()):
+    """Each part of an assembly tree ({part: {child: {...}}}) with the parts above it, root first: [(part, (ancestors...))]."""
+    out = []
+    for k, sub in tree.items():
+        out += [(k, tuple(up))] + tree_parts(sub, (*up, k))
+    return out
+
+
+def assembly_problems(tree, catalogue, folders):
+    """What is wrong with the craft's assembly tree (tree_from_plans), as sentences: it needs one root, each part held once, each a
+    part folder (`folders`, those with a plan.json), and every part an item sits in."""
+    if not isinstance(tree, dict) or len(tree) != 1:
+        return ["children: no part's plan names children, or more than one part is a root; one part, the whole craft, holds the rest"]
+    names = [k for k, _ in tree_parts(tree)]
+    out = [f"children: {k} is held by {names.count(k)} parts" for k in sorted(set(names)) if names.count(k) > 1]
+    out += [f"children: {k} is not a part folder with a plan.json" for k in dict.fromkeys(names) if k not in folders]
+    out += [f"{k}: part {e['part']!r} is in no part's children" for k, e in catalogue.items() if e.get("part") and e["part"] not in names]
+    return out
+
+
+def view_problems(tree, catalogue, plans):
+    """Parts whose folder plan (`plans`: {part: its plan.json, parsed}) does not show them: a part with a drawn item names a view of
+    its own, and one with two or more drawn items, or with parts under it in the tree, names an exploded one (`*_exploded.png`)."""
+    out = []
+    items = {}
+    for k, e in catalogue.items():
+        if e.get("part") and e.get("bodies"):
+            items.setdefault(e["part"], []).append(k)
+    below = {k: sub for k, sub in _nodes(tree)}
+    for part in dict.fromkeys(list(items) + [k for k, sub in below.items() if sub]):
+        views = [v["path"] for v in plans.get(part, {}).get("views", [])]
+        if not views:
+            out.append(f"{part}: its plan.json names no view of the part itself")
+        if (len(items.get(part, ())) >= 2 or below.get(part)) and not any(v.endswith("_exploded.png") for v in views):
+            out.append(f"{part}: holds {len(items.get(part, ()))} items and {len(below.get(part) or {})} parts, but its plan.json names no exploded view")
+    return out
+
+
+def _nodes(tree):
+    for k, sub in tree.items():
+        yield k, sub
+        yield from _nodes(sub)
+
+
+FOAM = re.compile(r"\bsim/\S*(foam|flow3d|run)\.py\b")   # the OpenFOAM tools: sim/foam.py, sim/flow3d.py, sim/run.py and scripts named so
+
+
+def foam_steps(plan):
+    """The plan's steps that run an OpenFOAM analysis and are not only drawing (a "figures" step is left out of trials)."""
+    return [s for s in plan.get("steps", []) if FOAM.search(s) and "figures" not in s.split()[1:3]]
+
+
+def aero_problems(plans):
+    """Aerodynamic parts ("aero": true in their plan) whose plan runs no OpenFOAM analysis: each is analysed in its own
+    iteration, since flights run only on the whole craft."""
+    return [f"{k}: is aerodynamic (\"aero\": true) but its plan.json runs no OpenFOAM analysis (a step running sim/foam.py, "
+            "sim/flow3d.py or sim/run.py, writing a result a criterion reads)" for k, p in plans.items() if p.get("aero") and not foam_steps(p)]
 
 
 def catalogue_counts(catalogue, bodies, placements):

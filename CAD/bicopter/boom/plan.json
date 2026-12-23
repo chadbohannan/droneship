@@ -8,7 +8,8 @@
   "python3 CAD/bicopter/craft.py",
   "python3 CAD/bicopter/boom/bulkhead.py check {iter}/results/fit.json",
   "python3 CAD/bicopter/boom/strength.py {iter}/results/strength.json --figures {iter}/results/fig",
-  "python3 CAD/bicopter/boom/bulkhead.py figures {iter}/results/fig"
+  "python3 CAD/bicopter/boom/bulkhead.py figures {iter}/results/fig",
+  "python3 CAD/bicopter/exploded_views.py figures boom {iter}/results/fig"
  ],
  "faults": [
   {
@@ -113,12 +114,17 @@
  ],
  "views": [
   {
-   "path": "results/fig/frame.png",
-   "caption": "The frame: both bulkheads, the tie tube and the joints, iso"
+   "path": "results/fig/frame_alone.png",
+   "caption": "The frame: both bulkheads with their hardware and the tie tube, iso"
   },
   {
-   "path": "results/fig/frame_right.png",
+   "path": "results/fig/frame_alone_right.png",
    "caption": "The frame end-on, along the fore-aft axis"
+  },
+  {
+   "path": "results/fig/frame_exploded.png",
+   "caption": "Exploded along the tilt axis: each bulkhead with its hardware, the tie tube above",
+   "section": "The frame exploded"
   }
  ]
 }

@@ -1,4 +1,13 @@
 {
+ "children": [
+  "boom",
+  "tilt-joint",
+  "tilt-pod",
+  "tray",
+  "battery-rail",
+  "gear",
+  "flight-control"
+ ],
  "steps": [
   "python3 CAD/bicopter/tilt-pod/pod.py",
   "python3 CAD/bicopter/tilt-joint/joint.py",
@@ -19,7 +28,8 @@
   "python3 CAD/bicopter/tilt-joint/strength.py {iter}/results/joint_strength.json --figures {iter}/results/fig_joint",
   "python3 CAD/bicopter/battery-rail/strength.py {iter}/results/frame_strength.json --figures {iter}/results/fig_frame",
   "python3 CAD/bicopter/battery-rail/bay.py figures {iter}/results/fig_frame",
-  "python3 CAD/bicopter/tray/tray.py figures {iter}/results/fig_tray"
+  "python3 CAD/bicopter/tray/tray.py figures {iter}/results/fig_tray",
+  "python3 CAD/bicopter/exploded_views.py figures airframe {iter}/results/fig_airframe"
  ],
  "faults": [
   {
@@ -417,6 +427,13 @@
    "steps": [
     "battery-rail/strength.py"
    ]
+  }
+ ],
+ "views": [
+  {
+   "path": "results/fig_airframe/airframe_exploded.png",
+   "caption": "The craft exploded, one label per part of the assembly: pods and joints out along the tilt axis, the tray up, the battery rail and gear down",
+   "section": "The craft exploded"
   }
  ]
 }

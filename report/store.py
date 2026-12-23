@@ -15,6 +15,11 @@ import sqlite3
 import sys
 from pathlib import Path
 
+import contextvars
+import copy
+import functools
+import subprocess
+
 import sources
 from common import HERE, RECORD_KEEPING, REF, REPO, format_value, lookup, now, rel, sha
 from compose import judge, margin, margin_pct, relaxed, verdict
@@ -23,6 +28,69 @@ ROOT = Path(os.environ.get("DRONESHIP_STORE", HERE / "store"))
 DB = ROOT / "droneship.db"
 OBJECTS = ROOT / "objects"
 SKIP_DIRS = {"work", "__pycache__"}  # solver scratch: regenerable
+
+
+# ---------------------------------------------------------------- the audit's cache (web pages only)
+
+GENERATION = None   # set by the store's server (web.own): a number that every change to the database moves
+
+
+def repo_stamp():
+    """The size and modification time of every file git tracks or would track: an audit that reads the working copy
+    is current while this is. None outside a git repository: nothing is kept."""
+    r = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=REPO, capture_output=True)
+    if r.returncode:
+        return None
+    names, out = r.stdout.split(b"\0"), []
+    for n in filter(None, names):
+        try:
+            st = os.stat(REPO / n.decode())
+            out.append((n, st.st_mtime_ns, st.st_size))
+        except OSError:
+            out.append((n, None, None))
+    return hash(tuple(out))
+
+
+_AUDIT = {}
+_SCOPE = contextvars.ContextVar("audit_scope", default=None)
+
+
+def once(fn):
+    """Within one audit, compute fn(db, it, ...) once: the outermost call opens a scope that every nested call with the same
+    iteration and arguments shares, and that ends with it. An audit only reads, so nothing it reads changes meanwhile."""
+    @functools.wraps(fn)
+    def run(db, it, *a, **kw):
+        scope = _SCOPE.get()
+        if scope is None:
+            token = _SCOPE.set({})
+            try:
+                return fn(db, it, *a, **kw)
+            finally:
+                _SCOPE.reset(token)
+        key = (fn.__module__, fn.__qualname__, it["id"], a, tuple(sorted(kw.items())))
+        if key not in scope:
+            scope[key] = fn(db, it, *a, **kw)
+        return copy.deepcopy(scope[key])
+    return run
+
+
+def audited(fn):
+    """Keep fn(db, it)'s result while the database (GENERATION) and the working copy (repo_stamp) are as they were. Only in the
+    store's server, which alone knows every change: elsewhere GENERATION is None and fn runs each time. Each caller gets its own copy."""
+    @functools.wraps(fn)
+    def run(db, it, *a, **kw):
+        if GENERATION is None or a or kw:
+            return fn(db, it, *a, **kw)
+        key, files = (fn.__module__, fn.__name__, it["id"]), repo_stamp()
+        if files is None:
+            return fn(db, it)
+        stamp = (GENERATION(), files)
+        hit = _AUDIT.get(key)
+        if hit is None or hit[0] != stamp:
+            hit = _AUDIT[key] = (stamp, fn(db, it))
+        return copy.deepcopy(hit[1])
+    return once(run)
+
 
 
 def built(r):
@@ -50,6 +118,7 @@ CREATE TABLE IF NOT EXISTS iteration (
   source_format TEXT CHECK (source_format IN ('scad', 'solidcraft')),
   meta TEXT NOT NULL DEFAULT '{}',          -- title, subject, prepared_by, summary, previous
   legacy_id TEXT UNIQUE,                    -- e.g. quad-0004, for imported folders
+  made_for INTEGER REFERENCES iteration(id),   -- the assembly iteration it was opened for (attach)
   created TEXT NOT NULL,
   UNIQUE (project_id, part_id, number),
   FOREIGN KEY (project_id, part_id) REFERENCES part(project_id, id)
@@ -210,6 +279,8 @@ def local_connect():
         with db:
             db.execute("DROP TABLE trial_read")
         db.executescript(SCHEMA)
+    if "made_for" not in {r["name"] for r in db.execute("PRAGMA table_info(iteration)")}:  # a store from before assemblies came first
+        db.execute("ALTER TABLE iteration ADD COLUMN made_for INTEGER REFERENCES iteration(id)")
     if "traced" not in {r["name"] for r in db.execute("PRAGMA table_info(trial)")}:  # a store from before trial_read: its trials' reads are unknown
         db.execute("ALTER TABLE trial ADD COLUMN traced INTEGER NOT NULL DEFAULT 0")
     made = db.execute("SELECT sql FROM sqlite_master WHERE name='review'").fetchone()["sql"]
@@ -315,6 +386,7 @@ def record_all_refs(db, it):
                 + [cr["value"].split(":", 1)[0] for cr in (json.loads(c["doc"])["criteria"] if c else [])])
 
 
+@once
 def file_doc(db, it, file):
     """Parsed JSON of `file` relative to iteration `it`, or None."""
     row = file_row(db, it, file)
@@ -331,6 +403,7 @@ def created_of(doc, path):
     return found
 
 
+@once
 def evaluate(db, it):
     """Each criterion with its value and result. Until a person reviews the iteration, a result that no longer
     matches the files it was made from counts as "out of date", not as a pass or a fail."""
@@ -346,6 +419,9 @@ def _evaluate(db, it, listed):
         try:
             v, doc = value(db, it, cr["value"])
         except (FileNotFoundError, KeyError, IndexError):
+            rows.append(dict(cr, measured=None, result="not run"))
+            continue
+        if v is None:   # the check ran and wrote no number: it measured nothing, so no result (counted as "not run"), never a pass or a fail
             rows.append(dict(cr, measured=None, result="not run"))
             continue
         file, path = cr["value"].split(":", 1)
@@ -367,11 +443,50 @@ UNNAMED = "it does not name the files it was made from"
 REQUIREMENTS = "requirements.json"
 
 
-def requirements_doc(project):
+def requirements_doc(project, part=None):
     """CAD/PROJECT/requirements.json: {"check": [commands that measure them], "requirements": [criteria], "faults": as in a
-    plan (trials.py)}, or {}."""
+    plan (trials.py)}, or {}. With `part`, what applies to that part (at_level)."""
     f = REPO / "CAD" / project / REQUIREMENTS
-    return json.loads(f.read_text()) if f.is_file() else {}
+    doc = json.loads(f.read_text()) if f.is_file() else {}
+    return at_level(doc, project, part) if part else doc
+
+
+def at_level(doc, project, part):
+    """The requirements file as it applies to `part`: an entry of "check", "requirements" or "faults" marked "level": "assembly"
+    (a dict {"run": COMMAND, "level": ...} in "check") applies only to the root of the craft's assembly tree, such as the flights,
+    which only the whole craft makes; every entry applies to every part of a craft with no tree. Check entries come back as
+    commands."""
+    top = part == root_part(project) or not root_part(project)
+    keep = lambda e: top or not (isinstance(e, dict) and e.get("level") == "assembly")   # noqa: E731
+    out = dict(doc)
+    for k in ("requirements", "faults"):
+        if k in doc:
+            out[k] = [e for e in doc[k] if keep(e)]
+    if "check" in doc:
+        out["check"] = [e["run"] if isinstance(e, dict) else e for e in doc["check"] if keep(e)]
+    return out
+
+
+def part_plans(project):
+    """{part: its folder's plan.json, parsed} for every part folder of the project in the working copy."""
+    root = REPO / "CAD" / project
+    return {d.name: json.loads((d / "plan.json").read_text()) for d in sorted(root.iterdir()) if (d / "plan.json").is_file()} \
+        if root.is_dir() else {}
+
+
+def assembly(project):
+    """How the craft's parts nest, {root: {child: {...}}}, from the "children" each part folder's plan.json names, read from the
+    working copy (navigation and the folder's defaults, not evidence: an iteration's own children are the ones it pins), or {}."""
+    import catalogue
+    try:
+        return catalogue.tree_from_plans(part_plans(project))
+    except ValueError:
+        return {}
+
+
+def root_part(project):
+    """The part that is the whole craft, the assembly tree's root; None for a craft with no tree."""
+    return next(iter(assembly(project)), None)
 
 
 def own_id(db, it, req_id):
@@ -383,9 +498,9 @@ def own_id(db, it, req_id):
 def requirements(db, it, key="requirements"):
     """What every iteration of the project is held to: the file as it is now or, for history, as it was then."""
     if not frozen(db, it):
-        return requirements_doc(it["project_id"]).get(key, [])
+        return requirements_doc(it["project_id"], it["part_id"]).get(key, [])
     text = source_text(db, it).get(f"CAD/{it['project_id']}/{REQUIREMENTS}")
-    return json.loads(text).get(key, []) if text else []
+    return at_level(json.loads(text), it["project_id"], it["part_id"]).get(key, []) if text else []
 
 
 def measures(db, it):
@@ -481,6 +596,8 @@ def rule_changes(db, it, base):
     return out
 
 
+
+
 def inherited_estimates(db, it):
     """Open estimates of the parts this iteration uses, and of the parts they use, that it does not list itself."""
     here, out, seen, todo = {a["quantity"].casefold() for a in assumptions(db, it)}, [], {it["id"]}, \
@@ -506,6 +623,7 @@ def allowances(db, it):
 
 # ---------------------------------------------------------------- trials
 
+@once
 def trials(db, it, kind="try"):
     """The newest trial of each name, in the order the names first appeared."""
     rows = db.execute("SELECT * FROM trial WHERE iteration_id=? AND kind=? ORDER BY id", (it["id"], kind)).fetchall()
@@ -612,10 +730,11 @@ def check_moved(db, it, trial, file):
 def removed_faults(db, it):
     """Faults that were run and are no longer in the plan: their names."""
     doc = file_doc(db, it, "cases/plan.json")
-    listed = {f["name"] for f in doc.get("faults", []) + requirements_doc(it["project_id"]).get("faults", [])} if doc else None
+    listed = {f["name"] for f in doc.get("faults", []) + requirements_doc(it["project_id"], it["part_id"]).get("faults", [])} if doc else None
     return [] if listed is None else [t["name"] for t in trials(db, it, "fault") if t["name"] not in listed]
 
 
+@audited
 def faults(db, it, removed=False):
     """Each deliberate fault of the plan (or, with `removed`, each that was taken out of it) with what each criterion it should fail gave: [{"name", "criterion", "shown", "caught", "stopped", "stale", "now"}].
     `stale` names the parts of the check in which the fault's run and the present result differ, `design` what else of the design does."""
@@ -629,10 +748,11 @@ def faults(db, it, removed=False):
                     "caught": r["result"] == "fail", "stopped": t["failed_step"], "stale": stale,
                     "now": format_value(rows[r["id"]]["measured"], r.get("fmt")) if rows[r["id"]]["measured"] is not None else None})
     doc = file_doc(db, it, "cases/plan.json") or {}
-    order = {f["name"]: i for i, f in enumerate(doc.get("faults", []) + requirements_doc(it["project_id"]).get("faults", []))}
+    order = {f["name"]: i for i, f in enumerate(doc.get("faults", []) + requirements_doc(it["project_id"], it["part_id"]).get("faults", []))}
     return sorted(out, key=lambda f: order.get(f["name"], len(order)))  # in the plan's order, which runs at once do not keep
 
 
+@once
 def never_failed(db, it):
     """Criteria that no run and no deliberate fault has made fail, so nothing shows that their check can."""
     seen = {f["criterion"] for f in faults(db, it) if f["caught"] and not f["stale"]} | \
@@ -642,11 +762,18 @@ def never_failed(db, it):
 
 def named_views(db, it):
     """The pictures an iteration should show of its assembly: the part's own subassembly ("views" in its cases/plan.json),
-    then the whole craft ("views" in the project's requirements file), each [{"path", "caption", "part"}]. A path may hold
+    then the whole craft ("views" in the project's requirements file; only on the assembly tree's root, pictures_craft), each [{"path", "caption", "part"}]. A path may hold
     `*` to name every file that matches (each flight's animation), and "min" says how many must match (default 1)."""
     plan = file_doc(db, it, "cases/plan.json") or {}
     return [{**v, "part": True} for v in plan.get("views", [])] + \
-        [{**v, "part": False} for v in requirements_doc(it["project_id"]).get("views", [])]
+        ([{**v, "part": False} for v in requirements_doc(it["project_id"]).get("views", [])] if pictures_craft(it) else [])
+
+
+def pictures_craft(it):
+    """Whether the iteration's report shows the craft-wide views: they picture the whole craft, so they belong to the root of the
+    craft's assembly tree (the plans' children), and to every part of a craft without one. A part below the root links up to it instead."""
+    tree = assembly(it["project_id"])
+    return not tree or it["part_id"] == next(iter(tree))
 
 
 def _matches(db, it, v):
@@ -682,6 +809,7 @@ def view_problems(db, it):
     return out
 
 
+@audited
 def completeness(db, it):
     """The elements of a complete report and whether this iteration has each, [(name, done)]: the four fields of the summary,
     locked criteria, a current result for each criterion, deliberate faults run and all caught, estimates run at their
@@ -703,6 +831,34 @@ def completeness(db, it):
     said = {i["from"] for i in open_items(db, it) if "from" in i}
     out += [(f"answer to {i['id']}", i["id"] in said) for i in items_left(db, it)]
     return out
+
+
+# what a report lacks, by kind: (clause for one, clause for n)
+MISSING = {"summary": ("a summary field", "{n} summary fields"), "criteria_unlocked": ("criteria not locked", "criteria not locked"),
+           "result_out_of_date": ("a result out of date", "{n} results out of date"), "result_missing": ("a result not run", "{n} results not run"),
+           "faults": ("faults not all caught on this design", "faults not all caught on this design"), "ranges": ("ranges not run", "ranges not run"),
+           "block": ("a report block", "{n} report blocks"), "view": ("a view", "{n} views"), "answer": ("an answer to an item left", "{n} answers to items left")}
+
+
+def report_progress(db, it):
+    """{"have", "need", "missing": {kind: n}} of a complete report (completeness), each missing element by its kind (MISSING)."""
+    els = completeness(db, it)
+    res = {f"{r['id']} result": r["result"] for r in evaluate(db, it)}
+    kinds = {}
+    for name, done in els:
+        if done:
+            continue
+        k = ("summary" if name.startswith("summary's") else "criteria_unlocked" if name == "criteria locked"
+             else ("result_out_of_date" if res.get(name) == "out of date" else "result_missing") if name in res
+             else "faults" if name == "faults caught" else "ranges" if name == "ranges run" else "view" if name.startswith("view ")
+             else "answer" if name.startswith("answer to") else "block")
+        kinds[k] = kinds.get(k, 0) + 1
+    return {"have": sum(d for _, d in els), "need": len(els), "missing": kinds}
+
+
+def missing_clause(kind, n):
+    one, many = MISSING[kind]
+    return (one if n == 1 else many).format(n=n)
 
 
 def block_problems(db, it):
@@ -736,9 +892,15 @@ def figure_problems(db, it):
 
 def local_name(it, name):
     """An input's name: relative to the iteration's workspace when it is in there, else as recorded."""
-    return name.removeprefix(rel(workspace(it)) + "/")
+    return name.removeprefix(_workspace_rel(str(ROOT), it["project_id"], it["part_id"], it["number"]) + "/")
 
 
+@functools.lru_cache(maxsize=256)
+def _workspace_rel(root, project, part, number):
+    return rel(Path(root) / "work" / project / part / str(number))
+
+
+@functools.lru_cache(maxsize=1024)
 def object_text(h):
     """Text of a stored file, or None when it was not kept."""
     p = object_path(h) if h else None
@@ -822,7 +984,7 @@ def history(db, it):
                 v, made = lookup(doc, path), created_of(doc, path)
             except (KeyError, IndexError, TypeError):
                 continue
-            if not made or made < c["locked_at"] or (made, v) == when:
+            if v is None or not made or made < c["locked_at"] or (made, v) == when:   # null: the check measured nothing, no run
                 continue
             when, cur = (made, v), {local_name(it, k): h for k, h in inputs_of(doc).items()}
             runs.append({"value": v, "shown": format_value(v, cr.get("fmt")), "result": "pass" if judge(cr, v) else "fail",
@@ -898,6 +1060,7 @@ def check_reason(db, it, path):
     return None
 
 
+@once
 def impact(db, it):
     """What the changes to the checks since locking did, from the newest impact trial (`tool impact`): {"changes", "moved":
     [(id, as locked, now)], "same": [ids], "stale": reason or None}, or None when there are no changes or no such trial."""
@@ -942,6 +1105,7 @@ def notable(db, it):
     return [{**h, "runs": steps(h)} for h in history(db, it) if any(r["result"] == "fail" for r in h["runs"]) or moved_by_check(h)]
 
 
+@audited
 def check(db, it):
     """Store-side version of compose.check's criteria rules."""
     errs = []
@@ -983,6 +1147,10 @@ def check(db, it):
                     + '. Answer each in an open block: {"from": ID, "status": "checked" | "carried" | "dropped", "how": ...}')
     if not frozen(db, it):
         errs += figure_problems(db, it) + view_problems(db, it) + block_problems(db, it)
+        errs += aero_problems(db, it) + unattached(db, it)
+        errs += [f"built a different {d.split('/')[1]} from the {d} it records using: {', '.join(fs)} differ. Record the part "
+                 "iteration that holds this design (open one if none does), or build from the one recorded"
+                 for d, fs in built_differently(db, it).items()]
         errs += [f"fault test \"{f['name']}\" was not caught: {f['criterion']} gave {f['shown'] or 'no result'}, limit {f['limit']}. The check cannot be "
                  "trusted until it fails" for f in faults(db, it) if not f["caught"]]
     if not frozen(db, it):
@@ -993,13 +1161,70 @@ def check(db, it):
     return errs
 
 
+class Note(str):
+    """A warning: its text, and its category (`cat`, a key of CATEGORIES), which says who acts on it and how to count it."""
+    def __new__(cls, cat, text):
+        n = super().__new__(cls, text)
+        n.cat = cat
+        return n
+
+    def __reduce__(self):
+        return (Note, (self.cat, str(self)))
+
+
+# category: (audience, clause for one, clause for n). audience: "person" (before you decide), "agent" (not finished, the agent's
+# own work), "audit" (detail that goes with the checks, not the decision).
+CATEGORIES = {
+    "abandoned_dep": ("person", "uses a part a person abandoned", "uses {n} parts a person abandoned"),
+    "newer_part": ("agent", "a part has a newer iteration", "{n} parts have newer iterations"),
+    "requirement_unchecked": ("agent", "a craft requirement is not a criterion", "{n} craft requirements are not criteria"),
+    "requirement_explained": ("person", "a craft requirement is left out, with a reason", "{n} craft requirements left out, with reasons"),
+    "requirement_met": ("person", "a requirement is met outside the criteria", "{n} requirements met outside the criteria"),
+    "start_failed": ("person", "the starting design failed a requirement", "the starting design failed {n} requirements"),
+    "checks_differ": ("audit", "checks differ from a part used", "checks differ from {n} parts used"),
+    "fault_stale_check": ("agent", "a fault ran on an older check", "{n} faults ran on older checks"),
+    "faults_earlier_design": ("agent", "re-run faults on this design", "re-run faults on this design"),
+    "fault_removed": ("person", "a fault was removed after it missed", "{n} faults removed after they missed"),
+    "never_failed": ("agent", "checks never shown to fail", "checks never shown to fail"),
+    "estimate_overturns": ("person", "an estimate could overturn a result", "{n} estimates could overturn results"),
+    "estimates_together": ("person", "estimates together could overturn a result", "estimates together could overturn {n} results"),
+    "ranges_untested": ("agent", "run ranges on this design", "run ranges on this design"),
+    "estimate_unreached": ("person", "an estimate's range reaches no step", "{n} estimate ranges reach no step"),
+    "estimate_stops": ("person", "the plan stops at an estimate's end", "the plan stops at {n} estimate ends"),
+    "estimate_unranged": ("person", "estimates without a tested range", "estimates without a tested range"),
+    "estimate_error": ("person", "the estimates could not be read", "the estimates could not be read"),
+    "no_snapshot": ("agent", "no source snapshot", "no source snapshot"),
+    "results_out_of_date": ("agent", "results out of date", "{n} result files out of date"),
+    "result_unprovable": ("agent", "a result names no inputs", "{n} results name no inputs"),
+    "checks_changed_unknown": ("agent", "checks changed since locking: run impact", "checks changed since locking: run impact"),
+    "checks_changed": ("person", "checks changed since locking", "checks changed since locking"),
+    "check_no_reason": ("agent", "a changed check has no reason", "{n} changed checks have no reason"),
+    "check_moved": ("person", "a check changed and moved a result", "checks changed and moved {n} results"),
+    "change_unrecorded": ("person", "a result went to pass with no record of why", "{n} results went to pass with no record of why"),
+    "limit_relaxed": ("person", "a limit was relaxed", "{n} limits relaxed"),
+    "criterion_dropped": ("agent", "a parent's criterion dropped without reason", "{n} parent's criteria dropped without reason"),
+    "other": ("person", "another note", "{n} other notes"),
+}
+
+
+def clause(cat, n):
+    """The terse clause for `n` notes of category `cat`."""
+    _, one, many = CATEGORIES.get(cat, CATEGORIES["other"])
+    return (one if n == 1 else many).format(n=n)
+
+
+def category(note):
+    return getattr(note, "cat", "other")
+
+
 def _out_of_date(rows):
     """One line per result file, naming the criteria that use it and why it is out of date."""
     by = {}
     for r in rows:
         by.setdefault((r["value"].split(":", 1)[0], tuple(r["outdated"])), []).append(r["id"])
-    return [f"{', '.join(ids)}: {file} " + ("cannot be checked: " + UNNAMED + "; write it with evidence.write()" if why == (UNNAMED,)
-                                            else f"is out of date: {'; '.join(why)}. Run it again")
+    return [Note("result_unprovable" if why == (UNNAMED,) else "results_out_of_date", f"{', '.join(ids)}: {file} " + (
+                "cannot be checked: " + UNNAMED + "; write it with evidence.write()" if why == (UNNAMED,)
+                else f"is out of date: {'; '.join(why)}. Run it again"))
             for (file, why), ids in by.items()]
 
 
@@ -1007,57 +1232,62 @@ AGENT = ("`tool ranges", "`tool faults", "`tool impact", "`tool note add", "Run 
 
 
 def for_agent(note):
-    """True when the note names work the agent can do itself, so it is not for a person to decide."""
+    """True when the note names work the agent can do itself, so it is not for a person to decide: by its category, or for a
+    plain string by the commands it names."""
+    if hasattr(note, "cat"):
+        return CATEGORIES.get(note.cat, CATEGORIES["other"])[0] == "agent"
     return any(m in note for m in AGENT)
 
 
+@audited
 def warnings(db, it):
     """What a reviewer should know but that does not block a report."""
     out = []
     if not frozen(db, it):
-        out += [f"depends on {d['iteration']}, which a person marked abandoned" for d in dependencies(db, it) if abandoned(db, find(db, d["iteration"]))]
+        out += [Note("abandoned_dep", f"depends on {d['iteration']}, which a person marked abandoned") for d in dependencies(db, it) if abandoned(db, find(db, d["iteration"]))]
         used = {d["iteration"] for d in dependencies(db, it)}
         for d in dependencies(db, it):
             p, q, n = d["iteration"].split("/")
             if (m := newest(db, p, q)) and m > int(n) and f"{p}/{q}/{m}" not in used:
-                out.append(f"depends on {d['iteration']}, but {p}/{q}/{m} is newer: `tool dep add {address(it)} {p}/{q}/{m}` if the design uses it")
+                out.append(Note("newer_part", f"depends on {d['iteration']}, but {p}/{q}/{m} is newer: `tool dep add {address(it)} {p}/{q}/{m}` if the design uses it"))
     fine = {}  # requirements that pass and whose absence is explained, by reason
     for r in uncovered(db, it):
         if r["result"] == "pass" and r["reason"]:
             fine.setdefault(r["reason"], []).append(r["id"])
             continue
         is_now = "has no result" if r["measured"] is None else f"gives {format_value(r['measured'], r.get('fmt'))} ({r['result']})"
-        out.append(f"craft requirement {r['id']} is not a criterion here: {r['text']} ({r['limit_text']}); it {is_now}. "
-                   + (f"Reason: {r['reason']}" if r["reason"] else f"`tool criteria drop {address(it)} {r['id']} REASON`"))
-    out += [f"{', '.join(ids)}: met, but not among the criteria. Reason: {why}" for why, ids in fine.items()]
-    out += [f"the design failed craft requirement {r['id']} when work on this iteration began: {r['text']} {r['shown']} ({r['limit_text']})"
+        out.append(Note("requirement_explained" if r["reason"] else "requirement_unchecked",
+                        f"craft requirement {r['id']} is not a criterion here: {r['text']} ({r['limit_text']}); it {is_now}. "
+                        + (f"Reason: {r['reason']}" if r["reason"] else f"`tool criteria drop {address(it)} {r['id']} REASON`")))
+    out += [Note("requirement_met", f"{', '.join(ids)}: met, but not among the criteria. Reason: {why}") for why, ids in fine.items()]
+    out += [Note("start_failed", f"the design failed craft requirement {r['id']} when work on this iteration began: {r['text']} {r['shown']} ({r['limit_text']})")
             for r in starting_point(db, it) if r["result"] == "fail"]
     for base in builds_on(db, it):
         by = {}
         for r in rule_changes(db, it, base):
             by.setdefault(r["file"], []).append(r["name"])
         if by:
-            out.append(f"the checks differ from those of {address(base)}: " + "; ".join(f"{f}{_names(n, 3)}" for f, n in by.items()))
-    out += [f"fault test \"{f['name']}\" ran on another version of the check than the results: {'; '.join(f['stale'])}. `tool faults {address(it)}`" for f in faults(db, it) if f["stale"]]
+            out.append(Note("checks_differ", f"the checks differ from those of {address(base)}: " + "; ".join(f"{f}{_names(n, 3)}" for f, n in by.items())))
+    out += [Note("fault_stale_check", f"fault test \"{f['name']}\" ran on another version of the check than the results: {'; '.join(f['stale'])}. `tool faults {address(it)}`") for f in faults(db, it) if f["stale"]]
     older = list(dict.fromkeys(f["name"] for f in faults(db, it) if f["design"] and not f["stale"]))
     if older and not frozen(db, it):
-        out.append(f"{len(older)} fault test{'s' * (len(older) > 1)} ran on an earlier state of the design; before a review, run them all on this one: `tool faults {address(it)} --again`")
+        out.append(Note("faults_earlier_design", f"{len(older)} fault test{'s' * (len(older) > 1)} ran on an earlier state of the design; before a review, run them all on this one: `tool faults {address(it)} --again`"))
     missed = {}
     for f in faults(db, it, removed=True):
         if not f["caught"]:
             missed.setdefault(f["name"], []).append(f)
-    out += [f"fault test \"{n}\" was taken out of the plan after {', '.join(f['criterion'] for f in fs)} did not catch it (gave "
-            f"{', '.join(f['shown'] or 'no result' for f in fs)})" for n, fs in missed.items()]
+    out += [Note("fault_removed", f"fault test \"{n}\" was taken out of the plan after {', '.join(f['criterion'] for f in fs)} did not catch it (gave "
+                 f"{', '.join(f['shown'] or 'no result' for f in fs)})") for n, fs in missed.items()]
     if (never := never_failed(db, it)) and not frozen(db, it):
-        out.append(f"nothing shows that {len(never)} checks can fail{_names(never, 6)}: no run or fault test has made them. `tool faults {address(it)}`")
+        out.append(Note("never_failed", f"nothing shows that {len(never)} checks can fail{_names(never, 6)}: no run or fault test has made them. `tool faults {address(it)}`"))
     import estimates
     try:
         out = estimates.notes(db, it) + out  # first: they say how far the verdict holds
     except ValueError as e:
-        out.append(str(e))
+        out.append(Note("estimate_error", str(e)))
     src = {r["path"]: r["sha256"] for r in source_rows(db, it)}
     if not src:
-        out.append("no source snapshot: run `tool iter snapshot`")
+        out.append(Note("no_snapshot", "no source snapshot: run `tool iter snapshot`"))
     out += _out_of_date(r for r in evaluate(db, it) if r.get("outdated") and r["result"] != "out of date")
     moved = {}  # one line per change of the checks, naming the criteria it reached
     for h in history(db, it):
@@ -1070,17 +1300,17 @@ def warnings(db, it):
         what = "; ".join(f"{k}{_names(v)}" for k, v in changed.items())
         imp = impact(db, it)
         if imp is None or imp["stale"]:
-            out.append(f"the checks changed since locking: {what}. Which criteria that reaches is not known"
-                       f"{' (' + imp['stale'] + ')' if imp else ''}: `tool impact {address(it)}`")
+            out.append(Note("checks_changed_unknown", f"the checks changed since locking: {what}. Which criteria that reaches is not known"
+                            f"{' (' + imp['stale'] + ')' if imp else ''}: `tool impact {address(it)}`"))
             imp = None
         else:
             mv = ", ".join(f"{i} ({a} as locked, {b} now)" for i, a, b in imp["moved"][:6]) + \
                 (f" and {len(imp['moved']) - 6} more" if len(imp["moved"]) > 6 else "")
             failed = f" As locked, the plan fails at `{imp['failed']}`, so the criteria after it cannot be compared." if imp.get("failed") else ""
-            out.append(f"the checks changed since locking: {what}.{failed} Run as locked, " +
-                       (f"it moves {mv}; the other {len(imp['same'])} criteria are the same" if imp["moved"] else
-                        f"no criterion moves ({len(imp['same'])} the same)"))
-        out += [f"{k} changed since locking with no reason given: `tool note add {address(it)} --agent --check {k} <<< WHY`"
+            out.append(Note("checks_changed", f"the checks changed since locking: {what}.{failed} Run as locked, " +
+                            (f"it moves {mv}; the other {len(imp['same'])} criteria are the same" if imp["moved"] else
+                             f"no criterion moves ({len(imp['same'])} the same)")))
+        out += [Note("check_no_reason", f"{k} changed since locking with no reason given: `tool note add {address(it)} --agent --check {k} <<< WHY`")
                 for k in changed if not check_reason(db, it, k)]
     for (checks, _), hs in moved.items():
         res = [a["result"] for _, a, _ in hs]
@@ -1088,20 +1318,20 @@ def warnings(db, it):
             continue  # the impact run above says which of them the change reached
         if len(hs) == 1:
             i, a, since = hs[0]
-            out.append(f"{i}: the check changed {since}; it then gave {a['shown']} ({a['result']}): {checks}")
+            out.append(Note("check_moved", f"{i}: the check changed {since}; it then gave {a['shown']} ({a['result']}): {checks}"))
         else:
             tally = ", ".join(f"{res.count(r)} {r}" for r in dict.fromkeys(res))
-            out.append(f"the checks changed {hs[0][2]}: {checks}. {len(hs)} criteria may depend on it{_names([i for i, _, _ in hs], 6)}; "
-                       f"rerun with the change, they gave {tally}")
+            out.append(Note("check_moved", f"the checks changed {hs[0][2]}: {checks}. {len(hs)} criteria may depend on it{_names([i for i, _, _ in hs], 6)}; "
+                            f"rerun with the change, they gave {tally}"))
         for before, after in zip(h["runs"], h["runs"][1:]):
             if before["result"] == "fail" and after["result"] == "pass" and after["checks"] is None:
-                out.append(f"{h['id']} went from {before['shown']} (fail) to {after['shown']} (pass), and the runs do not record whether the check changed")
+                out.append(Note("change_unrecorded", f"{h['id']} went from {before['shown']} (fail) to {after['shown']} (pass), and the runs do not record whether the check changed"))
     base = parent(db, it)
     if base:
-        out += [f"{m['id']}: limit relaxed from {m['base_limit']} to {m['limit']} since {address(base)}"
+        out += [Note("limit_relaxed", f"{m['id']}: limit relaxed from {m['base_limit']} to {m['limit']} since {address(base)}")
                 for m in compare(db, it, base)["metrics"] if m["relaxed"]]
-        out += [f"{c['id']} of {address(base)} is no longer checked and no reason is given: {c['text']} ({c['limit_text']}). "
-                f"`tool criteria drop {address(it)} {c['id']} REASON`" for c in unchecked(db, it) if not c["reason"]]
+        out += [Note("criterion_dropped", f"{c['id']} of {address(base)} is no longer checked and no reason is given: {c['text']} ({c['limit_text']}). "
+                     f"`tool criteria drop {address(it)} {c['id']} REASON`") for c in unchecked(db, it) if not c["reason"]]
     return out
 
 
@@ -1304,6 +1534,7 @@ def drop_criterion(db, it, cid, reason):
 
 # ---------------------------------------------------------------- source snapshots and comparison
 
+@once
 def source_rows(db, it):
     return db.execute("SELECT * FROM source WHERE iteration_id=? ORDER BY path", (it["id"],)).fetchall()
 
@@ -1313,9 +1544,12 @@ def source_text(db, it):
 
 
 def frozen(db, it):
-    """True once the snapshot is history: another iteration follows or uses it, or a person marked it abandoned."""
-    return abandoned(db, it) or db.execute("SELECT 1 FROM iteration WHERE parent_id=? UNION SELECT 1 FROM dependency WHERE on_id=?",
-                   (it["id"], it["id"])).fetchone() is not None
+    """True once the snapshot is history: another iteration follows or uses it, or a person marked it abandoned. A sibling's
+    "context" pin (pin_tree) is not a use: parts opened together are pinned to each other while each is still being made; nor is an
+    open assembly's "child-open" pin (attach), which becomes "child" when the assembly locks."""
+    return abandoned(db, it) or db.execute("""SELECT 1 FROM iteration WHERE parent_id=?
+                                              UNION SELECT 1 FROM dependency WHERE on_id=? AND COALESCE(role, '') NOT IN ('context', 'child-open')""",
+                                           (it["id"], it["id"])).fetchone() is not None
 
 
 def source_now(db, it, track=()):
@@ -1421,7 +1655,7 @@ def newest(db, project, part):
                  if not abandoned(db, r)), None)
 
 
-def new_iteration(db, project, part, parent=None, source=None, source_format=None, root=False):
+def new_iteration(db, project, part, parent=None, source=None, source_format=None, root=False, made_for=None):
     """Next iteration of PART, following iteration number `parent` of the same part (default: newest()), or
     none when `root`. It starts with the parent's source, tracked files, parts used, and criteria as an
     unlocked draft whose intent and hypothesis are blank."""
@@ -1449,12 +1683,229 @@ def new_iteration(db, project, part, parent=None, source=None, source_format=Non
             if f["path"] == "cases/plan.json" or f["path"].endswith(".py"):  # the plan and its scripts carry over
                 (workspace(it) / f["path"]).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(object_path(f["sha256"]), workspace(it) / f["path"])
+    pin_tree(db, it)
+    if made_for is not None:   # last: its pins override the parent's copied ones and pin_tree's newest
+        attach(db, it, made_for)
+        it = find(db, address(it))
     c, reqs = (criteria(db, up) if up else None), requirements(db, it)
     if c or reqs:
         listed = with_requirements(reqs, c["criteria"] if c else [])
         set_criteria(db, it, json.dumps({**(c or {}), "intent": "", "hypothesis": "", "criteria": listed}, indent=1, ensure_ascii=False))
     workspace(it).mkdir(parents=True, exist_ok=True)
     return it
+
+
+def aero_problems(db, it):
+    """An aerodynamic part ("aero": true in its plan) is analysed with OpenFOAM in its own iteration: its plan needs a step
+    running it (catalogue.foam_steps) and a criterion reading a file that step writes."""
+    import catalogue
+    plan = file_doc(db, it, "cases/plan.json") or {}
+    if not plan.get("aero"):
+        return []
+    steps = catalogue.foam_steps(plan)
+    if not steps:
+        return ["an aerodynamic part (\"aero\": true in its plan) needs an OpenFOAM analysis in its plan: a step running sim/foam.py, "
+                "sim/flow3d.py or sim/run.py, and a criterion on its result (flights run only on the whole craft)"]
+    read = {c["value"].split(":", 1)[0] for c in (criteria(db, it) or {"criteria": []})["criteria"] if c.get("value")}
+    if not any(f in s for f in read for s in steps):
+        return ["no criterion reads a result of the OpenFOAM analysis this aerodynamic part's plan runs: " + "; ".join(steps)]
+    return []
+
+
+def pin_tree(db, it):
+    """Pin, as dependencies at their newest iterations, the parts this iteration is built with but does not own: the parts its
+    folder's plan names as "children" (role "child"), and, below the root, every other part of the craft but those above it
+    (role "context": a part's iteration runs with its siblings as they are pinned). A pin replaces any other iteration of that part
+    the parent used. Fixed with the criteria, like every dependency; `tool dep add` changes one before."""
+    import catalogue
+    p, q = it["project_id"], it["part_id"]
+    tree = assembly(p)
+    if not tree:
+        return
+    up = dict(catalogue.tree_parts(tree)).get(q)
+    kids = part_plans(p).get(q, {}).get("children", [])
+    others = [k for k, _ in catalogue.tree_parts(tree) if k != q and k not in (up or ()) and k not in kids] if up else []
+    with db:
+        for k, role in [(k, "child") for k in kids] + [(k, "context") for k in others]:
+            n = newest(db, p, k)
+            if n is None:
+                continue
+            on = find(db, f"{p}/{k}/{n}")
+            db.execute("""DELETE FROM dependency WHERE iteration_id=? AND on_id IN
+                          (SELECT id FROM iteration WHERE project_id=? AND part_id=?)""", (it["id"], p, k))
+            db.execute("INSERT INTO dependency (iteration_id, on_id, role, created) VALUES (?,?,?,?)", (it["id"], on["id"], role, now()))
+
+
+def locked(db, it):
+    return bool((r := db.execute("SELECT locked_at FROM criteria WHERE iteration_id=?", (it["id"],)).fetchone()) and r["locked_at"])
+
+
+def open_assembly(db, project):
+    """The one unlocked iteration of the project's root part, or None (none, or more than one)."""
+    root = root_part(project)
+    if not root:
+        return None
+    rows = [r for r in db.execute("SELECT * FROM iteration WHERE project_id=? AND part_id=?", (project, root)) if not locked(db, r)]
+    return rows[0] if len(rows) == 1 else None
+
+
+def made_for(db, assembly):
+    """{part: newest iteration made for `assembly`}."""
+    out = {}
+    for r in db.execute("SELECT * FROM iteration WHERE made_for=? ORDER BY number", (assembly["id"],)):
+        out[r["part_id"]] = r
+    return out
+
+
+def _repin(db, holder, on, role):
+    db.execute("""DELETE FROM dependency WHERE iteration_id=? AND on_id IN
+                  (SELECT id FROM iteration WHERE project_id=? AND part_id=?)""", (holder["id"], on["project_id"], on["part_id"]))
+    db.execute("INSERT INTO dependency (iteration_id, on_id, role, created) VALUES (?,?,?,?)", (holder["id"], on["id"], role, now()))
+
+
+def attach(db, child, asm):
+    """Record that `child` is made for the assembly iteration `assembly` (an iteration of a part above it), and pin it there:
+    the part above the child (the assembly, or that part's iteration made for the same assembly) pins it as "child-open", which
+    does not freeze it; the child pins the assembly's set (its own children and its siblings made for the assembly); and every
+    unlocked sibling made for the assembly re-pins this one. Refused once the assembly or the holder is locked, for a part not
+    under the assembly's, or for a child already made for another assembly."""
+    import catalogue
+    if isinstance(asm, str):
+        asm = find(db, asm)
+    p, q = child["project_id"], child["part_id"]
+    if asm["project_id"] != p:
+        raise ValueError(f"{address(asm)} is of another project than {address(child)}")
+    tree = assembly(p)
+    parts = dict(catalogue.tree_parts(tree)) if tree else {}
+    up = parts.get(q)
+    if up is None or asm["part_id"] not in up:
+        raise ValueError(f"{q} is not a part under {asm['part_id']} in the plans' children, so {address(asm)} cannot use it")
+    if locked(db, asm):
+        raise ValueError(f"{address(asm)} is locked: its parts are fixed. Open a new iteration of it first")
+    if child["made_for"] not in (None, asm["id"]):
+        raise ValueError(f"{address(child)} is already made for {address(find_id(db, child['made_for']))}")
+    holder = asm if up[-1] == asm["part_id"] else made_for(db, asm).get(up[-1])
+    if holder is not None and locked(db, holder):
+        raise ValueError(f"{address(holder)} is locked: it cannot pin {address(child)}")
+    with db:
+        db.execute("UPDATE iteration SET made_for=? WHERE id=?", (asm["id"], child["id"]))
+        if holder is not None:
+            _repin(db, holder, child, "child-open")
+        theirs = {k: v for k, v in made_for(db, asm).items() if k != q}
+        for k, it in theirs.items():
+            ups = parts.get(k, ())
+            if q in ups and ups[-1] == q:                          # its own child, made for the assembly
+                if not locked(db, child):
+                    _repin(db, child, it, "child-open")
+            elif k not in up and q not in ups:                     # a sibling (not above or below it)
+                if not locked(db, child):
+                    _repin(db, child, it, "context")
+                if not locked(db, it) and db.execute("""SELECT 1 FROM dependency d JOIN iteration i ON i.id=d.on_id
+                        WHERE d.iteration_id=? AND i.part_id=?""", (it["id"], q)).fetchone():
+                    _repin(db, it, child, "context")
+    return holder
+
+
+ASSEMBLY_FIRST = "2026-12-22T15:22"   # iterations opened from this date name the assembly they are made for (attach)
+
+
+def unattached(db, it):
+    """A problem when a part iteration below the root, opened since assemblies came first, names no assembly it is made for."""
+    root = root_part(it["project_id"])
+    if not root or it["part_id"] == root or it["made_for"] or it["created"] < ASSEMBLY_FIRST:
+        return []
+    return [f"{address(it)} is made for no assembly: open it with `tool iter new ... --for PROJECT/{root}/N`, "
+            f"or `tool iter link {address(it)} --for PROJECT/{root}/N`"]
+
+
+def find_id(db, i):
+    return db.execute("SELECT * FROM iteration WHERE id=?", (i,)).fetchone()
+
+
+def unfinished_children(db, assembly):
+    """The iterations made for `assembly` that are not locked or have no run: it cannot lock until they are."""
+    out = []
+    for it in made_for(db, assembly).values():
+        ran = any(r["result"] not in ("not run",) for r in evaluate(db, it))
+        if not locked(db, it) or not ran:
+            out.append(address(it))
+    return out
+
+
+def has_table(db, name):
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None
+
+
+DESIGN_SUFFIXES = (".py", ".json")
+
+
+def folder_files(rows_or_paths, prefix):
+    """The design files of one part's folder among `rows_or_paths` ({path: sha}): its scripts and JSON, not its plan."""
+    return {k: v for k, v in rows_or_paths.items() if k.startswith(prefix) and k.endswith(DESIGN_SUFFIXES)
+            and not k.endswith("/plan.json") and "__pycache__" not in k}
+
+
+def off_pin(db, it):
+    """The pinned parts (dependencies of other parts) whose folder in the working copy is not as their pinned iteration left it:
+    {pin's address: [files]}, each a script or JSON (not plan.json) that differs, is new or is gone. A pin with no snapshot of
+    its folder is not judged. The iteration's own part is free; `tool run`, `faults`, `ranges` and `impact` refuse while any differ."""
+    out = {}
+    for d in dependencies(db, it):
+        dep = find(db, d["iteration"])
+        if dep["part_id"] == it["part_id"]:
+            continue
+        pre = f"CAD/{dep['project_id']}/{dep['part_id']}/"
+        pinned = folder_files({r["path"]: r["sha256"] for r in source_rows(db, dep)}, pre)
+        if not pinned:
+            continue
+        here = folder_files({str(f.relative_to(REPO)): None for f in (REPO / pre).rglob("*") if f.is_file()}, pre)
+        diff = sorted(k[len(pre):] for k in set(pinned) | set(here) if k not in here or k not in pinned or not same_meaning(k, pinned[k], REPO / k))
+        if diff:
+            out[d["iteration"]] = diff
+    return out
+
+
+def same_meaning(path, pinned_sha, now):
+    """Whether the file `now` holds what the stored object `pinned_sha` held, up to what cannot change a result (sources.meaning:
+    comments and layout, and a Python file's drawing-only FIGURES functions)."""
+    if (now_sha := sha(now) if isinstance(now, Path) else now) == pinned_sha:
+        return True
+    a = object_text(pinned_sha)
+    b = now.read_text(errors="replace") if isinstance(now, Path) else object_text(now)
+    return a is not None and b is not None and sources.meaning(path, a) == sources.meaning(path, b)
+
+
+def require_pins(db, it):
+    """Refuse, saying what to do, when a pinned part's folder in the working copy is not its pin's (off_pin)."""
+    off = off_pin(db, it)
+    if off:
+        lines = [f"  {a}: {', '.join(fs)}" for a, fs in off.items()]
+        raise ValueError(f"{address(it)} is built with these parts as pinned, but their folders differ in the working copy:\n" + "\n".join(lines) +
+                         "\nA part is changed in its own iteration: `tool iter new CAD/PROJECT/PART`, then `tool dep add` it here (before locking). "
+                         f"Or put the pinned files back: `tool pins {address(it)} --checkout`.")
+
+
+def checkout_pins(db, it, force=False):
+    """Write each off-pin part's pinned files into the working copy (and remove those the pin lacks); refused for a file with
+    uncommitted changes unless `force`. Returns the paths written or removed."""
+    import subprocess
+    done = []
+    for a, fs in off_pin(db, it).items():
+        dep = find(db, a)
+        pre = f"CAD/{dep['project_id']}/{dep['part_id']}/"
+        pinned = folder_files({r["path"]: r["sha256"] for r in source_rows(db, dep)}, pre)
+        paths = [pre + f for f in fs]
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", *paths], cwd=REPO, capture_output=True, text=True).stdout.strip()
+        if dirty and not force:
+            raise ValueError(f"uncommitted changes in {a}'s folder would be lost:\n{dirty}\ncommit them, or move them to an iteration of "
+                             f"{dep['part_id']}, or pass --force")
+        for k in paths:
+            if k in pinned:
+                shutil.copyfile(object_path(pinned[k]), REPO / k)
+            else:
+                (REPO / k).unlink()
+            done.append(k)
+    return done
 
 
 def criteria(db, it):
@@ -1470,6 +1921,26 @@ def dependencies(db, it):
             for r in db.execute("""SELECT i.*, d.role
                                    FROM dependency d JOIN iteration i ON i.id=d.on_id
                                    WHERE d.iteration_id=? ORDER BY i.project_id, i.part_id""", (it["id"],))]
+
+
+@once
+def built_differently(db, it):
+    """The parts `it` records using whose design it was not built with: {dependency's address: [files]}. A part's design is the
+    JSON in its folder (the generated SolidCraft scripts, print scripts and stand-ins; not its plan.json), compared between
+    `it`'s source snapshot and the part iteration's, up to what cannot change a result (same_meaning). A file in only one differs. A dependency with no snapshot, or
+    whose folder files neither snapshot holds, is not judged."""
+    mine = {r["path"]: r["sha256"] for r in source_rows(db, it)}
+    out = {}
+    for d in dependencies(db, it):
+        dep = find(db, d["iteration"])
+        theirs = {r["path"]: r["sha256"] for r in source_rows(db, dep)}
+        pre = f"CAD/{dep['project_id']}/{dep['part_id']}/"
+        design = sorted(f for f in set(mine) | set(theirs) if f.startswith(pre) and f.endswith(".json") and not f.endswith("/plan.json"))
+        if not mine or not theirs or not design:
+            continue
+        if (diff := [f[len(pre):] for f in design if f not in mine or f not in theirs or not same_meaning(f, theirs[f], mine[f])]):
+            out[d["iteration"]] = diff
+    return out
 
 
 def dependents(db, it):
@@ -1627,15 +2098,28 @@ def lock_criteria(db, it):
     unknown = [r["id"] for r in _evaluate(db, it, requirements(db, it)) if r["result"] in ("not run", "out of date")]
     if unknown:
         raise ValueError(f"measure the starting design against the craft requirements first ({', '.join(unknown)}): `tool run {address(it)} --project`")
+    waiting = unfinished_children(db, it)
+    if waiting:
+        raise ValueError(f"the parts made for {address(it)} are not finished: {', '.join(waiting)}. Lock and run each first")
     rows = [(it["id"], f, put_object(REPO / f)) for f in source_now(db, it)]
     with db:
         db.executemany("INSERT INTO locked_source VALUES (?,?,?)", rows)
         db.execute("UPDATE criteria SET sha256=?, locked_at=? WHERE iteration_id=?",
                    (sha(c["doc"].encode()), now(), it["id"]))
+        # the assembly's set is fixed: its open pins, and those of the parts made for it, are now uses (frozen)
+        db.execute("""UPDATE dependency SET role='child' WHERE role='child-open' AND (iteration_id=? OR iteration_id IN
+                      (SELECT id FROM iteration WHERE made_for=?))""", (it["id"], it["id"]))
     return db.execute("SELECT sha256, locked_at FROM criteria WHERE iteration_id=?", (it["id"],)).fetchone()
 
 
 META_KEYS = {"title", "subject", "prepared_by", "summary", "previous"}
+
+
+def record_hand_over(db, it, doc):
+    """Keep `doc` (web.status_doc) as the iteration's status when it was handed over: what a card compares the present with."""
+    meta = {**json.loads(it["meta"]), "handed_over": doc}
+    with db:
+        db.execute("UPDATE iteration SET meta=? WHERE id=?", (json.dumps(meta), it["id"]))
 
 
 def set_meta(db, it, data):

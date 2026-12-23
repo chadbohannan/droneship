@@ -329,17 +329,17 @@ def figures(folder):
     keep = ((-1000, 0), (15, 80), (-30, 30))
     box_ = {b["name"]: b["bbox"] for b in cad.run(every, "eval")["bodies"]}
     out = [n for n, b in box_.items() if any(b["min"][i] >= hi or b["max"][i] <= lo for i, (lo, hi) in enumerate(keep))]  # nothing left to cut
-    # exploded along the axis in assembly order: the servo side comes out inboard, the outer bearing and collar outboard, each
-    # clear of the block (which spans the servo's flange to its nose), so every part shows
-    g = J["coupling_l"] + 6
-    shifts = {"servo": -3 * g, "servo_motor": -3 * g, **{f"screw_{i}": -4 * g for i in range(len(SCREWS))},
-              "coupling": -2 * g, **{f"bolt_{i}": -12.0 for i in range(len(BOLTS))}}
-    shifts.update({"bearing_in": -(IN[1] - FLANGE) - 6, "collar": SEAT_OUT - COLLAR[0] + 8,
-                   "bearing_out": SEAT_OUT - OUT[0] + 8 + J["collar_l"] + 8} if BALL else {})
-    names = {"joint_block": "printed block", "servo": "servo (KST X08 Plus)", "servo_motor": None, "coupling": "beam coupling",
-             "bearing_in": "inner bearing", "bearing_out": "outer bearing", "collar": "shaft collar",
-             **{f"screw_{i}": "servo screw" for i in range(len(SCREWS))}, **{f"bolt_{i}": "block screw (M2.5)" for i in range(len(BOLTS))}}
-    cad.labelled(f"{folder}/joint_exploded.png", cad.exploded(every, shifts), "right", names, tool=tool)
+    # exploded along the tilt axis in assembly order: the horn and its screws come out inboard of the block, the servo beyond them, and
+    # the bearings outboard; the groups are the bodies the design has (report/exploded.py moves each clear of those placed before)
+    import exploded
+    have = set(box_)
+    groups = [("printed block", ["joint_block"], None),
+              ("servo horn and its screws", [b for b in ["horn", "horn_screw_0", "horn_screw_1"] if b in have], "-y"),
+              ("servo (KST X08 Plus) and its screws", [b for b in ["servo", "servo_motor"] + [f"screw_{i}" for i in range(len(SCREWS))] if b in have], "-y"),
+              ("inner bearing", ["bearing_in"], "+y"), ("outer bearing", ["bearing_out"], "+y")]
+    groups += [("block screw (M2.5)", [f"bolt_{i}" for i in range(len(BOLTS))], "-z")] if BOLTS else []
+    groups += [("shaft collar", ["collar"], "+y")] if "collar" in have else []
+    exploded.view(f"{folder}/joint_exploded.png", every, [g for g in groups if g[1] and all(b in have for b in g[1])], "right", tool=tool, gap=6)
     cad.figure(f"{folder}/joint_section.png", every + [cmd("solid.remove", bodies=out)] if out else every, "right", keep=keep, hide=out, tool=tool)
 
 

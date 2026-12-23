@@ -1,8 +1,9 @@
 """Store reports: the compose.py renderer fed from the store, a local web view that updates live, and PDF export.
 
-  /                         projects and parts
+  /                         one card per craft (project)
+  /PROJECT                  the craft: its assembly's latest iteration, then each part's
   /PROJECT/PART             the part's iteration tree
-  /PROJECT/PART/N           the report (anchors: block keys, C1.., #criteria, #review)
+  /PROJECT/PART/N           the report (anchors: block keys, C1.., #criteria, #review), with where it sits (context) and a contents list
   /PROJECT/PART/N.json      store.show()
   /PROJECT/PART/N.pdf       the report printed by headless Chrome
   /PROJECT/PART/N/files/P   a stored file
@@ -17,10 +18,11 @@
 import html
 import json
 import mimetypes
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote
 
 import compose
 import estimates
@@ -179,10 +181,29 @@ def signature(db, it):
                                 (SELECT MAX(id) FROM trial WHERE iteration_id=?)""", (i,) * 8).fetchone()[:]
 
 
+NAV_JS = """<script>
+(() => {
+  const go = document.querySelector("form.go");
+  go?.addEventListener("submit", e => { e.preventDefault(); const v = go.q.value.trim().replace(/^\\/+/, ""); if (v) location = "/" + v; });
+  const jobs = document.querySelector("a.jobs");
+  const poll = async () => {
+    try {
+      const n = (await (await fetch("/jobs.json", {cache: "no-store"})).json()).jobs.filter(j => !j.parent).length;
+      jobs.classList.toggle("busy", n > 0); jobs.querySelector("i").textContent = n ? n : "";
+    } catch { jobs.classList.remove("busy"); }
+  };
+  if (jobs) { poll(); setInterval(poll, 5000); }
+})();
+</script>"""
+
+
 def nav(crumbs, actions=""):
-    """Sticky top bar: breadcrumb links [(label, href or None)] and action links."""
+    """Sticky top bar on every page: breadcrumb links [(label, href or None)], action links, a box that goes to an address
+    (PROJECT/PART/N), and the jobs page with how many plans run now."""
     c = " / ".join(f'<a href="{h}">{html.escape(t)}</a>' if h else f"<b>{html.escape(t)}</b>" for t, h in crumbs)
-    return f'<nav class="bar"><span class="crumbs">{c}</span>{actions}</nav>'
+    return (f'<nav class="bar"><span class="crumbs">{c}</span>{actions}'
+            '<form class="go"><input name="q" placeholder="go to project/part/n" aria-label="go to an address"></form>'
+            f'<a class="act jobs" href="/jobs" title="plans running">jobs <i></i></a></nav>{NAV_JS}')
 
 
 def page(title, body, cls=""):
@@ -196,17 +217,352 @@ def error(msg, code_word, back=None):
                 f'<div class="err">{html.escape(msg)}</div>', "list")
 
 
+def latest(db, project):
+    """{part: its newest iteration not abandoned}, and which part is the assembly: the root of the craft's assembly tree (the plans' children), else the
+    one whose newest iteration uses the most other parts (None if none uses any; an earlier iteration of the same part does not count)."""
+    tree = store.assembly(project)
+    parts = [r["id"] for r in db.execute("SELECT id FROM part WHERE project_id=? ORDER BY id", (project,))]
+    its = {q: store.find(db, f"{project}/{q}/{n}") for q in parts if (n := store.newest(db, project, q)) is not None}
+    used = {q: sum(not d["iteration"].startswith(f"{project}/{q}/") for d in store.dependencies(db, it)) for q, it in its.items()}
+    if tree and next(iter(tree)) in its:
+        return its, next(iter(tree))
+    top = max(used, key=used.get, default=None)
+    return its, top if top and used[top] else None
+
+
+def lineage(project, part):
+    """The parts above `part` in the craft's assembly tree (the plans' children), root first; () if it has no tree or the part is not in it."""
+    import catalogue
+    return dict(catalogue.tree_parts(store.assembly(project))).get(part, ())
+
+
+def crumbs(project, part=None):
+    """The breadcrumb down to a part: store, the craft, then the parts it sits in."""
+    return [("store", "/"), (project, f"/{project}")] + [(a, f"/{project}/{a}") for a in lineage(project, part)] if part else \
+        [("store", "/"), (project, None)]
+
+
+def members(db, it):
+    """The parts under `it`'s part in the craft's assembly tree (the plans' children), each as the iteration `it` recorded using (store.dependencies),
+    with the newest iteration of that part if later; a child it records no use of is its part's newest, marked unused:
+    [{"part", "it", "newer", "used", "differs"}]; "differs" lists the part's design files that `it` was built with otherwise
+    (store.built_differently), so the recorded iteration is not what it holds. Empty for a part with nothing under it, or a craft with no tree."""
+    import catalogue
+    p, q = it["project_id"], it["part_id"]
+    below = dict(catalogue.tree_parts(store.assembly(p)))
+    kids = [k for k, up in below.items() if up and up[-1] == q]
+    deps = {d["iteration"].split("/")[1]: d for d in store.dependencies(db, it) if d["iteration"].startswith(f"{p}/")}
+    other = store.built_differently(db, it)
+    out = []
+    for k in kids:
+        if k in deps:
+            out.append({"part": k, "it": store.find(db, deps[k]["iteration"]), "newer": deps[k]["newer"], "used": True,
+                        "differs": other.get(deps[k]["iteration"])})
+        elif (n := store.newest(db, p, k)) is not None:
+            out.append({"part": k, "it": store.find(db, f"{p}/{k}/{n}"), "newer": None, "used": False, "differs": None})
+    return out
+
+
+def own_view(db, project, part, before):
+    """The newest iteration of the part before number `before` that has a view of its own: (number, path), or None."""
+    for (n,) in db.execute("SELECT number FROM iteration WHERE project_id=? AND part_id=? AND number<? ORDER BY number DESC", (project, part, before)):
+        old = store.find(db, f"{project}/{part}/{n}")
+        v = next((v["path"] for v in store.views(db, old) if v.get("part")), None)
+        if v:
+            return n, v
+    return None
+
+
+def glimpse(db, it, assembly=False, light=False):
+    """What a card shows of an iteration: its address and title, first view's URL, the verdict's first sentence, its completion pill,
+    and how many notes wait on the person and on the agent."""
+    addr, meta = store.address(it), json.loads(it["meta"])
+    views, figs = store.views(db, it), [json.loads(b["body"]).get("path") for b in store.blocks(db, it) if b["type"] == "figure"]
+    # a part's own picture first: its plan's view, then the author's first figure, then the craft's view every part draws;
+    # the assembly's own picture is the craft's view
+    img = ((views and views[0]["path"]) if assembly else None) or next((v["path"] for v in views if v.get("part")), None) \
+        or next((f for f in figs if f), None)
+    older = None
+    if not img and not assembly:                     # a card only: the newest earlier iteration's own picture, marked as older
+        p, q, n = addr.split("/")
+        if (o := own_view(db, p, q, int(n))):
+            older, img = o[0], f"{p}/{q}/{o[0]}/files/{o[1]}"
+    if assembly:
+        img = img or (views and views[0]["path"])   # a part never falls back to the craft's view: that shows a superset, not the part
+    said = next((json.loads(b["body"]).get("body", "") for b in store.blocks(db, it)
+                 if b["type"] == "text" and json.loads(b["body"]).get("heading") == "Verdict"), "")
+    lead = said.split("**")[1] if said.startswith("**") and said.count("**") >= 2 else said.split(". ")[0]
+    # light: a shelf's card, from the database alone; the audit (warnings, completion) is most of a page's time
+    _, todo, mine = ([], [], []) if light else compose.split_notes(store.warnings(db, it))
+    return {"addr": addr, "title": meta.get("title") or "(untitled)", "older": older,
+            "img": img and (f"/{img}" if older else f"/{addr}/files/{img}"),
+            "verdict": lead.strip(), "pill": "" if light else completion(db, it), "decide": len(mine), "todo": len(todo), "date": it["created"][:10]}
+
+
+# The status of the iterations a craft page shows in full (its assembly's chosen iteration and the parts it pins), kept so that
+# pages never audit: the server's refresher writes it when the store or the working copy changed and stayed quiet, and keeps it
+# in store/status.json (not the database: writing it must not count as a change, store.GENERATION).
+STATUS, STATUS_LOCK = {}, threading.Lock()
+QUIET_S = 3.0
+
+
+def status_file():
+    return store.ROOT / "status.json"
+
+
+def now_stamp():
+    """What a status is current for: the database's generation and the working copy (store.audited's key); None outside the server."""
+    if store.GENERATION is None:
+        return None
+    files = store.repo_stamp()
+    return None if files is None else [store.GENERATION(), files]
+
+
+def status_doc(db, it):
+    """One iteration's status: its criteria results by kind, how much of a report it has by what is missing (store.report_progress),
+    and its notes for the person and for the agent by category (store.CATEGORIES), with its verdict."""
+    rows = store.evaluate(db, it)
+    res = {}
+    for r in rows:
+        res[r["result"]] = res.get(r["result"], 0) + 1
+    _, todo, mine = compose.split_notes(store.warnings(db, it))
+    by = lambda notes: {c: sum(store.category(n) == c for n in notes) for c in dict.fromkeys(store.category(n) for n in notes)}  # noqa: E731
+    return {"made": store.now(), "results": res, "verdict": compose.verdict(rows) if rows else None,
+            "report": store.report_progress(db, it), "decide": by(mine), "todo": by(todo)}
+
+
+def status_targets(db):
+    """The iterations kept: for each craft, its assembly's newest iteration and every part iteration in its set."""
+    out = []
+    for (project,) in db.execute("SELECT DISTINCT project_id FROM part ORDER BY project_id"):
+        chosen = chosen_assembly(db, project, None)
+        if chosen:
+            out += [store.find(db, a) for a in set_of(db, project, chosen)]
+    return out
+
+
+def refresh_status(db, targets=None):
+    """Compute the status of `targets` (default status_targets) for the store and working copy as they are now, and keep it."""
+    stamp = now_stamp()
+    for it in targets if targets is not None else status_targets(db):
+        doc = {**status_doc(db, it), "stamp": stamp}
+        with STATUS_LOCK:
+            STATUS[store.address(it)] = doc
+    save_status()
+
+
+def save_status():
+    with STATUS_LOCK:
+        text = json.dumps(STATUS)
+    tmp = status_file().with_suffix(".tmp")
+    tmp.write_text(text)
+    tmp.replace(status_file())
+
+
+def load_status():
+    try:
+        STATUS.update(json.loads(status_file().read_text()))
+    except (OSError, ValueError):
+        pass
+
+
+def refresher(stop=None):
+    """The server's background loop: when the store or the working copy has changed and stayed quiet for QUIET_S, refresh the
+    statuses. A restart starts with every kept status stale (a new generation), so they are refreshed first."""
+    last, seen, since = None, None, time.monotonic()
+    while not (stop and stop.is_set()):
+        time.sleep(0.5)
+        cur = now_stamp()
+        if cur != seen:
+            seen, since = cur, time.monotonic()
+            continue
+        if cur != last and time.monotonic() - since >= QUIET_S:
+            db = storedb.InProcess(SESSIONS)
+            try:
+                refresh_status(db)
+                last = now_stamp() if now_stamp() == cur else None
+            except Exception as e:   # a bad iteration must not stop the loop; the card says its status is not computed
+                print(f"status refresh failed: {e}", flush=True)
+                last = cur
+            finally:
+                db.close()
+
+
+def status_of(it):
+    """(status, current): the kept status of `it` and whether it is for the store and working copy as they are now."""
+    with STATUS_LOCK:
+        doc = STATUS.get(store.address(it))
+    return doc, bool(doc) and doc.get("stamp") is not None and doc["stamp"] == now_stamp()
+
+
+def chips(it, full=True):
+    """The labelled badges of an iteration from its kept status: results, report, for you, for the agent, each with up to three
+    terse clauses; greyed and marked "updating" while the status is older than the store; "status not computed yet" without one."""
+    esc = html.escape
+    doc, current = status_of(it)
+    if not doc:
+        return '<span class="chips pending" data-status="{a}"><span class="chip-note">status not computed yet</span></span>'.format(a=esc(store.address(it)))
+
+    def lead(d, fn, cap=3):
+        items = sorted(d.items(), key=lambda kv: -kv[1])
+        words = [fn(k, n) for k, n in items[:cap]]
+        more = sum(1 for _ in items[cap:])
+        return " · ".join(words) + (f" · +{more} more" if more else "")
+    r = doc["results"]
+    res = " · ".join(f'<i class="r-{k.replace(" ", "-")}">{r[k]} {k}</i>' for k in ("pass", "fail", "out of date", "not run") if r.get(k))
+    out = [f'<span class="chip-b results"><b>results</b> {res or "none yet"}</span>'] if r or full else []
+    if full:
+        p = doc["report"]
+        tip = (f"How much of a complete report this iteration has: {p['have']} of {p['need']} elements"
+               + (". Missing: " + lead(p["missing"], store.missing_clause, 9) if p["missing"] else ". Complete."))
+        out.append(f'<span class="chip-b report" title="{esc(tip)}"><b>report</b> {p["have"]} of {p["need"]}'
+                   + (f' <small>{esc(lead(p["missing"], store.missing_clause, 2))}</small>' if p["missing"] else "") + "</span>")
+        for key, label, cls in (("decide", "for you", "decide"), ("todo", "for the agent", "todo")):
+            d = doc[key]
+            if d:
+                n = sum(d.values())
+                out.append(f'<span class="chip-b {cls}" title="{esc(lead(d, store.clause, 99))}">'   # a span: cards are links already
+                           f'<b>{label} {n}</b> <small>{esc(lead(d, store.clause))}</small></span>')
+    when = "" if current else f'<span class="chip-note">updating… (status from {esc(doc["made"][:16].replace("T", " "))})</span>'
+    ho = json.loads(it["meta"]).get("handed_over") if "meta" in it.keys() else None
+    if ho and full:
+        grew = {**{k: n - ho["decide"].get(k, 0) for k, n in doc["decide"].items()}, **{k: n - ho["todo"].get(k, 0) for k, n in doc["todo"].items()}}
+        grew = {k: n for k, n in grew.items() if n > 0}
+        late = doc["report"]["missing"].get("result_out_of_date", 0) - ho["report"]["missing"].get("result_out_of_date", 0)
+        since = [store.clause(k, n) for k, n in sorted(grew.items(), key=lambda kv: -kv[1])[:3]] + ([store.missing_clause("result_out_of_date", late)] if late > 0 else [])
+        out.append(f'<span class="chip-note">handed over {esc(ho["made"][:10])}' + (f'; since then: {esc(" · ".join(since))}' if since else "; unchanged since") + "</span>")
+    return (f'<span class="chips{"" if current else " stale"}" data-status="{esc(store.address(it))}">' + "".join(out) + when + "</span>")
+
+
+def card(g, cls="part"):
+    esc = html.escape
+    counts = " ".join(x for x in (g["decide"] and f'<span class="count decide">{g["decide"]} to decide</span>',
+                                  g["todo"] and f'<span class="count todo">{g["todo"]} not finished</span>') if x)
+    img = f'<img src="{esc(g["img"])}" loading="lazy" alt="">' if g["img"] else '<div class="noimg">no picture of this part yet</div>'
+    if g.get("older"):
+        img = f'<span class="shot">{img}<i>picture from {g["older"]}</i></span>'
+    return (f'<a class="card {cls}" href="/{esc(g["addr"])}">{img}<div class="body"><span class="kicker">{esc(g["addr"])} · {g["date"]}</span>'
+            f'<b>{esc(g["title"])}</b>' + (f'<p>{esc(g["verdict"])}</p>' if g["verdict"] and cls == "hero" else "")
+            + (f'<span class="foot">{g["chips"]}' if g.get("chips") is not None else f'<span class="foot">{g["pill"]} {counts}')
+            + (f' <span class="count newer">{esc(g["note"])}</span>' if g.get("note") else "") + '</span></div></a>')
+
+
+def shelf(db, project, part, chosen, inset):
+    """One part's shelf (see shelves): every iteration, newest on the left, as light cards from the database alone."""
+    import catalogue
+    esc, cards = html.escape, []
+    tree = store.assembly(project)
+    root = next(iter(tree)) if tree else None
+    here = store.address(chosen).split("/", 1)[1] if chosen else ""
+    for r in db.execute("SELECT * FROM iteration WHERE project_id=? AND part_id=? ORDER BY number DESC", (project, part)):
+        a = store.address(r)
+        g = glimpse(db, r, assembly=part == root, light=True)
+        if status_of(r)[0]:
+            g["chips"] = chips(r, full=False)
+        users = [store.address(store.find_id(db, u["iteration_id"])).split("/", 1)[1] for u in
+                 db.execute("SELECT iteration_id FROM dependency WHERE on_id=?", (r["id"],))]
+        made = store.find_id(db, r["made_for"]) if r["made_for"] else None
+        tip = "; ".join(x for x in (users and "pinned by " + ", ".join(users), made and "made for " + store.address(made).split("/", 1)[1]) if x)
+        cls = "part"
+        if a in inset:
+            cls, g["note"] = ("part inset differs", f"in {here}, which built it differently") if inset[a] else ("part inset", f"in {here}")
+        elif chosen and r["made_for"] == chosen["id"]:
+            cls, g["note"] = "part open", f"open for {here}"
+        c = card(g, cls)
+        if part == root:
+            c = c.replace(f'href="/{esc(a)}"', f'href="/{esc(project)}?set={esc(a)}"', 1)
+        cards.append(c.replace('<a class="card', f'<a title="{esc(tip)}" class="card', 1))
+    return "".join(cards)
+
+
+def chosen_assembly(db, project, ref):
+    """The assembly iteration `ref` names, if it is one of the project's root part; else the root's newest."""
+    its, top = latest(db, project)
+    if not top:
+        return None
+    try:
+        pick = store.find(db, ref) if ref else None
+    except (KeyError, ValueError):
+        pick = None
+    return pick if pick and pick["project_id"] == project and pick["part_id"] == top else its[top]
+
+
+def shelf_page(db, project, part, ref):
+    """The cards of one shelf, for the craft page to put in place."""
+    chosen = chosen_assembly(db, project, ref)
+    return shelf(db, project, part, chosen, set_of(db, project, chosen) if chosen else {})
+
+
+def set_of(db, project, chosen):
+    """{address: files the assembly built otherwise, or None} for the chosen assembly iteration and the parts it pins under it."""
+    out = {store.address(chosen): None}
+
+    def walk(it):
+        for m in members(db, it):
+            if m["used"]:
+                out[store.address(m["it"])] = m["differs"]
+                walk(m["it"])
+    walk(chosen)
+    return out
+
+
+def shelves(db, project, chosen):
+    """One shelf per part of the assembly tree, root first, each filled after the page loads (?shelf=PART&set=...): every iteration of
+    the part, newest on the left. A card in the chosen assembly's set is outlined and tagged; one made for it but not in the set is
+    marked open. An assembly's card selects its set (?set=); a part's opens its page. Each card's hover names the assemblies that pin it
+    and what it was made for. Without JavaScript, each shelf is a link to its part."""
+    import catalogue
+    esc = html.escape
+    tree = store.assembly(project)
+    s = f"&amp;set={esc(store.address(chosen))}" if chosen else ""
+    rows = [f'<section class="shelf"><h3><a href="/{esc(project)}/{esc(part)}">{esc(part)}</a></h3>'
+            f'<div class="shelf-row" data-src="/{esc(project)}?shelf={esc(part)}{s}"><span class="loading">loading…</span></div></section>'
+            for part, _ in (catalogue.tree_parts(tree) if tree else [])]
+    js = """<script>document.querySelectorAll(".shelf-row[data-src]").forEach(async r => {
+  r.innerHTML = await (await fetch(r.dataset.src)).text();
+  const c = r.querySelector(".inset"); if (c) r.scrollLeft = c.offsetLeft - r.offsetLeft - 10; });</script>"""
+    return (f'<h2>Iterations</h2><p class="kicker">Newest on the left. Choose an assembly on the top shelf to see its set.</p>{"".join(rows)}{js}') if rows else ""
+
+
+LIVE_CHIPS = """<script>setInterval(async () => {
+  for (const c of document.querySelectorAll(".chips.stale, .chips.pending")) {
+    const r = await fetch(location.pathname + "?status=" + encodeURIComponent(c.dataset.status));
+    if (r.ok) c.outerHTML = await r.text();
+  }
+}, 2500);</script>"""
+
+
+def craft(db, project, chosen=None):
+    """The craft's page: the chosen assembly iteration (`chosen`, an address of the root part; default its latest) with what waits on
+    the person, then a shelf of every iteration of each part of the assembly tree, the chosen set outlined (shelves), and any part
+    outside the tree as light cards. Only the assembly's card is audited."""
+    import catalogue
+    its, top = latest(db, project)
+    if not its:
+        raise KeyError(f"no project {project}")
+    pick = chosen_assembly(db, project, chosen)
+    hero = card({**glimpse(db, pick, assembly=True, light=True), "chips": chips(pick)}, "hero") + LIVE_CHIPS if pick else '<p class="empty">No assembly yet: no iteration of this craft uses other parts.</p>'
+    tree = store.assembly(project)
+    inside = {k for k, _ in catalogue.tree_parts(tree)} if tree else set()
+    rest = "".join(card(glimpse(db, it, light=True)) for q, it in its.items() if q not in inside)
+    links = "".join(f'<a href="/{html.escape(project)}/{html.escape(q)}">{html.escape(q)}</a>' for q in its)
+    body = shelves(db, project, pick) + (f'<h2>{"Not in the assembly" if inside else "Parts"}</h2><div class="grid">{rest}</div>' if rest else "")
+    return page(project, nav(crumbs(project)) + f"<h1>{html.escape(project)}</h1>{hero}{body}"
+                f'<p class="kicker">All iterations: {links}</p>', "list wide")
+
+
 def index(db):
-    rows = []
-    for r in db.execute("""SELECT p.project_id, p.id, COUNT(i.id) n, MAX(i.created) last FROM part p
-                           LEFT JOIN iteration i ON i.project_id=p.project_id AND i.part_id=p.id
-                           GROUP BY p.project_id, p.id ORDER BY p.project_id, p.id"""):
-        rows.append(f'<a class="row" href="/{html.escape(r["project_id"])}/{html.escape(r["id"])}">'
-                    f'<span class="t">{html.escape(r["id"])}<small>{html.escape(r["project_id"])}</small></span>'
-                    f'<span class="kicker">{r["n"]} iteration{"s" * (r["n"] != 1)}'
-                    f'{" · " + r["last"][:10] if r["last"] else ""}</span></a>')
-    body = "".join(rows) or '<p class="empty">No parts yet. Start one with <code>tool iter new</code>.</p>'
-    return page("Design iterations", nav([("store", None)], '<a class="act" href="/jobs">jobs</a>') + f"<h1>Design iterations</h1>{body}", "list")
+    """One card per craft: its assembly's latest iteration, or its newest part's when it has none."""
+    cards = []
+    for (project,) in db.execute("SELECT DISTINCT project_id FROM part ORDER BY project_id"):
+        its, top = latest(db, project)
+        if not its:
+            continue
+        g = glimpse(db, its[top], assembly=True) if top else glimpse(db, max(its.values(), key=lambda i: i["created"]))
+        g["addr"], g["title"] = project, f"{len(its)} part{'s' * (len(its) != 1)}" + (f" · assembly {top}" if top else "")
+        cards.append(card(g, "hero" if top else "part dim"))
+    body = "".join(cards) or '<p class="empty">No parts yet. Start one with <code>tool iter new</code>.</p>'
+    return page("Design iterations", nav([("store", None)]) + f"<h1>Crafts</h1>{body}", "list wide")
 
 
 JOBS_JS = """<script>
@@ -307,26 +663,77 @@ def tree(db, project, part):
                 + (f'<ul>{"".join(node(c) for c in kids)}</ul></li>' if len(kids) > 1  # branch: indent
                    else "</li>" + "".join(node(c) for c in kids)))                      # chain: stay level
     roots = "".join(node(it) for it in its if it["parent_id"] is None)
-    return page(f"{project}/{part}", nav([("store", "/"), (project, None), (part, None)])
+    return page(f"{project}/{part}", nav(crumbs(project, part) + [(part, None)])
                 + f'<h1>{html.escape(part)}</h1><ul class="tree">{roots}</ul>', "list")
 
 
 def report_page(db, it):
     addr = store.address(it)
     p, q, n = addr.split("/")
-    parent = db.execute("SELECT number FROM iteration WHERE id=?", (it["parent_id"],)).fetchone() if it["parent_id"] else None
-    acts = ((f'<a class="act" href="/{p}/{q}/{parent["number"]}">&larr; {parent["number"]}</a>' if parent else "")
-            + f'<a class="act" href="/{addr}.pdf">PDF</a><a class="act" href="/{addr}.json">JSON</a>'
+    acts = (f'<a class="act" href="/{addr}.pdf">PDF</a><a class="act" href="/{addr}.json">JSON</a>'
             '<span class="live">connecting</span>')
-    bar = nav([("store", "/"), (p, None), (q, f"/{p}/{q}"), (n, None)], acts)
+    bar = nav(crumbs(p, q) + [(q, f"/{p}/{q}"), (n, None)], acts) + context(db, it)
     out = render(db, it, img=f"{n}/files/", link=f"{n}/try/")
-    ts = store.trials(db, it)
-    if ts:   # a short list near the top, so the trials' own pages are one click away
-        items = "".join(f'<li><a href="{n}/try/{html.escape(t["name"])}">{html.escape(t["name"])}</a>'
-                        f'{" — stopped" if t["failed_step"] else ""}</li>' for t in ts)
-        bar += f'<div class="trial-list"><b>Trials</b><ul>{items}</ul></div>'
     out = out.replace("</head>", f"<style>{(HERE / 'web.css').read_text()}</style></head>", 1)
-    return out.replace("<body>", "<body>" + bar, 1).replace("</body>", LIVE + "</body>")
+    return out.replace("<body>", "<body>" + bar, 1).replace("</body>", TOC + LIVE + "</body>")
+
+
+def context(db, it):
+    """Where the iteration sits, under the top bar (web only; the PDF has none of it): the iteration it came from, those that
+    came from it, the parts it uses with whether a newer iteration of each exists, a link up to the craft's pictures for a part
+    below the assembly tree's root, and a link to its design trials."""
+    esc, link = html.escape, (lambda i: f'<a href="/{esc(store.address(i))}">{esc(store.address(i).rsplit("/", 1)[1])}</a>')
+    up = store.parent(db, it)
+    kids = db.execute("SELECT * FROM iteration WHERE parent_id=? ORDER BY number", (it["id"],)).fetchall()
+    rows = [("from", link(up) if up else "none"), ("next", ", ".join(map(link, kids)) or "none yet")]
+    ms = members(db, it)
+    if ms:   # down the assembly tree: the iterations this one was built from, or a part's newest where it records none
+        rows.append(("contains", " ".join(
+            f'<a class="chip {"differs" if m["differs"] else "stale" if m["newer"] else "current" if m["used"] else "unused"}" href="/{esc(store.address(m["it"]))}" '
+            f'title="{esc("built from a different design: " + ", ".join(m["differs"]) + " differ" if m["differs"] else m["newer"] + " is newer" if m["newer"] else "current" if m["used"] else "no use recorded: its newest")}">'
+            f'{esc(m["part"])}/{m["it"]["number"]}</a>' for m in ms)))
+    inside = {store.address(m["it"]) for m in ms if m["used"]}
+    deps = [d for d in store.dependencies(db, it) if d["iteration"] not in inside]
+    if deps:
+        rows.append(("parts used", " ".join(
+            f'<a class="chip {"stale" if d["newer"] else "current"}" href="/{esc(d["iteration"])}" '
+            f'title="{esc((d["role"] or "") + (" · " + d["newer"] + " is newer" if d["newer"] else " · current"))}">{esc(d["iteration"])}</a>'
+            for d in deps)))
+    tree = store.assembly(it["project_id"])
+    if not store.pictures_craft(it) and (root := next(iter(tree))) and (n := store.newest(db, it["project_id"], root)) is not None:
+        p = it["project_id"]   # the craft's own pictures (layout, flights) are the root's; a part links up to them
+        rows.append(("the craft", f'<a href="/{esc(p)}/{esc(root)}/{n}">pictures and flights on {esc(root)}/{n}</a>'))
+    ts = store.trials(db, it)
+    if ts:   # the trials' own pages are linked from the Design trials section
+        rows.append(("trials", f'<a href="#design-trials">{len(ts)} design trial{"s" * (len(ts) != 1)}</a>'))
+    return '<div class="context">' + "".join(f"<span><b>{k}</b> {v}</span>" for k, v in rows) + "</div>"
+
+
+TOC = """<script>
+(() => {
+  const toc = () => {
+    document.querySelector("aside.toc")?.remove();
+    const hs = [...document.querySelectorAll("h2")];
+    if (hs.length < 3) return;
+    const box = document.createElement("aside"); box.className = "toc";
+    hs.forEach(h => {
+      h.id ||= h.textContent.trim().replace(/^[0-9.]+\\s*/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const a = document.createElement("a"); a.href = "#" + h.id; a.textContent = h.textContent.trim();
+      a.addEventListener("click", () => h.closest("details")?.setAttribute("open", ""));
+      box.append(a);
+    });
+    document.body.append(box);
+    const links = new Map([...box.children].map(a => [a.hash.slice(1), a]));
+    const seen = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      box.querySelector(".on")?.classList.remove("on"); links.get(e.target.id)?.classList.add("on");
+    }), {rootMargin: "0px 0px -70% 0px"});
+    hs.forEach(h => seen.observe(h));
+  };
+  toc();
+  new MutationObserver(() => document.querySelector("aside.toc") || toc()).observe(document.body, {childList: true});
+})();
+</script>"""
 
 
 FIGURE = (".png", ".gif", ".jpg", ".jpeg", ".svg")
@@ -341,7 +748,7 @@ def trial_page(db, it, name):
     addr, esc = store.address(it), (lambda v: html.escape(str(v)))
     p, q, n = addr.split("/")
     others = "".join(f'<a class="act" href="{esc(o["name"])}">{esc(o["name"])}</a>' for o in store.trials(db, it) if o["name"] != name)
-    out = [nav([("store", "/"), (p, None), (q, f"/{p}/{q}"), (n, f"/{addr}"), ("try", None), (name, None)], others),
+    out = [nav(crumbs(p, q) + [(q, f"/{p}/{q}"), (n, f"/{addr}"), ("try", None), (name, None)], others),
            f"<h1>Trial {esc(name)} of {esc(addr)}</h1>"]
     if t["note"]:   # the question the trial asks leads the page
         out.append(f"<p class='lead'>{esc(t['note'])}</p>")
@@ -422,6 +829,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if p == [""]:
                 return self.send(index(db))
+            if len(p) == 1:
+                q = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+                if q.get("status"):
+                    it = store.find(db, q["status"][0])
+                    return self.send(chips(it))
+                if q.get("shelf"):
+                    return self.send(shelf_page(db, p[0], q["shelf"][0], (q.get("set") or [None])[0]))
+                return self.send(craft(db, p[0], (q.get("set") or [None])[0]))
             if len(p) == 2:
                 return self.send(tree(db, *p))
             ref = "/".join(p[:3])
@@ -484,7 +899,9 @@ def own():
     if SESSIONS is not None:
         SESSIONS.close()
     SESSIONS = storedb.Sessions(store.local_connect, store.ROOT)
+    store.GENERATION = lambda: SESSIONS.generation   # the audit's cache follows every change (store.audited)
     store.local_connect().close()          # make or upgrade the database before anyone asks
+    load_status()
 
 
 class Server(ThreadingHTTPServer):
@@ -498,6 +915,7 @@ def server(port, host="127.0.0.1"):
     own()
     srv = Server((host, port), Handler)
     SCHED = scheduler.Scheduler(f"droneship-{srv.server_address[1]}")
+    threading.Thread(target=refresher, daemon=True, name="status").start()
     return srv
 
 

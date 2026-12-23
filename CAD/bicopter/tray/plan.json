@@ -9,7 +9,8 @@
   "python3 CAD/bicopter/craft.py",
   "python3 CAD/bicopter/tray/tray.py check {iter}/results/fit.json",
   "python3 CAD/bicopter/tray/strength.py {iter}/results/strength.json --figures {iter}/results/fig",
-  "python3 CAD/bicopter/tray/tray.py figures {iter}/results/fig"
+  "python3 CAD/bicopter/tray/tray.py figures {iter}/results/fig",
+  "python3 CAD/bicopter/exploded_views.py figures tray {iter}/results/fig"
  ],
  "faults": [
   {
@@ -96,6 +97,11 @@
   {
    "path": "results/fig/filled_right.png",
    "caption": "The tray with its electronics, end-on along the fore-aft axis"
+  },
+  {
+   "path": "results/fig/filled_exploded.png",
+   "caption": "Exploded: the computer lifted out of the enclosure, the power wiring and receiver below it",
+   "section": "The tray exploded"
   }
  ]
 }

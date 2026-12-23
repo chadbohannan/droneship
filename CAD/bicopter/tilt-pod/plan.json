@@ -1,11 +1,13 @@
 {
+ "aero": true,
  "steps": [
   "python3 CAD/bicopter/tilt-pod/pod.py",
   "python3 CAD/bicopter/tilt-joint/joint.py",
   "python3 CAD/bicopter/gen_standins.py",
   "python3 CAD/bicopter/tilt-pod/pod.py check {iter}/results/fit.json",
   "python3 CAD/bicopter/tilt-pod/pod.py figures {iter}/results/fig",
-  "python3 CAD/bicopter/tilt-pod/strength.py {iter}/results/strength.json --figures {iter}/results/fig"
+  "python3 CAD/bicopter/tilt-pod/strength.py {iter}/results/strength.json --figures {iter}/results/fig",
+  "python3 sim/bicopter/pod_foam.py {iter}/results/pod_flow.json"
  ],
  "faults": [
   {
@@ -21,7 +23,7 @@
    ]
   },
   {
-   "name": "stops 4\u00b0 early",
+   "name": "stops 4° early",
    "set": {
     "tilt_stop": "61.0"
    },
@@ -59,18 +61,6 @@
    ]
   },
   {
-   "name": "thrust of 12.5 N",
-   "set": {
-    "FLIGHT.max_thrust_N": "12.5"
-   },
-   "must_fail": [
-    "P9"
-   ],
-   "steps": [
-    "pod/strength.py"
-   ]
-  },
-  {
    "name": "thrust of 17.5 N",
    "set": {
     "FLIGHT.max_thrust_N": "17.5"
@@ -93,6 +83,21 @@
    "steps": [
     "pod/strength.py"
    ]
+  }
+ ],
+ "views": [
+  {
+   "path": "results/fig/pod.png",
+   "caption": "The pod with the motor and ESC it carries, the propeller left out"
+  },
+  {
+   "path": "results/fig/pod_section.png",
+   "caption": "The pod cut along the axle"
+  },
+  {
+   "path": "results/fig/pod_exploded.png",
+   "caption": "Exploded up the motor axis, from the side: the printed pod, the motor and its bolts, the propeller; the ESC aside",
+   "section": "The pod exploded"
   }
  ]
 }

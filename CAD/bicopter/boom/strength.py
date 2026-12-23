@@ -4,7 +4,7 @@
   strength.py OUT [--size MM] [--figures DIR]
 
 At full thrust with the gyroscopic moment, through the joint's four bolts, with half the tie tube and the joint's plate, which touches
-the bulkhead at the bolts only:
+the bulkhead at the bolts only; with the shaft drive (airframe/9 on), through the bushing's two seats in the boss printed with the bulkhead, and no plate:
   level     both rotors pulling up, or one of them with the other idle
   travel    both pods at the servo's full travel, forward or aft
   yaw       one pod forward and the other aft, at full travel
@@ -161,7 +161,8 @@ def main():
             cases[f"{along}_{way}"], held[f"{along}_{way}"] = through_bolts(axis), screws + at
     body = H.bulkhead() + [rod(P.boom_od / 2 + B["tube_gap"], (0, H.OUT), 0, H.TUBE_Z, operation="join", targets=["bulkhead_r"]),
                            rod(P.boom_od / 2 - 1, (-1, H.OUT + 1), 0, H.TUBE_Z, operation="cut", targets=["bulkhead_r"])]
-    body += joint_plate() + [cmd("solid.combine", target="bulkhead_r", tools=["joint_plate"], operation="join")]
+    if not K.SHAFT:   # with the shaft drive the boss is printed with the bulkhead (tilt-joint housing()): there is no plate
+        body += joint_plate() + [cmd("solid.combine", target="bulkhead_r", tools=["joint_plate"], operation="join")]
     glass = ({"axis": "y", "cylinder": [0, H.TUBE_Z, P.boom_od / 2]}, P.TUBE_E_MPa, 0.3)
     base = fea.solve(body, cases, a.size, held, glass)
     c, n = math.cos(math.radians(t)), math.sin(math.radians(t))
@@ -177,15 +178,16 @@ def main():
         solved[name] = {**one, "disp": sum(w * base[k]["disp"] for k, w in parts.items()), "s": tensor, "vm": fem.von_mises(tensor)}
     # not the bulkhead's: the joint's plate, and 1 mm round the washers that tie it to the bulkhead here (a bolt presses, it cannot pull)
     x = base["land"]["nodes"]
-    washer = np.min([np.hypot(x[:, 0] - bx, x[:, 2] - bz) for bx, bz in K.BOLTS], 0) < 4
-    above = (x[:, 1] > H.OUT - 0.01) & (np.abs(x[:, 2]) < K.J["plate_z"] + 0.1)
-    for r in solved.values():
-        r["skip"] = np.unique(np.concatenate([r["skip"], np.nonzero(above | washer & (x[:, 1] > H.OUT - 1))[0]]))
+    if K.BOLTS:   # the shaft drive has no plate or bolts, so every node is the bulkhead's (its boss included)
+        washer = np.min([np.hypot(x[:, 0] - bx, x[:, 2] - bz) for bx, bz in K.BOLTS], 0) < 4
+        above = (x[:, 1] > H.OUT - 0.01) & (np.abs(x[:, 2]) < K.J["plate_z"] + 0.1)
+        for r in solved.values():
+            r["skip"] = np.unique(np.concatenate([r["skip"], np.nonzero(above | washer & (x[:, 1] > H.OUT - 1))[0]]))
     for n, r in solved.items():
         runs[n] = {**fea.stress(r, "y"), "lean_deg": lean(r)}
     worst = max(runs, key=lambda n: runs[n]["stress_MPa"])
     leans = max(r["lean_deg"] for n, r in runs.items() if not n.startswith("landing"))
-    pod = P.DUCT_MASS + sum(P.STANDINS["tilt-pod"][b][0] for b in ("motor_prop", "beam", "esc", "axle"))
+    pod = P.DUCT_MASS + sum(P.STANDINS["tilt-pod"][b][0] for b in ("motor_prop", "beam", "esc", "axle") if b in P.STANDINS["tilt-pod"])   # the shaft drive has no axle: its printed shaft is in the beam
     inertia = pod / 1000 * ((P.rotor_span / 2 - MID) / 1000) ** 2
     bend = (T * (P.rotor_span / 2 - MID) + P.LOADS["gyro_Nmm"]) / 1000
     d = evidence.write(a.out, "CAD/bicopter/boom/strength.py", stress_max_MPa=runs[worst]["stress_MPa"], layer_pull_max_MPa=max(r["layer_pull_MPa"] for r in runs.values()),
