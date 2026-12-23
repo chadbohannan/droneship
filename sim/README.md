@@ -26,6 +26,7 @@ Results appear in `results/bare_disk/`.
 |------|-----|
 | `run.py` | Run one case; with a target thrust, adjust the disk thrust while solving |
 | `flow3d.py` | Three-dimensional case: surfaces (STL) meshed with snappyHexMesh, run in parallel; the same disk, physics and force integration. One duct, or the half craft (`--craft`), or with `"full": true` in the surfaces' `surfaces.json` a domain with no symmetry plane, for a body that is not symmetric (one tilt pod, `bicopter/pod_foam.py`); its OpenFOAM runs go through the machine's scheduler (`report/jobs.py`) when one serves ([Workflow](docs/workflow.md#three-dimensional-cases)) |
+| `shed.py` | Vortex shedding from a strut's cross section: a 2D time-varying solve (`pimpleFoam`), its drag, side force, frequency and what it cost to run. Coarse by default: a smoke test, not a ranking. With `--film`, `figures` also draws two slowed clips, the start-up and the settled shedding, with the air's speed, its spin and the forces in step |
 | `average.py` | Continue a finished case at fixed thrust and average power and thrust |
 | `bench.py` | Time the pipeline on a machine |
 | `mesh.py` | Gmsh geometry and grading: structured for a bare disk, mixed with a duct |

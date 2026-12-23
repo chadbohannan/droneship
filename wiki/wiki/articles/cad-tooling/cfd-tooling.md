@@ -62,6 +62,17 @@ Use Foam-Agent as a reference for how to structure a repair loop rather than as 
 - [Visualization and Reporting](visualization-reporting.md) — rendering flow fields
 - [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md) — the existing OpenFOAM pipeline
 
+## Vortex Shedding From a Strut (2D, time-varying)
+
+`sim/shed.py` solves a 2D slice across a strut with `pimpleFoam` and k-omega SST. A first, deliberately rough set (`bicopter/tilt-pod/9`, 2026-12-23) proved the chain and priced it:
+
+- **Benchmark.** A square section at Reynolds 22,000: a direct simulation gives a mean drag coefficient of 2.09 and a Strouhal number of 0.137; a URANS solve 0.126. Ours gave 2.32 and 0.099 at 16 cells across, 2.19 and 0.113 at 32: moving the right way.
+- **Rounded shapes need boundary-layer cells.** With none, a symmetric rounded section and a teardrop settled with a steady side force (coefficients 0.29 and -0.97) that should be zero. Check the mean side force of a symmetric body first: drag alone looked plausible (0.47 and 0.38).
+- **Sharp sections need long runs.** Their cycles are uneven. Over about 10 cycles, zero crossings and a spectrum gave 0.099 and 0.155 for the same run.
+- **Cost.** About 1.5 core-seconds per million cell-steps on one core. Doubling the cells across took 6 times as long (2.6 times the cells, 2.3 times the steps).
+- **Show it moving, coloured by spin.** A still of air speed hides which side a vortex came from. Clips of vorticity (red anticlockwise, blue clockwise) above the forces, with a mark at the instant shown, make the link between a vortex and a side-force peak plain, and the start-up can be told from settled shedding. Keep the velocity near the section from every save (tens of MB), not the solver's own snapshots (about 1 GB).
+- **Package fault.** Any function object (`forceCoeffs` included) stops this Debian OpenFOAM 1912 with the `sha1` error, as `postProcess` does. Forces are integrated from saved fields instead.
+
 ## Sources
 - [OpenFOAM downloads (ESI)](https://www.openfoam.com/download/) — 2026-11-29
 - [ESI actuationDiskSource, v2606](https://doc.openfoam.com/2606/tools/processing/numerics/fvoptions/sources/rtm/actuationDisk) — 2026-11-29
@@ -73,3 +84,4 @@ Use Foam-Agent as a reference for how to structure a repair loop rather than as 
 - [gerlero/foamlib](https://github.com/gerlero/foamlib) — 2026-11-29
 - [su2code/SU2](https://github.com/su2code/SU2) — 2026-11-29
 - [su2-mcp on PyPI](https://pypi.org/project/su2-mcp/) — 2026-11-29
+- [Nudging-based data assimilation of the turbulent flow around a square cylinder (arXiv 2110.10651)](https://arxiv.org/pdf/2110.10651) — 2026-12-23

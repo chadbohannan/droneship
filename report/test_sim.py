@@ -15,6 +15,51 @@ from pathlib import Path
 SIM = Path(__file__).resolve().parents[1] / "sim/bicopter"
 
 
+class Shed(unittest.TestCase):
+    """shed.py's sections and the reading of its force history (sim/shed.py); no solver."""
+
+    def setUp(self):
+        sys.path.insert(0, str(SIM.parent))
+        self.addCleanup(sys.path.remove, str(SIM.parent))
+        import shed
+        self.shed = shed
+
+    def test_a_section_is_as_wide_and_deep_as_asked(self):
+        for kind, w, d, r in (("square", 7, 8, 0), ("round", 7, 8, 2.5), ("round", 7, 7, 3.5), ("teardrop", 7, 16, 0)):
+            pts = self.shed.section(kind, w, d, r, n=41)
+            xs, ys = zip(*pts)
+            self.assertAlmostEqual(max(xs) - min(xs), d, places=2, msg=kind)
+            self.assertAlmostEqual(max(ys) - min(ys), w, places=2, msg=kind)
+            area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1])) / 2
+            self.assertGreater(area, 0, f"{kind} runs clockwise")
+        with self.assertRaises(ValueError):
+            self.shed.section("round", 7, 8, 4)
+
+    def test_the_frequency_and_means_are_read_from_the_second_half(self):
+        import numpy as np
+        t = np.linspace(0, 0.05, 3001)
+        cl = np.where(t < 0.02, 9.0, 0.1 + 0.8 * np.sin(2 * np.pi * 400 * t))     # a start-up that must not count
+        d = self.shed.score(t, np.full_like(t, 2.1), cl, 0.007, 17)
+        self.assertAlmostEqual(d["shed_Hz"], 400, delta=1)
+        self.assertAlmostEqual(d["strouhal"], 400 * 0.007 / 17, places=3)
+        self.assertAlmostEqual(d["cd_mean"], 2.1, places=6)
+        self.assertAlmostEqual(d["cl_rms"], 0.8 / 2 ** 0.5, places=2)
+        self.assertAlmostEqual(d["cl_mean"], 0.1, places=2)
+        self.assertAlmostEqual(d["drag_N_per_m"], 2.1 * 0.5 * 1.225 * 17 ** 2 * 0.007, places=6)
+        self.assertIsNone(self.shed.score(t, cl, np.zeros_like(t), 0.007, 17)["shed_Hz"])   # no shedding, no frequency
+
+    def test_spin_is_twice_the_turning_rate(self):
+        """A row of unit cubes in air that turns like a wheel, u = (-3y, 3x), has a vorticity of 6 where every face is known."""
+        import numpy as np
+        from types import SimpleNamespace as N
+        at = np.array([[x, y, 0.0] for y in range(3) for x in range(3)], float)
+        faces = [(i, i + 1, (1, 0, 0)) for i in range(9) if i % 3 < 2] + [(i, i + 3, (0, 1, 0)) for i in range(6)]
+        M = N(owner=np.array([a for a, _, _ in faces]), neighbour=np.array([b for _, b, _ in faces]), area=np.array([c for _, _, c in faces], float),
+              volume=np.ones(9), patch=lambda name: slice(0, 0))
+        U = np.stack([-3 * at[:, 1], 3 * at[:, 0], 0 * at[:, 0]], axis=1)
+        self.assertAlmostEqual(self.shed.spin(M, U)[4], 6)
+
+
 class Backend(unittest.TestCase):
     """backend.py answers each of SITL's frames once: a second answer would leave SITL reading every later message a step late."""
 
