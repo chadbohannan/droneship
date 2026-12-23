@@ -17,6 +17,7 @@
 """
 import html
 import json
+import re
 import mimetypes
 import threading
 import time
@@ -189,7 +190,7 @@ NAV_JS = """<script>
   const poll = async () => {
     try {
       const n = (await (await fetch("/jobs.json", {cache: "no-store"})).json()).jobs.filter(j => !j.parent).length;
-      jobs.classList.toggle("busy", n > 0); jobs.querySelector("i").textContent = n ? n : "";
+      jobs.classList.toggle("busy", n > 0);
     } catch { jobs.classList.remove("busy"); }
   };
   if (jobs) { poll(); setInterval(poll, 5000); }
@@ -199,11 +200,11 @@ NAV_JS = """<script>
 
 def nav(crumbs, actions=""):
     """Sticky top bar on every page: breadcrumb links [(label, href or None)], action links, a box that goes to an address
-    (PROJECT/PART/N), and the jobs page with how many plans run now."""
+    (PROJECT/PART/N), and the jobs page, highlighted while work runs."""
     c = " / ".join(f'<a href="{h}">{html.escape(t)}</a>' if h else f"<b>{html.escape(t)}</b>" for t, h in crumbs)
     return (f'<nav class="bar"><span class="crumbs">{c}</span>{actions}'
             '<form class="go"><input name="q" placeholder="go to project/part/n" aria-label="go to an address"></form>'
-            f'<a class="act jobs" href="/jobs" title="plans running">jobs <i></i></a></nav>{NAV_JS}')
+            f'<a class="act jobs" href="/jobs" title="the machine\'s jobs; highlighted while any run">jobs</a></nav>{NAV_JS}')
 
 
 def page(title, body, cls=""):
@@ -598,36 +599,54 @@ def outcome(d):
     return d["state"] if d["state"] != "done" or d["lease"] else f"exit {d['returncode']}"
 
 
+KIND_POOL = {k: v[0] for k, v in scheduler.KINDS.items()}
 def jobs_page(listing):
     """The scheduler's view: how full each pool is, the live jobs as a tree (plan, its steps, the work under each), the latest done."""
     esc, now = html.escape, time.time()
     used, size = listing["busy"], listing["pools"]
-    meters = "".join(f'<span class="meter"><b>{esc(k)}</b> {used[k]:g} / {size[k]:g}<i style="width:{100 * min(1, used[k] / size[k]):.0f}%"></i></span>'
-                     for k in ("cores", "steps", "plans"))
-    meters += (f'<span class="meter"><b>memory</b> {listing["busy_memory_gb"]:.1f} / {listing["memory_gb"]:.0f} GB'
-               f'<i style="width:{100 * min(1, listing["busy_memory_gb"] / listing["memory_gb"]):.0f}%"></i></span>')
+    meters = (f'<span class="meter" title="cores held by solves, CAD runs, flight lanes and leases; plans and steps mostly wait on these and '
+              f'are not counted in them"><b>cores</b> {used["cores"]:g} / {size["cores"]:g}<i style="width:{100 * min(1, used["cores"] / size["cores"]):.0f}%"></i></span>')
+    a, n = used.get("plans", 0), size.get("plans", 0)
+    if n:
+        meters += (f'<span class="meter" title="Plans: tool commands that each run an iteration\'s whole plan (tool run, try, faults, ranges, '
+                   f'impact), running now out of the {n:g} that may run at once; more wait in the queue. A plan\'s steps, and the solves, CAD runs '
+                   f'and flight lanes they start, are counted in cores, not here."><b>plans</b> {a:g} / {n:g}'
+                   f'<i style="width:{100 * min(1, a / n):.0f}%"></i></span>')
+    mem = listing.get("used_memory_gb")
+    if mem is not None:
+        meters += (f'<span class="meter" title="memory the running jobs use now (their systemd scopes); '
+                   f'{listing["busy_memory_gb"]:.1f} GB of it was reserved by the solves that declare their need">'
+                   f'<b>memory</b> {mem:.1f} / {listing["memory_gb"]:.0f} GB<i style="width:{100 * min(1, mem / listing["memory_gb"]):.0f}%"></i></span>')
     live = {j["id"]: j for j in listing["jobs"]}
     kids = {}
     for j in live.values():
         kids.setdefault(j["parent"] if j["parent"] in live else None, []).append(j)
 
+    def held(j):
+        """Cores a job holds: none for plans and steps, which have pools of their own and mostly wait on the solves they ask for."""
+        return f'{j["cores"]:g}' if KIND_POOL.get(j["kind"], "cores") == "cores" else '<span class="na" title="not counted in cores">–</span>'
+
+    def mem(j):
+        u = j.get("mem_used_gb")
+        return "" if u is None else f"{u * 1024:.0f} MB" if u < 1 else f"{u:.1f} GB"
+
     def row(j, depth):
         t = now - (j["started"] or j["submitted"])
         state = "granted" if j["lease"] and j["state"] == "running" else j["state"]
         return (f'<tr class="{esc(state)}"><td>{j["id"]}</td><td><span class="kind {esc(j["kind"])}">{esc(j["kind"])}</span></td>'
-                f'<td>{esc(state)}</td><td>{j["cores"]:g}</td><td>{clock(t)}</td>'
+                f'<td>{esc(state)}</td><td>{held(j)}</td><td>{mem(j)}</td><td>{clock(t)}</td>'
                 f'<td style="padding-left:{8 + 18 * depth}px"><code>{esc(j["what"])}</code></td>'
                 f'<td><button data-cancel="{j["id"]}">cancel</button></td></tr>')
 
     def walk(parent, depth):
         return "".join(row(j, depth) + walk(j["id"], depth + 1) for j in sorted(kids.get(parent, []), key=lambda j: j["id"]))
-    head = "<tr><th>id</th><th>kind</th><th>state</th><th>cores</th><th>time</th><th>what</th><th></th></tr>"
+    head = "<tr><th>id</th><th>kind</th><th>state</th><th>cores</th><th>memory</th><th>time</th><th>what</th><th></th></tr>"
     body = walk(None, 0)
     table = f'<table class="jobs">{head}{body}</table>' if body else '<p class="empty">Nothing is running or waiting.</p>'
     done = "".join(f'<tr class="{"bad" if (d["returncode"] or d["state"] == "cancelled" or d["timed_out"]) and not d["lease"] else ""}">'
                    f'<td>{d["id"]}</td><td><span class="kind {esc(d["kind"])}">{esc(d["kind"])}</span></td>'
                    f'<td>{outcome(d)}</td>'
-                   f'<td>{d["cores"]:g}</td><td>{clock((d["ended"] or now) - (d["started"] or d["submitted"]))}</td>'
+                   f'<td>{held(d)}</td><td></td><td>{clock((d["ended"] or now) - (d["started"] or d["submitted"]))}</td>'
                    f'<td><code>{esc(d["what"])}</code></td><td></td></tr>' for d in reversed(listing["done"][-30:]))
     scopes = "each job in its own systemd scope" if listing["scopes"] else "no systemd scopes: jobs run in process groups"
     return page("Jobs", nav([("store", "/"), ("jobs", None)], '<span class="live on">live</span>') +

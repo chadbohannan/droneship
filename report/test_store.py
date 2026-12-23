@@ -415,6 +415,18 @@ class Loop(unittest.TestCase):
         self.assertTrue(store.frozen(self.db, j2))                                # the assembly's lock fixes the set
         self.assertEqual(self.roles(j2)[store.address(p2)], "child")
 
+    def test_a_sibling_reopened_against_a_locked_one_leaves_it_finished(self):
+        self.tree({"airframe": ["joint", "gear"]})
+        frame = self.new()
+        a = store.address(frame)
+        j1, g1 = self.new(part="joint", made_for=a), self.new(part="gear", made_for=a)
+        self.finish(g1)                                                           # locked against j1
+        newer = lambda it: [w for w in store.warnings(self.db, store.find(self.db, store.address(it))) if store.category(w) == "newer_part"]  # noqa: E731
+        self.assertEqual(newer(g1), [])
+        j2 = self.new(part="joint", made_for=a)                                   # j1 reopened, built against g1
+        self.assertEqual(self.roles(j2)[store.address(g1)], "context")
+        self.assertEqual(newer(g1), [])                                           # one set: g1 cannot pin j2 back (a cycle)
+
     def test_attaching_is_refused_where_it_cannot_apply(self):
         self.tree({"airframe": ["joint", "gear"], "joint": ["pod"]})
         frame, other = self.new(), self.new()
@@ -475,6 +487,11 @@ class Loop(unittest.TestCase):
         self.assertEqual(p["missing"]["criteria_unlocked"], 1)
         self.assertEqual(sum(p["missing"].values()), p["need"] - p["have"])
         self.assertEqual(store.missing_clause("summary", 4), "4 summary fields")
+
+    def test_the_jobs_page_counts_plans_against_their_limit(self):
+        page = web.jobs_page({"busy": {"cores": 1, "plans": 2}, "pools": {"cores": 12, "plans": 4}, "jobs": [], "done": [], "scopes": True})
+        self.assertIn("<b>plans</b> 2 / 4", page)
+        self.assertIn("Plans: tool commands", page)                               # what a plan is, on hover
 
     def test_every_warning_has_a_category_with_an_audience_and_a_clause(self):
         import ast
@@ -1937,6 +1954,14 @@ class Scheduling(unittest.TestCase):
                 text = r.read().decode()
             self.assertIn(f'data-cancel="{plan.id}"', text)
             self.assertIn("padding-left:26px\"><code>sleep 30</code>", text)      # one level under its plan
+            self.assertIn(f'<td>{plan.id}</td><td><span class="kind plan">plan</span></td><td>running</td><td><span class="na"', text)   # a plan holds no cores
+            self.assertNotIn("<b>steps</b>", text)
+            listing = sch.list()
+            used = next(j for j in listing["jobs"] if j["id"] == solve.id)["mem_used_gb"]
+            self.assertTrue(used is not None and 0 < used < 1, used)               # measured, not declared (sleep declares none)
+            self.assertIn("<b>memory</b>", text)
+            self.assertIn("<b>plans</b>", text)
+            self.assertIn('href="/jobs" title="the machine', text)                  # the jobs button carries no count
             env = {**os.environ, "DRONESHIP_JOBS": ""}
             listed = subprocess.run([sys.executable, str(Path(here) / "tool"), "jobs"], env=env, capture_output=True, text=True).stdout
             self.assertRegex(listed, rf"\n\s*{solve.id} solve\s+running .*  sleep 30")

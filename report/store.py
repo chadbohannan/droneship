@@ -1239,6 +1239,11 @@ def for_agent(note):
     return any(m in note for m in AGENT)
 
 
+def _pins(db, a, b):
+    """True when iteration `a` records using `b`, in any role."""
+    return db.execute("SELECT 1 FROM dependency WHERE iteration_id=? AND on_id=?", (a["id"], b["id"])).fetchone() is not None
+
+
 @audited
 def warnings(db, it):
     """What a reviewer should know but that does not block a report."""
@@ -1248,6 +1253,8 @@ def warnings(db, it):
         used = {d["iteration"] for d in dependencies(db, it)}
         for d in dependencies(db, it):
             p, q, n = d["iteration"].split("/")
+            if d["role"] == "context" and (m := newest(db, p, q)) and _pins(db, find(db, f"{p}/{q}/{m}"), it):
+                continue    # the newer sibling is built against this one: the two were made as one set, for one assembly
             if (m := newest(db, p, q)) and m > int(n) and f"{p}/{q}/{m}" not in used:
                 out.append(Note("newer_part", f"depends on {d['iteration']}, but {p}/{q}/{m} is newer: `tool dep add {address(it)} {p}/{q}/{m}` if the design uses it"))
     fine = {}  # requirements that pass and whose absence is explained, by reason

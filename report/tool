@@ -795,8 +795,9 @@ def cmd_jobs(a):
     if not jobs.server():
         sys.exit("no scheduler: DRONESHIP_JOBS=local, or no store server could start")
     listing = jobs.call("list")
-    print("  ".join(f"{k} {listing['busy'][k]:g}/{listing['pools'][k]:g}" for k in ("cores", "steps", "plans"))
-          + f"  memory {listing['busy_memory_gb']:.1f}/{listing['memory_gb']:.0f} GB" + ("" if listing["scopes"] else "  (no systemd scopes)"))
+    mem = listing.get("used_memory_gb")
+    print(f"cores {listing['busy']['cores']:g}/{listing['pools']['cores']:g}"
+          + (f"  memory {mem:.1f}/{listing['memory_gb']:.0f} GB in use" if mem is not None else "") + ("" if listing["scopes"] else "  (no systemd scopes)"))
     live = {j["id"]: j for j in listing["jobs"]}
     kids = {}
     for j in live.values():
@@ -806,10 +807,11 @@ def cmd_jobs(a):
     def walk(parent, depth):
         for j in sorted(kids.get(parent, []), key=lambda j: j["id"]):
             state = "granted" if j["lease"] and j["state"] == "running" else j["state"]
-            print(f"{j['id']:>5} {j['kind']:8} {state:8} {j['cores']:>4g} {web.clock(now - (j['started'] or j['submitted'])):>7}  {'  ' * depth}{j['what']}")
+            held = f"{j['cores']:g}" if web.KIND_POOL.get(j["kind"], "cores") == "cores" else "-"
+            print(f"{j['id']:>5} {j['kind']:8} {state:8} {held:>5} {web.clock(now - (j['started'] or j['submitted'])):>7}  {'  ' * depth}{j['what']}")
             walk(j["id"], depth + 1)
     if live:
-        print(f"{'id':>5} {'kind':8} {'state':8} {'cores':>4} {'time':>7}  what")
+        print(f"{'id':>5} {'kind':8} {'state':8} {'cores':>5} {'time':>7}  what")
         walk(None, 0)
     else:
         print("nothing is running or waiting")

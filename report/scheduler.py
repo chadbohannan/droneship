@@ -65,6 +65,30 @@ def die_with_launcher():
     ctypes.CDLL(None, use_errno=True).prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
 
 
+def memory_used(pid, unit=None):
+    """GB of memory a job uses now: its systemd scope's memory.current (the job and everything it started), else the resident
+    memory of its process group; None when neither can be read."""
+    try:
+        cg = Path(f"/proc/{pid}/cgroup").read_text().strip().split("::", 1)[-1]
+        if unit and cg.rsplit("/", 1)[-1] == unit + ".scope":    # the job's own scope, never one it merely runs inside
+            return int((Path("/sys/fs/cgroup") / cg.lstrip("/") / "memory.current").read_text()) / 2 ** 30
+    except (OSError, ValueError):
+        pass
+    total, page = 0, os.sysconf("SC_PAGE_SIZE")
+    try:
+        pgid = os.getpgid(pid)
+    except OSError:
+        return None
+    for d in Path("/proc").iterdir():
+        if d.name.isdigit():
+            try:
+                if os.getpgid(int(d.name)) == pgid:
+                    total += int((d / "statm").read_text().split()[1]) * page
+            except (OSError, ValueError):
+                pass
+    return total / 2 ** 30
+
+
 class Job:
     def __init__(self, n, req, lease):
         self.id, self.lease, self.kind = n, lease, req.get("kind", "batch" if lease else "solve")
@@ -174,8 +198,14 @@ class Scheduler:
     def list(self):
         with self.cv:
             live = [j.view() for j in sorted(self.jobs.values(), key=lambda j: j.id)]
+            pids = {j.id: (j.proc.pid, self.unit(j) if self.scopes else None) for j in self.jobs.values() if j.state == "running" and j.proc}
+        used = {n: memory_used(pid, unit) for n, (pid, unit) in pids.items()}   # read outside the lock: it touches /proc and /sys
+        for v in live:
+            v["mem_used_gb"] = used.get(v["id"])
+        with self.cv:
             return {"cores": self.cores, "memory_gb": self.memory, "scopes": self.scopes, "pools": self.size,
                     "busy": {k: self.busy(k)[0] for k in self.size}, "busy_cores": self.busy()[0], "busy_memory_gb": self.busy()[1],
+                    "used_memory_gb": sum(u for u in used.values() if u) if any(u is not None for u in used.values()) else None,
                     "jobs": live, "done": [d.view() for d in self.done[-50:]]}
 
     # ------------------------------------------------------------------ scheduling (hold self.cv)
