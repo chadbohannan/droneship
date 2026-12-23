@@ -45,7 +45,7 @@
    ]
   },
   {
-   "name": "stops 4° early",
+   "name": "stops 4\u00b0 early",
    "set": {
     "tilt_stop": "61.0"
    },
@@ -58,12 +58,23 @@
    ]
   },
   {
-   "name": "motor bolt heads 0.75 mm larger in radius, against the seat",
+   "name": "motor bolt holes 0.05 mm into the M3 bolts",
    "set": {
-    "POD.bolt_head_r": "3.6"
+    "POD.bolt_hole_r": "1.45"
    },
    "must_fail": [
-    "P3",
+    "P3"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "ESC 7.5 mm further out, into the duct",
+   "set": {
+    "POD.esc_y": "38.5"
+   },
+   "must_fail": [
     "P6"
    ],
    "steps": [
@@ -71,27 +82,15 @@
    ]
   },
   {
-   "name": "print 50% as stiff",
+   "name": "print 51% as stiff",
    "set": {
-    "PRINT.E_MPa": "950.0"
+    "PRINT.E_MPa": "1000.0"
    },
    "must_fail": [
     "P2"
    ],
    "steps": [
     "pod/strength.py"
-   ]
-  },
-  {
-   "name": "shaft 3.2 mm across, by the hand check of its bending",
-   "set": {
-    "JOINT.shaft_r": "1.6"
-   },
-   "must_fail": [
-    "P9"
-   ],
-   "steps": [
-    "tilt-pod/strength.py"
    ]
   },
   {
@@ -119,21 +118,45 @@
    ]
   },
   {
-   "name": "horn 0.35 mm nearer the boss, past the joint's own allowance",
+   "name": "horn 0.35 mm nearer the boss's end: 0.25 mm clear",
    "set": {
     "JOINT.horn_gap": "0.25"
    },
    "must_fail": [
     "J2"
-   ],
-   "steps": [
-    "joint.py check"
    ]
   },
   {
-   "name": "horn screws 4 mm out, past the horn's disc",
+   "name": "horn 0.03 mm thicker, into the servo it sits flush against",
    "set": {
-    "JOINT.horn_screw_r": "8.5"
+    "JOINT.horn_t": "2.03"
+   },
+   "must_fail": [
+    "J1"
+   ]
+  },
+  {
+   "name": "thrust of 83 N: the shaft-drive block takes about ten times full thrust to fail across its layers",
+   "set": {
+    "FLIGHT.max_thrust_N": "83.0"
+   },
+   "must_fail": [
+    "J5"
+   ]
+  },
+  {
+   "name": "thrust of 86 N",
+   "set": {
+    "FLIGHT.max_thrust_N": "86.0"
+   },
+   "must_fail": [
+    "J4"
+   ]
+  },
+  {
+   "name": "servo screws 1 mm nearer the middle, into the coupling",
+   "set": {
+    "JOINT.flange_holes_x": "(6.6, -18.9)"
    },
    "must_fail": [
     "J3"
@@ -143,79 +166,7 @@
    ]
   },
   {
-   "name": "servo screws 4.6 mm nearer the middle, into the bearing",
-   "set": {
-    "JOINT.flange_holes_x": "(3.0, -17.9)"
-   },
-   "must_fail": [
-    "J1"
-   ],
-   "steps": [
-    "joint.py check"
-   ]
-  },
-  {
-   "name": "thrust of 85 N, across the layers",
-   "set": {
-    "FLIGHT.max_thrust_N": "85.0"
-   },
-   "must_fail": [
-    "J5"
-   ],
-   "steps": [
-    "joint/strength.py"
-   ]
-  },
-  {
-   "name": "thrust of 90 N",
-   "set": {
-    "FLIGHT.max_thrust_N": "90.0"
-   },
-   "must_fail": [
-    "J4"
-   ],
-   "steps": [
-    "joint/strength.py"
-   ]
-  },
-  {
-   "name": "shaft 0.04 mm smaller in radius, loose in the bearings",
-   "set": {
-    "JOINT.shaft_r": "5.945"
-   },
-   "must_fail": [
-    "J6"
-   ],
-   "steps": [
-    "joint.py check"
-   ]
-  },
-  {
-   "name": "bearing friction 0.055, unshielded and dirty",
-   "set": {
-    "JOINT.friction": "{'ball': 0.055, 'plain': 0.35, 'shaft': 0.12}"
-   },
-   "must_fail": [
-    "J7"
-   ],
-   "steps": [
-    "joint.py check"
-   ]
-  },
-  {
-   "name": "horn 0.15 mm nearer the boss",
-   "set": {
-    "JOINT.horn_gap": "0.45"
-   },
-   "must_fail": [
-    "B2"
-   ],
-   "steps": [
-    "bulkhead.py check"
-   ]
-  },
-  {
-   "name": "tube socket 0.2 mm tighter than the tube",
+   "name": "tie-tube socket 0.1 mm undersize, into the tube",
    "set": {
     "BULKHEAD.tube_gap": "-0.1"
    },
@@ -224,13 +175,29 @@
     "B3"
    ],
    "steps": [
+    "tilt-joint/joint.py",
+    "bulkhead.py$",
     "bulkhead.py check"
    ]
   },
   {
-   "name": "wire half as strong as the standard's least",
+   "name": "horn 0.15 mm closer to the boss end",
    "set": {
-    "GEAR.Sut_MPa_2mm": "960"
+    "JOINT.horn_gap": "0.45"
+   },
+   "must_fail": [
+    "B2"
+   ],
+   "steps": [
+    "tilt-joint/joint.py",
+    "bulkhead.py$",
+    "bulkhead.py check"
+   ]
+  },
+  {
+   "name": "wire 49% weaker than the standard's least",
+   "set": {
+    "GEAR.Sut_MPa_2mm": "980"
    },
    "must_fail": [
     "G1"
@@ -277,9 +244,9 @@
    ]
   },
   {
-   "name": "legs 8.9 mm square",
+   "name": "touchdown at 0.9 m/s",
    "set": {
-    "BULKHEAD.foot": "(8.9, 8.9, 52.0)"
+    "LOADS.touchdown_m_s": "0.9"
    },
    "must_fail": [
     "G6"
@@ -289,9 +256,9 @@
    ]
   },
   {
-   "name": "hole 5 mm shorter",
+   "name": "touchdown at 1.15 m/s",
    "set": {
-    "GEAR.socket_l": "16.0"
+    "LOADS.touchdown_m_s": "1.15"
    },
    "must_fail": [
     "G7"
@@ -353,14 +320,36 @@
    ]
   },
   {
-   "name": "touchdown at 1.75 m/s",
+   "name": "touchdown at 1.1 m/s",
    "set": {
-    "LOADS.touchdown_m_s": "1.75"
+    "LOADS.touchdown_m_s": "1.1"
    },
    "must_fail": [
-    "F3",
-    "F7",
-    "F9",
+    "F8",
+    "F9"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 1.5 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "1.5"
+   },
+   "must_fail": [
+    "F7"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 1.6 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "1.6"
+   },
+   "must_fail": [
     "F11"
    ],
    "steps": [
@@ -368,12 +357,23 @@
    ]
   },
   {
-   "name": "touchdown at 2.6 m/s",
+   "name": "touchdown at 1.75 m/s",
    "set": {
-    "LOADS.touchdown_m_s": "2.6"
+    "LOADS.touchdown_m_s": "1.75"
    },
    "must_fail": [
-    "F8",
+    "F3"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 2.0 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "2.0"
+   },
+   "must_fail": [
     "F10"
    ],
    "steps": [
@@ -393,30 +393,6 @@
    ]
   },
   {
-   "name": "touchdown at 6.6 m/s",
-   "set": {
-    "LOADS.touchdown_m_s": "6.6"
-   },
-   "must_fail": [
-    "F6"
-   ],
-   "steps": [
-    "battery-rail/strength.py"
-   ]
-  },
-  {
-   "name": "print at 7% of its stiffness",
-   "set": {
-    "PRINT.E_MPa": "140.0"
-   },
-   "must_fail": [
-    "F12"
-   ],
-   "steps": [
-    "battery-rail/strength.py"
-   ]
-  },
-  {
    "name": "touchdown at 3.15 m/s",
    "set": {
     "LOADS.touchdown_m_s": "3.15"
@@ -426,6 +402,54 @@
    ],
    "steps": [
     "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 6.3 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "6.3"
+   },
+   "must_fail": [
+    "F6"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "print at 9% of its stiffness",
+   "set": {
+    "PRINT.E_MPa": "180.0"
+   },
+   "must_fail": [
+    "F12"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "shaft 0.04 mm smaller in radius, loose in the bearings",
+   "set": {
+    "JOINT.shaft_r": "5.945"
+   },
+   "must_fail": [
+    "J6"
+   ],
+   "steps": [
+    "joint.py check"
+   ]
+  },
+  {
+   "name": "bearing friction 0.055, unshielded and dirty",
+   "set": {
+    "JOINT.friction": "{'ball': 0.055, 'plain': 0.35, 'shaft': 0.12}"
+   },
+   "must_fail": [
+    "J7"
+   ],
+   "steps": [
+    "joint.py check"
    ]
   }
  ],

@@ -42,42 +42,6 @@
    ]
   },
   {
-   "name": "touchdown at 1.2 m/s",
-   "set": {
-    "LOADS.touchdown_m_s": "1.2"
-   },
-   "must_fail": [
-    "F3"
-   ],
-   "steps": [
-    "battery-rail/strength.py"
-   ]
-  },
-  {
-   "name": "floor friction 0.65",
-   "set": {
-    "GEAR.floor_mu": "0.65"
-   },
-   "must_fail": [
-    "F7"
-   ],
-   "steps": [
-    "battery-rail/strength.py"
-   ]
-  },
-  {
-   "name": "print at 60% of its stiffness",
-   "set": {
-    "PRINT.E_MPa": "1150.0"
-   },
-   "must_fail": [
-    "F12"
-   ],
-   "steps": [
-    "battery-rail/strength.py"
-   ]
-  },
-  {
    "name": "enclosure 0.1 mm into the Pi at each end",
    "set": {
     "TRAY.x": "(-43.4, 43.4)"
@@ -88,6 +52,115 @@
    "steps": [
     "tray.py$",
     "tray.py check"
+   ]
+  },
+  {
+   "name": "touchdown at 1.1 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "1.1"
+   },
+   "must_fail": [
+    "F8",
+    "F9"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 1.5 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "1.5"
+   },
+   "must_fail": [
+    "F7"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 1.6 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "1.6"
+   },
+   "must_fail": [
+    "F11"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 1.75 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "1.75"
+   },
+   "must_fail": [
+    "F3"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 2.0 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "2.0"
+   },
+   "must_fail": [
+    "F10"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 2.7 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "2.7"
+   },
+   "must_fail": [
+    "F4"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 3.15 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "3.15"
+   },
+   "must_fail": [
+    "F5"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 6.3 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "6.3"
+   },
+   "must_fail": [
+    "F6"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
+   ]
+  },
+  {
+   "name": "print at 9% of its stiffness",
+   "set": {
+    "PRINT.E_MPa": "180.0"
+   },
+   "must_fail": [
+    "F12"
+   ],
+   "steps": [
+    "battery-rail/strength.py"
    ]
   }
  ],

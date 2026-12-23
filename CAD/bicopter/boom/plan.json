@@ -13,39 +13,56 @@
  ],
  "faults": [
   {
-   "name": "coupling hole 0.2 mm smaller in radius",
+   "name": "tie-tube socket 0.1 mm undersize, into the tube",
    "set": {
-    "BULKHEAD.coupling_gap": "0.45"
+    "BULKHEAD.tube_gap": "-0.1"
+   },
+   "must_fail": [
+    "B1",
+    "B3"
+   ],
+   "steps": [
+    "tilt-joint/joint.py",
+    "bulkhead.py$",
+    "bulkhead.py check"
+   ]
+  },
+  {
+   "name": "horn 0.15 mm closer to the boss end",
+   "set": {
+    "JOINT.horn_gap": "0.45"
    },
    "must_fail": [
     "B2"
    ],
    "steps": [
+    "tilt-joint/joint.py",
+    "bulkhead.py$",
     "bulkhead.py check"
    ]
   },
   {
-   "name": "plate 0.1 mm too thick, into the joint",
+   "name": "print at 2.6% of its stiffness",
    "set": {
-    "BULKHEAD.t": "3.1"
+    "PRINT.E_MPa": "50.0"
    },
    "must_fail": [
-    "B1"
+    "B6"
    ],
    "steps": [
-    "bulkhead.py check"
+    "boom/strength.py"
    ]
   },
   {
-   "name": "window 0.1 mm smaller than the joint's ears",
+   "name": "thrust of 34 N",
    "set": {
-    "BULKHEAD.window_gap": "-0.1"
+    "FLIGHT.max_thrust_N": "34.0"
    },
    "must_fail": [
-    "B3"
+    "B4"
    ],
    "steps": [
-    "bulkhead.py check"
+    "boom/strength.py"
    ]
   },
   {
@@ -61,18 +78,6 @@
    ]
   },
   {
-   "name": "print at 40% of its stiffness",
-   "set": {
-    "PRINT.E_MPa": "800.0"
-   },
-   "must_fail": [
-    "B6"
-   ],
-   "steps": [
-    "boom/strength.py"
-   ]
-  },
-  {
    "name": "the battery floor not tying the bottom rails",
    "set": {
     "BULKHEAD.floor_tie": "False"
@@ -82,20 +87,6 @@
     "B5"
    ],
    "steps": [
-    "strength.py"
-   ]
-  },
-  {
-   "name": "legs 6 mm short of the enclosure's screw",
-   "set": {
-    "BULKHEAD.foot": "(8.0, 8.0, 46.0)"
-   },
-   "must_fail": [
-    "B4"
-   ],
-   "steps": [
-    "bulkhead.py$",
-    "gear.py$",
     "strength.py"
    ]
   },

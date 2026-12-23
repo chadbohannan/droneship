@@ -147,15 +147,17 @@ BULKHEAD = {
 # side and a boss at each of the bulkheads' screws (BULKHEAD tray_holes), where heat-set M2 inserts take the screws driven from outside.
 # The sides stop side_gap short of the bulkheads, so that only the bosses bear on them. The Pi stands on four printed standoffs.
 TRAY = {
-    "x": (-45.0, 45.0), "floor_top": -50.0, "floor_t": 1.5, "wall_t": 1.0, "top": -20.0,   # the walls end at the rails;
-    # the floor 1.5 mm: at 1 mm it bent at its corners and bays on landing (battery-rail/6)
+    "x": (-45.0, 45.0), "floor_top": -50.0, "floor_t": 1.0, "wall_t": 0.8, "top": -20.0,   # the walls end at the rails;
+    # the floor 1.0 mm again (tray/8): battery-rail/6's corner bending at 1 mm came before boss_to_wall; with it, 8 MPa of 17
+    # walls 0.8 mm, two lines of a 0.4 mm nozzle (tray/8, for the 12 g budget)
     # width (y), height (z) and height of the centre of the rail along each side. It carries the upper bosses' sideways load to the
-    # walls by bending flat, so it is wide in y, up to the Pi's side (tray/6: 3 x 4 mm gave 31.1 Hz, 8 x 2 mm 32.7 Hz)
-    "rail": (8.0, 2.0, -21.0),
+    # walls by bending flat, so it is wide in y, up to the Pi's side (tray/6: 3 x 4 mm gave 31.1 Hz, 8 x 2 mm 32.7 Hz;
+    # tray/8: 4.5 x 2 mm, 67 Hz once the bulkheads carry the frame; 4 x 2 mm would not mesh)
+    "rail": (4.5, 2.0, -21.0),
     "brace": False,                     # diagonals in each side, from the upper bosses down to the floor's corners
     "corner_pad": (32.0, 22.0, 0.0),   # from |x|, from |y|, thickness of a pad under each corner (battery-rail/6 tried 1 mm; the thicker floor does more)
     "boss_to_wall": True,   # battery-rail/6: the lower bosses, alone on the 1 mm floor, reached 21 MPa where the legs' moment comes in
-    "boss_r": 4.2, "boss_l": 6.0, "insert_r": 1.6, "insert_l": 5.0, "side_gap": 0.2,
+    "boss_r": 4.2, "boss_l": 5.5, "insert_r": 1.6, "insert_l": 5.0, "side_gap": 0.2,   # boss 0.5 mm longer than the insert: a blind hole (tray/8)
     "standoff_r": 2.5, "pilot_r": 1.1,
     # [(x range, y range)] cut from the floor: its middle, under the wiring, which is strapped across it. Bays beside it (tray/6) and
     # forward of the Pi's standoffs put 20-27 MPa at their corners once the floor's landing loads were in the model (battery-rail/6)

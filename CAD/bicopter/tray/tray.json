@@ -5,11 +5,11 @@
    "center": [
     0.0,
     0.0,
-    -50.75
+    -50.5
    ],
    "length": 90.0,
    "width": 75.6,
-   "height": 1.5,
+   "height": 1.0,
    "body_name": "tray"
   }
  },
@@ -17,13 +17,13 @@
   "command": "solid.box",
   "params": {
    "center": [
-    -44.5,
+    -44.6,
     0.0,
-    -35.75
+    -35.5
    ],
-   "length": 1.0,
+   "length": 0.7999999999999972,
    "width": 75.6,
-   "height": 31.5,
+   "height": 31.0,
    "targets": [
     "tray"
    ],
@@ -34,13 +34,13 @@
   "command": "solid.box",
   "params": {
    "center": [
-    44.5,
+    44.6,
     0.0,
-    -35.75
+    -35.5
    ],
-   "length": 1.0,
+   "length": 0.7999999999999972,
    "width": 75.6,
-   "height": 31.5,
+   "height": 31.0,
    "targets": [
     "tray"
    ],
@@ -52,11 +52,11 @@
   "params": {
    "center": [
     0.0,
-    -33.8,
+    -35.55,
     -21.0
    ],
    "length": 90.0,
-   "width": 8.0,
+   "width": 4.5,
    "height": 2.0,
    "targets": [
     "tray"
@@ -69,11 +69,11 @@
   "params": {
    "center": [
     0.0,
-    33.8,
+    35.55,
     -21.0
    ],
    "length": 90.0,
-   "width": 8.0,
+   "width": 4.5,
    "height": 2.0,
    "targets": [
     "tray"
@@ -91,7 +91,7 @@
    ],
    "axis": "Y",
    "radius": 4.2,
-   "height": 6.0,
+   "height": 5.5,
    "targets": [
     "tray"
    ],
@@ -103,12 +103,12 @@
   "params": {
    "base": [
     -25.0,
-    32.0,
+    32.5,
     -21.0
    ],
    "axis": "Y",
    "radius": 4.2,
-   "height": 6.0,
+   "height": 5.5,
    "targets": [
     "tray"
    ],
@@ -125,7 +125,7 @@
    ],
    "axis": "Y",
    "radius": 4.2,
-   "height": 6.0,
+   "height": 5.5,
    "targets": [
     "tray"
    ],
@@ -137,12 +137,12 @@
   "params": {
    "base": [
     15.5,
-    32.0,
+    32.5,
     -21.0
    ],
    "axis": "Y",
    "radius": 4.2,
-   "height": 6.0,
+   "height": 5.5,
    "targets": [
     "tray"
    ],
@@ -159,7 +159,7 @@
    ],
    "axis": "Y",
    "radius": 4.2,
-   "height": 6.0,
+   "height": 5.5,
    "targets": [
     "tray"
    ],
@@ -171,12 +171,12 @@
   "params": {
    "base": [
     -40.0,
-    32.0,
+    32.5,
     -47.0
    ],
    "axis": "Y",
    "radius": 4.2,
-   "height": 6.0,
+   "height": 5.5,
    "targets": [
     "tray"
    ],
@@ -193,7 +193,7 @@
    ],
    "axis": "Y",
    "radius": 4.2,
-   "height": 6.0,
+   "height": 5.5,
    "targets": [
     "tray"
    ],
@@ -205,12 +205,12 @@
   "params": {
    "base": [
     40.0,
-    32.0,
+    32.5,
     -47.0
    ],
    "axis": "Y",
    "radius": 4.2,
-   "height": 6.0,
+   "height": 5.5,
    "targets": [
     "tray"
    ],
@@ -221,12 +221,12 @@
   "command": "solid.box",
   "params": {
    "center": [
-    -39.905,
-    -34.9,
+    -40.004999999999995,
+    -35.15,
     -46.65
    ],
-   "length": 8.21,
-   "width": 5.799999999999997,
+   "length": 8.410000000000004,
+   "width": 5.299999999999997,
    "height": 7.700000000000003,
    "targets": [
     "tray"
@@ -238,12 +238,12 @@
   "command": "solid.box",
   "params": {
    "center": [
-    -39.905,
-    34.9,
+    -40.004999999999995,
+    35.15,
     -46.65
    ],
-   "length": 8.21,
-   "width": 5.799999999999997,
+   "length": 8.410000000000004,
+   "width": 5.299999999999997,
    "height": 7.700000000000003,
    "targets": [
     "tray"
@@ -255,12 +255,12 @@
   "command": "solid.box",
   "params": {
    "center": [
-    39.905,
-    -34.9,
+    40.004999999999995,
+    -35.15,
     -46.65
    ],
-   "length": 8.21,
-   "width": 5.799999999999997,
+   "length": 8.410000000000004,
+   "width": 5.299999999999997,
    "height": 7.700000000000003,
    "targets": [
     "tray"
@@ -272,12 +272,12 @@
   "command": "solid.box",
   "params": {
    "center": [
-    39.905,
-    34.9,
+    40.004999999999995,
+    35.15,
     -46.65
    ],
-   "length": 8.21,
-   "width": 5.799999999999997,
+   "length": 8.410000000000004,
+   "width": 5.299999999999997,
    "height": 7.700000000000003,
    "targets": [
     "tray"
@@ -359,11 +359,11 @@
    "center": [
     0.0,
     0.0,
-    -50.75
+    -50.5
    ],
    "length": 54.0,
    "width": 40.0,
-   "height": 3.5,
+   "height": 3.0,
    "targets": [
     "tray"
    ],
@@ -563,11 +563,11 @@
    "base": [
     -39.0,
     -24.5,
-    -52.5
+    -52.0
    ],
    "axis": "Z",
    "radius": 1.1,
-   "height": 11.0,
+   "height": 10.5,
    "targets": [
     "tray"
    ],
@@ -580,11 +580,11 @@
    "base": [
     -39.0,
     24.5,
-    -52.5
+    -52.0
    ],
    "axis": "Z",
    "radius": 1.1,
-   "height": 11.0,
+   "height": 10.5,
    "targets": [
     "tray"
    ],
@@ -597,11 +597,11 @@
    "base": [
     19.0,
     -24.5,
-    -52.5
+    -52.0
    ],
    "axis": "Z",
    "radius": 1.1,
-   "height": 11.0,
+   "height": 10.5,
    "targets": [
     "tray"
    ],
@@ -614,11 +614,11 @@
    "base": [
     19.0,
     24.5,
-    -52.5
+    -52.0
    ],
    "axis": "Z",
    "radius": 1.1,
-   "height": 11.0,
+   "height": 10.5,
    "targets": [
     "tray"
    ],

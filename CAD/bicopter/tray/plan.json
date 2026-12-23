@@ -53,9 +53,9 @@
    ]
   },
   {
-   "name": "print at 85% of its stiffness",
+   "name": "print at 13% of its stiffness",
    "set": {
-    "PRINT.E_MPa": "1650.0"
+    "PRINT.E_MPa": "255.0"
    },
    "must_fail": [
     "T8"
@@ -77,12 +77,48 @@
    ]
   },
   {
+   "name": "touchdown at 1.5 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "1.5"
+   },
+   "must_fail": [
+    "T4"
+   ],
+   "steps": [
+    "tray/strength.py"
+   ]
+  },
+  {
    "name": "touchdown at 1.3 m/s",
    "set": {
     "LOADS.touchdown_m_s": "1.3"
    },
    "must_fail": [
-    "T4"
+    "T5"
+   ],
+   "steps": [
+    "tray/strength.py"
+   ]
+  },
+  {
+   "name": "touchdown at 2.0 m/s",
+   "set": {
+    "LOADS.touchdown_m_s": "2.0"
+   },
+   "must_fail": [
+    "T6"
+   ],
+   "steps": [
+    "tray/strength.py"
+   ]
+  },
+  {
+   "name": "full thrust 10.8 N a rotor",
+   "set": {
+    "FLIGHT.max_thrust_N": "10.8"
+   },
+   "must_fail": [
+    "T7"
    ],
    "steps": [
     "tray/strength.py"

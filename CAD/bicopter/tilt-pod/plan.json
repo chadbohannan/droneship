@@ -7,7 +7,8 @@
   "python3 CAD/bicopter/tilt-pod/pod.py check {iter}/results/fit.json",
   "python3 CAD/bicopter/tilt-pod/pod.py figures {iter}/results/fig",
   "python3 CAD/bicopter/tilt-pod/strength.py {iter}/results/strength.json --figures {iter}/results/fig",
-  "python3 sim/bicopter/pod_foam.py {iter}/results/pod_flow.json"
+  "python3 sim/bicopter/pod_foam.py {iter}/results/pod_flow.json",
+  "python3 sim/bicopter/pod_foam.py figures {iter}/results/fig"
  ],
  "faults": [
   {
@@ -23,7 +24,7 @@
    ]
   },
   {
-   "name": "stops 4° early",
+   "name": "stops 4\u00b0 early",
    "set": {
     "tilt_stop": "61.0"
    },
@@ -36,12 +37,23 @@
    ]
   },
   {
-   "name": "nut slots 0.3 mm too narrow",
+   "name": "motor bolt holes 0.05 mm into the M3 bolts",
    "set": {
-    "POD.nut_slot": "(5.4, 2.0)"
+    "POD.bolt_hole_r": "1.45"
    },
    "must_fail": [
-    "P3",
+    "P3"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "ESC 7.5 mm further out, into the duct",
+   "set": {
+    "POD.esc_y": "38.5"
+   },
+   "must_fail": [
     "P6"
    ],
    "steps": [
@@ -49,9 +61,9 @@
    ]
   },
   {
-   "name": "print 55% as stiff",
+   "name": "print 51% as stiff",
    "set": {
-    "PRINT.E_MPa": "1100.0"
+    "PRINT.E_MPa": "1000.0"
    },
    "must_fail": [
     "P2"
@@ -73,15 +85,28 @@
    ]
   },
   {
-   "name": "thrust of 25 N",
+   "name": "thrust of 26 N",
    "set": {
-    "FLIGHT.max_thrust_N": "25.0"
+    "FLIGHT.max_thrust_N": "26.0"
    },
    "must_fail": [
     "P8"
    ],
    "steps": [
     "pod/strength.py"
+   ]
+  },
+  {
+   "name": "beam 3 mm wider, more of it in the jet",
+   "set": {
+    "POD.beam_w": "10.0"
+   },
+   "must_fail": [
+    "P10"
+   ],
+   "steps": [
+    "tilt-pod/pod.py$",
+    "pod_foam.py"
    ]
   }
  ],

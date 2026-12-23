@@ -11,9 +11,9 @@
  ],
  "faults": [
   {
-   "name": "wire 22% weaker than the standard's least",
+   "name": "wire 49% weaker than the standard's least",
    "set": {
-    "GEAR.Sut_MPa_2mm": "1530"
+    "GEAR.Sut_MPa_2mm": "980"
    },
    "must_fail": [
     "G1"
@@ -60,9 +60,9 @@
    ]
   },
   {
-   "name": "legs 10.3 mm square",
+   "name": "touchdown at 0.9 m/s",
    "set": {
-    "BULKHEAD.foot": "(10.3, 10.3, 25.0)"
+    "LOADS.touchdown_m_s": "0.9"
    },
    "must_fail": [
     "G6"
@@ -72,9 +72,9 @@
    ]
   },
   {
-   "name": "hole 1 mm shorter",
+   "name": "touchdown at 1.15 m/s",
    "set": {
-    "GEAR.socket_l": "20.0"
+    "LOADS.touchdown_m_s": "1.15"
    },
    "must_fail": [
     "G7"
