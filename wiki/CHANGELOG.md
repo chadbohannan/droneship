@@ -2,6 +2,12 @@
 
 ## 2026-12-21 — Bought parts listed, and a corner that depends on the mesh
 
+- 2026-12-23 cfd-tooling: 2D vortex shedding with pimpleFoam: benchmark, pitfalls and cost (tilt-pod/9).
+- 2026-12-23 bicopter-airframe: airframe/12 all pass, mass 586.9 g; a leg's root passes its limit first, at ~0.9 m/s, then the enclosure at ~1.1.
+- 2026-12-23 design-iteration-store: an assembly's copied fault list goes stale; rebuilt from the parts' plans.
+- 2026-12-22 bicopter-airframe: enclosure lightened to 11.8 g within its 12 g budget (tray/8); boss longer than its insert.
+- 2026-12-22 design-iteration-store: newer-sibling warning skips a sibling built against this one; flow3d full domain for asymmetric bodies (pod CFD).
+- 2026-12-22 design-iteration-store: jobs page shows cores only for core-holding jobs, measured memory, and a plans meter with its meaning; steps meter removed.
 - 2026-12-22 design-iteration-store: categorised warnings, server-kept status, labelled badges; craft page 0.04 s cold.
 - 2026-12-22 design-iteration-store: shelves of iterations on the craft page; null results skipped in history.
 - 2026-12-22 design-iteration-store: assemblies opened first; parts made for them (made_for, child-open pins, attach).
