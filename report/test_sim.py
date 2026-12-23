@@ -123,6 +123,26 @@ class Flow(unittest.TestCase):
             finally:
                 flow3d.SOLVE_VERSION = old
 
+    def test_a_full_domain_has_no_symmetry_plane(self):
+        import tempfile
+        import flow3d
+        for full in (False, True):
+            with tempfile.TemporaryDirectory() as d:
+                case = Path(d)
+                (case / "system").mkdir()
+                (case / "0").mkdir()
+                s = {**flow3d.DEFAULTS, "quarter": False, "disks": [[0.0, 0.0, 0.0]], "surfaces": {}, "body_box": None}
+                if full:
+                    s["full"] = True
+                cfg = json.loads((Path(flow3d.__file__).parent / "configs/duct_v3.json").read_text())
+                flow3d.write_mesh_dicts(case, cfg, s, [])
+                flow3d.write_fields(case, cfg, s, [])
+                mesh, u = (case / "system/blockMeshDict").read_text(), (case / "0/U").read_text()
+                self.assertEqual("symY" in mesh, not full)
+                self.assertEqual("symY" in u, not full)
+                self.assertEqual(flow3d._box(s)[0][1], -s["box_m"]["side"] if full else 0.0)
+                self.assertIn("(0 1 5 4)", mesh)                       # the y = y0 face: a symmetry plane or far field
+
     def test_the_walls_are_cut_where_the_plane_crosses_their_faces(self):
         import numpy as np
         M = type("M", (), {})()

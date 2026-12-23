@@ -25,7 +25,7 @@ Results appear in `results/bare_disk/`.
 | File | Job |
 |------|-----|
 | `run.py` | Run one case; with a target thrust, adjust the disk thrust while solving |
-| `flow3d.py` | Three-dimensional case: surfaces (STL) meshed with snappyHexMesh, run in parallel; the same disk, physics and force integration. One duct, or the half craft (`--craft`); its OpenFOAM runs go through the machine's scheduler (`report/jobs.py`) when one serves ([Workflow](docs/workflow.md#three-dimensional-cases)) |
+| `flow3d.py` | Three-dimensional case: surfaces (STL) meshed with snappyHexMesh, run in parallel; the same disk, physics and force integration. One duct, or the half craft (`--craft`), or with `"full": true` in the surfaces' `surfaces.json` a domain with no symmetry plane, for a body that is not symmetric (one tilt pod, `bicopter/pod_foam.py`); its OpenFOAM runs go through the machine's scheduler (`report/jobs.py`) when one serves ([Workflow](docs/workflow.md#three-dimensional-cases)) |
 | `average.py` | Continue a finished case at fixed thrust and average power and thrust |
 | `bench.py` | Time the pipeline on a machine |
 | `mesh.py` | Gmsh geometry and grading: structured for a bare disk, mixed with a duct |

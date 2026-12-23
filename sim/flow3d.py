@@ -109,7 +109,8 @@ def orient_outward(tris):
 def _box(s):
     b = s["box_m"]
     x0 = 0.0 if s["quarter"] else -b["side"]
-    return (x0, 0.0, -b["down"]), (b["side"], b["side"], b["up"])
+    y0 = -b["side"] if s.get("full") else 0.0     # full: no symmetry plane (a body that is not symmetric about y = 0)
+    return (x0, y0, -b["down"]), (b["side"], b["side"], b["up"])
 
 
 def write_mesh_dicts(case, cfg, s, surfaces):
@@ -119,6 +120,8 @@ def write_mesh_dicts(case, cfg, s, surfaces):
     n = [max(1, round((x1 - x0) / c)), max(1, round((y1 - y0) / c)), max(1, round((z1 - z0) / c))]
     sym_x = "symX { type symmetryPlane; faces ((0 4 7 3)); }" if s["quarter"] else ""
     far_x = "(0 4 7 3)" if not s["quarter"] else ""
+    sym_y = "" if s.get("full") else "symY { type symmetryPlane; faces ((0 1 5 4)); }"
+    far_y = "(0 1 5 4)" if s.get("full") else ""
     foam._write(case, "system/blockMeshDict", f"""convertToMeters 1;
 vertices
 (
@@ -129,8 +132,8 @@ blocks ( hex (0 1 2 3 4 5 6 7) ({n[0]} {n[1]} {n[2]}) simpleGrading (1 1 1) );
 boundary
 (
     {sym_x}
-    symY {{ type symmetryPlane; faces ((0 1 5 4)); }}
-    farfield {{ type patch; faces ((1 2 6 5) (3 7 6 2) (0 3 2 1) (4 5 6 7) {far_x}); }}
+    {sym_y}
+    farfield {{ type patch; faces ((1 2 6 5) (3 7 6 2) (0 3 2 1) (4 5 6 7) {far_x} {far_y}); }}
 );
 """)
     geo = "\n".join(f"    {name}.stl {{ type triSurfaceMesh; name {name}; }}" for name in surfaces)
@@ -221,7 +224,7 @@ def decompose(n):
 
 def write_fields(case, cfg, s, walls):
     """The wedge pipeline's boundary conditions with wall functions; symmetry planes for the cut faces."""
-    sym = ["symY"] + (["symX"] if s["quarter"] else [])
+    sym = ([] if s.get("full") else ["symY"]) + (["symX"] if s["quarter"] else [])
 
     def field(name, cls, dims, internal, farfield, wall):
         body = "".join(f"    {p} {{ type symmetryPlane; }}\n" for p in sym)
@@ -512,9 +515,14 @@ def main():
         if meta["side"] != "right":
             ap.error("--craft needs surfaces written with --side right")
         # disk_share: each disk's share inside the domain; 1 for the craft's right half, 0.5 for one pod on the symmetry plane
-        s.update(quarter=False, disk_share=meta.get("disk_share", 1.0), mirror=2.0, disks=[d["centre_m"] for d in meta["disks"]],
+        # full (surfaces.json): the whole of what was written, in a domain with no symmetry plane, for a body that is not symmetric
+        full = bool(meta.get("full"))
+        lo, hi, lvl = s["body_box"]
+        s.update(quarter=False, disk_share=meta.get("disk_share", 1.0), mirror=1.0 if full else 2.0, disks=[d["centre_m"] for d in meta["disks"]],
                  surfaces={x["name"]: s["duct_level"] if x["part"] == "tilt-pod" else s["body_level"] for x in meta["surfaces"]},
-                 body_box=s["body_box"], craft=str(args.craft))
+                 body_box=[[lo[0], -hi[1], lo[2]], hi, lvl] if full else s["body_box"], craft=str(args.craft))
+        if full:
+            s["full"] = True
         for x in meta["surfaces"]:
             shutil.copy(args.craft / f"{x['name']}.stl", case / f"constant/triSurface/{x['name']}.stl")
     else:                                           # one duct, quarter domain
