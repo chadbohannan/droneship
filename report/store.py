@@ -672,6 +672,11 @@ def trial_changes(db, it, trial, own=True):
             checks = sources.declared(ours[k])
             out += [(n, pa.get(n), pb.get(n)) if n in pa or n in pb else (f"{n}()", None, None) for n in sources.changed_names(a, b)
                     if checks is None or n.split(".")[0] not in checks | {"CHECK_RULES"}]
+    if own:   # values it set in a file not kept with both, such as a tool's that the design has run only since
+        for file, name, value in ((*k.split(":", 1), v) for k, v in json.loads(trial["changes"]).items() if ":" in k):
+            if (file not in ours or file not in theirs) and (file in ours or (REPO / file).is_file()):
+                was = sources.value(ours[file] if file in ours else (REPO / file).read_text(), name)
+                out += [(name, value, was)] if was != value else []
     return out
 
 

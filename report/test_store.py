@@ -493,6 +493,15 @@ class Loop(unittest.TestCase):
         self.assertIn("<b>plans</b> 2 / 4", page)
         self.assertIn("Plans: tool commands", page)                               # what a plan is, on hover
 
+    def test_the_jobs_page_shows_memory_and_disk_with_their_peaks(self):
+        listing = {"busy": {"cores": 0}, "pools": {"cores": 12}, "jobs": [], "done": [], "scopes": True, "busy_memory_gb": 0, "memory_gb": 30, "since": 0,
+                   "used_memory_gb": None, "peak_memory_gb": 9.0, "disk_used_gb": 400.0, "disk_gb": 500.0, "peak_disk_gb": 450.0}
+        page = web.jobs_page(listing)
+        self.assertIn('<b>memory</b> 0.0 / 30 GB <span class="peak">peak 9.0</span>', page)     # nothing runs now, and the peak still shows
+        self.assertIn('<b>disk</b> 400 / 500 GB <span class="peak">peak 450</span>', page)
+        self.assertIn('<u style="left:90.0%">', page)
+        self.assertIn("100 GB is free", page)
+
     def test_every_warning_has_a_category_with_an_audience_and_a_clause(self):
         import ast
         import inspect
@@ -1127,6 +1136,13 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         self.assertEqual(store.source_rows(self.db, it), [])
         self.run_trial(it, "light", {"limit": "500.0"})
         self.assertEqual(store.trial_changes(self.db, it, store.trials(self.db, it)[0]), [("limit", "500.0", "580.0")])
+        # a file the design has run only since the trial: kept with the design, not with the trial
+        t = store.trials(self.db, it)[0]
+        file = "CAD/craft/params.py"
+        self.assertIn(file, store.source_text(self.db, it))
+        self.db.execute("DELETE FROM trial_source WHERE trial_id=? AND path=?", (t["id"], file))
+        self.db.execute("UPDATE trial SET changes=? WHERE id=?", (json.dumps({f"{file}:limit": "500.0"}), t["id"]))
+        self.assertEqual(store.trial_changes(self.db, it, store.trials(self.db, it)[0]), [("limit", "500.0", "580.0")])
 
     def test_measures_are_compared_across_trials_not_judged(self):
         self.craft()
@@ -1195,6 +1211,18 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         self.assertIn('src="light/files/results/fig/joint.png"', page)   # relative to /P/Q/N/try/light
         self.assertIn("<p class='lead'>thinner</p>", page)             # the question leads, before anything else
         self.assertLess(page.index("class='lead'"), page.index("It is not evidence"))
+        self.db.execute("UPDATE trial SET note=?, changes=? WHERE id=?", ("Does it **hold**?\n\nIt held.\n\n- by far", json.dumps({"tool.py:ARM.tilt": "5"}), light["id"]))
+        self.db.commit()
+        (self.repo / "tool.py").write_text("ARM = {'tilt': 0}\n")
+        said = web.trial_page(self.db, it, "light")
+        self.assertIn("<p class='lead'>Does it <strong>hold</strong>?</p>", said)
+        self.run_trial(it, "heavy", {"limit": "600.0"}, note="thicker")
+        self.assertIn('<li><a href="heavy">heavy</a> thicker</li>', web.trial_page(self.db, it, "light"))
+        self.assertIn("<li>by far</li>", said)                           # the reading, as Markdown
+        self.assertIn("<code>ARM.tilt</code>: 5, not 0", said)           # a value set in a tool's file is told too
+        store.add_block(self.db, it, "text", {"body": "See `try/light`."})
+        self.assertIn(f'See <a href="{n}/try/light">light</a>.', web.report_page(self.db, it))
+        self.assertNotIn("by far", web.report_page(self.db, it))         # the table keeps to the question
         self.assertIn("<h2>Changed from the design</h2>", page)          # what moved comes before the full table
         self.assertLess(page.index("Changed from the design"), page.index("All criteria and measures"))
         url = os.environ["DRONESHIP_URL"] + "/" + store.address(it)
@@ -1923,6 +1951,16 @@ class Scheduling(unittest.TestCase):
         self.assertLess(got[solve].started, got[a].ended)
         self.assertGreaterEqual(got[c].started, min(got[a].ended, got[b].ended) - 0.05)
 
+    def test_peaks_are_kept_when_a_reading_falls(self):
+        sch, sched = self.serve(), sys.modules["scheduler"]
+        with unittest.mock.patch.object(sched, "disk_used", return_value=(10 ** 6, 10 ** 7)):
+            sch.measure()
+        got = sch.list()
+        self.assertEqual((got["used_memory_gb"], got["peak_memory_gb"]), (0, 0))     # nothing has run: zero, not unknown
+        self.assertEqual(got["peak_disk_gb"], 10 ** 6)
+        self.assertLess(got["disk_used_gb"], 10 ** 6)
+        self.assertLessEqual(got["disk_used_gb"], got["disk_gb"])
+
     def test_a_plan_outlives_its_client_and_cancelling_it_takes_its_work_down(self):
         sch = self.serve()
         mark = f"{time.monotonic_ns() % 997 + 4000}.5"
@@ -1956,8 +1994,9 @@ class Scheduling(unittest.TestCase):
             self.assertIn("padding-left:26px\"><code>sleep 30</code>", text)      # one level under its plan
             self.assertIn(f'<td>{plan.id}</td><td><span class="kind plan">plan</span></td><td>running</td><td><span class="na"', text)   # a plan holds no cores
             self.assertNotIn("<b>steps</b>", text)
-            listing = sch.list()
-            used = next(j for j in listing["jobs"] if j["id"] == solve.id)["mem_used_gb"]
+            memory = lambda: next(j for j in sch.list()["jobs"] if j["id"] == solve.id)["mem_used_gb"]  # noqa: E731
+            self.until(memory)                                                     # the kernel charges a new scope nothing for its first instant
+            used = memory()
             self.assertTrue(used is not None and 0 < used < 1, used)               # measured, not declared (sleep declares none)
             self.assertIn("<b>memory</b>", text)
             self.assertIn("<b>plans</b>", text)

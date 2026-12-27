@@ -455,6 +455,13 @@ def cmd_trials(a):
     import store
     import trials
     db, it = stored(a.iter)
+    if a.note:
+        t = next((t for t in store.trials(db, it) if t["name"] == a.name), None)
+        if t is None:
+            raise ValueError(f"no trial named {a.name}")
+        with db:
+            db.execute("UPDATE trial SET note=? WHERE id=?", (sys.stdin.read().strip() if a.note == "-" else a.note, t["id"]))
+        return
     if a.restore:
         t = next((t for t in store.trials(db, it) if t["name"] == a.name), None)
         if t is None:
@@ -492,7 +499,7 @@ def print_trials(db, it):
     for t in ts:
         said = [n + (f" = {x}" if x else "") for n, x, _ in store.trial_changes(db, it, t)]
         print(f"{t['name']}: " + ("; ".join(said[:6]) + (f"; and {len(said) - 6} more" if len(said) > 6 else "") or "the design as it is")
-              + (f"  [{t['note']}]" if t["note"] else "") + (f"  stopped at {t['failed_step']}" if t["failed_step"] else ""))
+              + (f"  [{t['note'].partition(chr(10) * 2)[0]}]" if t["note"] else "") + (f"  stopped at {t['failed_step']}" if t["failed_step"] else ""))
 
 
 def cmd_impact(a):
@@ -797,7 +804,9 @@ def cmd_jobs(a):
     listing = jobs.call("list")
     mem = listing.get("used_memory_gb")
     print(f"cores {listing['busy']['cores']:g}/{listing['pools']['cores']:g}"
-          + (f"  memory {mem:.1f}/{listing['memory_gb']:.0f} GB in use" if mem is not None else "") + ("" if listing["scopes"] else "  (no systemd scopes)"))
+          + (f"  memory {mem:.1f}/{listing['memory_gb']:.0f} GB in use" if mem is not None else "")
+          + (f"  (peak {listing['peak_memory_gb']:.1f})" if listing.get("peak_memory_gb") is not None else "")
+          + (f"  disk {listing['disk_used_gb']:.0f}/{listing['disk_gb']:.0f} GB (peak {listing['peak_disk_gb']:.0f})" if listing.get("disk_gb") else "") + ("" if listing["scopes"] else "  (no systemd scopes)"))
     live = {j["id"]: j for j in listing["jobs"]}
     kids = {}
     for j in live.values():
@@ -1001,6 +1010,7 @@ def main():
     p = top.add_parser("trials", help="the variants tried, side by side")
     p.add_argument("iter", help=ITER)
     p.add_argument("name", nargs="?")
+    p.add_argument("--note", help="write trial NAME's note anew, - for standard input: the question it asks, a blank line, then what it showed, as Markdown")
     p.add_argument("--restore", metavar="DIR", help="write the design files that trial NAME ran on into DIR")
     p.set_defaults(fn=cmd_trials)
     p = top.add_parser("faults", help="run the plan's deliberate faults; each must fail the criterion it names")

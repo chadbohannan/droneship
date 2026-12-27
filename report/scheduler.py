@@ -43,6 +43,7 @@ KINDS = {"realtime": ("cores", 0, 1000), "solve": ("cores", 1, 100), "cad": ("co
 WRAP = Path(__file__).resolve().with_name("jobwrap.py")
 PR_SET_PDEATHSIG = 1
 KEEP_DONE = 200     # finished jobs listed
+SAMPLE_S = 2        # between readings of memory and disk, so that a peak is caught with no page open
 
 
 def scopes_work():
@@ -89,6 +90,12 @@ def memory_used(pid, unit=None):
     return total / 2 ** 30
 
 
+def disk_used():
+    """(used, size) in GB of the disk that holds the store and the simulations' results. Size is what users can fill, as `df` reckons its percentage."""
+    d = shutil.disk_usage(WRAP.parent)
+    return d.used / 2 ** 30, (d.used + d.free) / 2 ** 30
+
+
 class Job:
     def __init__(self, n, req, lease):
         self.id, self.lease, self.kind = n, lease, req.get("kind", "batch" if lease else "solve")
@@ -123,10 +130,12 @@ class Scheduler:
         self.cv = threading.Condition()
         self.jobs, self.seq, self.done = {}, itertools.count(1), []
         self.out = Path(tempfile.mkdtemp(prefix=f"{tag}-jobs-"))
+        self.since, self.peak = time.time(), {"memory": None, "disk": None}     # the highest readings since the server started, GB
         self.reap()
         self.launches = queue.Queue()
         threading.Thread(target=self.launcher, daemon=True, name="launcher").start()
         threading.Thread(target=self.watch, daemon=True, name="owners").start()
+        threading.Thread(target=self.sample, daemon=True, name="gauges").start()
 
     # ------------------------------------------------------------------ requests
 
@@ -195,17 +204,38 @@ class Scheduler:
         m = re.search(re.escape(self.tag) + r"-(\d+)\.scope", cg)
         return int(m.group(1)) if m else None
 
+    def measure(self):
+        """What the running jobs' memory and the disk stand at now, raising the peaks: ({job id: GB}, their sum or None, disk GB, disk size GB)."""
+        with self.cv:
+            pids = {j.id: (j.proc.pid, self.unit(j) if self.scopes else None) for j in self.jobs.values() if j.state == "running" and j.proc}
+        used = {n: memory_used(pid, unit) for n, (pid, unit) in pids.items()}   # read outside the lock: it touches /proc and /sys
+        total = None if used and all(u is None for u in used.values()) else sum(u for u in used.values() if u)     # nothing running: 0
+        disk, size = disk_used()
+        with self.cv:
+            for name, now in (("memory", total), ("disk", disk)):
+                if now is not None:
+                    self.peak[name] = max(now, self.peak[name] or 0)
+        return used, total, disk, size
+
+    def sample(self):
+        while True:
+            try:
+                self.measure()
+            except OSError:
+                pass            # a reading missed; the next one stands in
+            time.sleep(SAMPLE_S)
+
     def list(self):
         with self.cv:
             live = [j.view() for j in sorted(self.jobs.values(), key=lambda j: j.id)]
-            pids = {j.id: (j.proc.pid, self.unit(j) if self.scopes else None) for j in self.jobs.values() if j.state == "running" and j.proc}
-        used = {n: memory_used(pid, unit) for n, (pid, unit) in pids.items()}   # read outside the lock: it touches /proc and /sys
+        used, total, disk, size = self.measure()
         for v in live:
             v["mem_used_gb"] = used.get(v["id"])
         with self.cv:
             return {"cores": self.cores, "memory_gb": self.memory, "scopes": self.scopes, "pools": self.size,
                     "busy": {k: self.busy(k)[0] for k in self.size}, "busy_cores": self.busy()[0], "busy_memory_gb": self.busy()[1],
-                    "used_memory_gb": sum(u for u in used.values() if u) if any(u is not None for u in used.values()) else None,
+                    "used_memory_gb": total, "peak_memory_gb": self.peak["memory"], "disk_used_gb": disk, "disk_gb": size,
+                    "peak_disk_gb": self.peak["disk"], "since": self.since,
                     "jobs": live, "done": [d.view() for d in self.done[-50:]]}
 
     # ------------------------------------------------------------------ scheduling (hold self.cv)

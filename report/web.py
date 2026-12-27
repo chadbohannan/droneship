@@ -84,7 +84,7 @@ def trial_summary(db, it, most=6, link=None):
         return out[:most] + ([f"and {len(out) - most} more"] if len(out) > most else [])
     best = [store.best([m["measured"]] + [c[i]["measured"] for c in mcells], m.get("better")) for i, m in enumerate(ms)]
     return {"now": [now[i] for i in differ], "measures": ms, "best": best,
-            "rows": [{"name": t["name"], "href": link and link + t["name"], "note": t["note"], "failed": t["failed_step"], "differs": differs(t),
+            "rows": [{"name": t["name"], "href": link and link + t["name"], "note": t["note"].partition("\n\n")[0], "failed": t["failed_step"], "differs": differs(t),
                       "cells": [c[i] for i in differ], "measures": m} for t, c, m in zip(ts, cells, mcells)]}
 
 
@@ -612,11 +612,21 @@ def jobs_page(listing):
                    f'impact), running now out of the {n:g} that may run at once; more wait in the queue. A plan\'s steps, and the solves, CAD runs '
                    f'and flight lanes they start, are counted in cores, not here."><b>plans</b> {a:g} / {n:g}'
                    f'<i style="width:{100 * min(1, a / n):.0f}%"></i></span>')
-    mem = listing.get("used_memory_gb")
-    if mem is not None:
-        meters += (f'<span class="meter" title="memory the running jobs use now (their systemd scopes); '
-                   f'{listing["busy_memory_gb"]:.1f} GB of it was reserved by the solves that declare their need">'
-                   f'<b>memory</b> {mem:.1f} / {listing["memory_gb"]:.0f} GB<i style="width:{100 * min(1, mem / listing["memory_gb"]):.0f}%"></i></span>')
+    since = time.strftime("%H:%M on %-d %b", time.localtime(listing["since"])) if "since" in listing else ""
+
+    def level(name, tip, now_gb, peak, whole, form):
+        """A gauge with its peak: the number, and a mark on the bar."""
+        at = lambda v: f"{100 * min(1, v / whole):.1f}%"  # noqa: E731
+        return (f'<span class="meter" title="{tip} Peak: the highest reading since the server started, {since}."><b>{name}</b> {now_gb:{form}} / {whole:.0f} GB'
+                f' <span class="peak">peak {peak:{form}}</span><i style="width:{at(now_gb)}"></i><u style="left:{at(peak)}"></u></span>')
+    mem, peak = listing.get("used_memory_gb"), listing.get("peak_memory_gb")
+    if peak is not None:
+        meters += level("memory", f'Memory the running jobs use now, with the files the system keeps in memory for them; '
+                        f'{listing["busy_memory_gb"]:.1f} GB was reserved by the solves that declare their need.', mem or 0, peak, listing["memory_gb"], ".1f")
+    if listing.get("disk_gb"):
+        d, whole = listing["disk_used_gb"], listing["disk_gb"]
+        meters += level("disk", f"Everything on the disk that holds the store and the simulations, not only this project's files; {whole - d:.0f} GB is free.",
+                        d, listing["peak_disk_gb"], whole, ".0f")
     live = {j["id"]: j for j in listing["jobs"]}
     kids = {}
     for j in live.values():
@@ -693,6 +703,8 @@ def report_page(db, it):
             '<span class="live">connecting</span>')
     bar = nav(crumbs(p, q) + [(q, f"/{p}/{q}"), (n, None)], acts) + context(db, it)
     out = render(db, it, img=f"{n}/files/", link=f"{n}/try/")
+    for t in store.trials(db, it):   # text that names a trial as `try/NAME` leads to its page
+        out = out.replace(f"<code>try/{html.escape(t['name'])}</code>", f'<a href="{n}/try/{html.escape(t["name"])}">{html.escape(t["name"])}</a>')
     out = out.replace("</head>", f"<style>{(HERE / 'web.css').read_text()}</style></head>", 1)
     return out.replace("<body>", "<body>" + bar, 1).replace("</body>", TOC + LIVE + "</body>")
 
@@ -766,13 +778,23 @@ def trial_page(db, it, name):
         raise KeyError(f"{store.address(it)}: no trial {name}")
     addr, esc = store.address(it), (lambda v: html.escape(str(v)))
     p, q, n = addr.split("/")
-    others = "".join(f'<a class="act" href="{esc(o["name"])}">{esc(o["name"])}</a>' for o in store.trials(db, it) if o["name"] != name)
-    out = [nav(crumbs(p, q) + [(q, f"/{p}/{q}"), (n, f"/{addr}"), ("try", None), (name, None)], others),
+    d = StoreDoc(db, it)
+    others = "".join(f'<li><a href="{esc(o["name"])}">{esc(o["name"])}</a> {d.inline(o["note"].partition(chr(10) * 2)[0])}</li>'
+                     for o in store.trials(db, it) if o["name"] != name)
+    out = [nav(crumbs(p, q) + [(q, f"/{p}/{q}"), (n, f"/{addr}"), ("try", None), (name, None)]),
            f"<h1>Trial {esc(name)} of {esc(addr)}</h1>"]
-    if t["note"]:   # the question the trial asks leads the page
-        out.append(f"<p class='lead'>{esc(t['note'])}</p>")
-    out.append("<p>A variant run on a copy of the design. It is not evidence for the criteria.</p>")
+    asked, _, reading = t["note"].partition("\n\n")   # the question the trial asks leads the page; what it showed follows
+    if asked:
+        out.append(f"<p class='lead'>{d.inline(asked)}</p>")
+    if reading:
+        out.append(d.rich(reading))
+    out.append("<p class='src'>A variant run on a copy of the design. It is not evidence for the criteria.</p>")
     rows = store.trial_rows(db, it, t)
+    of_design = {m["id"]: m for m in store.measured(db, it)}
+    if got := [r for r in rows if r["result"] == "measure"]:
+        out.append("<h2>Results</h2><table class='trials'><tr><th>Measure</th><th>Design</th><th>Trial</th></tr>" + "".join(
+            f'<tr><td>{esc(r["text"])}{", " + esc(r["unit"]) if r.get("unit") else ""}</td><td>{esc(of_design[r["id"]].get("shown") or "—")}</td>'
+            f'<td><b>{esc(r["shown"])}</b></td></tr>' for r in got) + "</table>")
     design = {r["id"]: r for r in store.evaluate(db, it) + list(store.uncovered(db, it))}
     moved = [r for r in rows if r["result"] != "not run" and r["id"] in design and design[r["id"]].get("measured") is not None
              and (r["measured"] != design[r["id"]]["measured"] or r["result"] != design[r["id"]]["result"])]
@@ -784,7 +806,7 @@ def trial_page(db, it, name):
                        f'<tr><td>{esc(r["id"])}</td><td>{esc(r["text"])}</td><td>{esc(r.get("limit_text") or "")}</td>'
                        f'<td class="{"bad" if design[r["id"]]["result"] == "fail" else ""}">{esc(shown(design[r["id"]]))}</td>'
                        f'<td class="{"bad" if r["result"] == "fail" else ""}">{esc(r["shown"])}</td></tr>' for r in moved) + "</table>")
-    elif not any(d.get("measured") is not None for d in design.values()):
+    elif not got and not any(r.get("measured") is not None for r in design.values()):
         out.append("<p>The design has no results yet to compare with.</p>")
     ch = store.trial_changes(db, it, t)
     out.append("<h2>Differs from the design by</h2>" + ("<ul>" + "".join(
@@ -806,6 +828,8 @@ def trial_page(db, it, name):
             src = f"{esc(name)}/files/{esc(f)}"
             out.append(f'<figure><a href="{src}"><img src="{src}" loading="lazy"></a><figcaption>{esc(f.rsplit("/", 1)[-1])}</figcaption></figure>')
         out.append("</div>")
+    if others:
+        out.append(f"<h2>The iteration's other trials</h2><ul>{others}</ul>")
     return page(f"{addr} trial {name}", "".join(out))
 
 

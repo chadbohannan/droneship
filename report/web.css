@@ -55,6 +55,8 @@ details > summary h2 { display: inline; }
 .meters { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 4px; }
 .meter { position: relative; min-width: 150px; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 5px; overflow: hidden; font-size: 13px; }
 .meter i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
+.meter u { position: absolute; bottom: 0; width: 2px; height: 8px; margin-left: -2px; background: var(--bad); }
+.meter .peak { margin-left: 6px; color: var(--muted); font-size: 12px; }
 table.jobs { width: 100%; border-collapse: collapse; margin: 8px 0 18px; }
 table.jobs th, table.jobs td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 table.jobs td:nth-child(4), table.jobs td:nth-child(5) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
