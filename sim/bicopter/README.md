@@ -72,7 +72,7 @@ SITL waits for the physics at each step, so a busy machine makes a flight slower
 ./mission.py mission.json --out results/mission
 ```
 
-The 82 flights take under 10 minutes on 16 cores. `fly.py --release-ch 9` raises output 9, and the backend then bursts the balloon (`balloon.release_ch`): gas, lift and drag go, the envelope stays. The balloon carries 90% of the craft without payload; the published results are from before 2026-12-16, when it was sized for the payload too. The cases use half the default yaw gain, without which the craft tumbles when it carries payload. Results: [Bicopter Airframe](../../wiki/wiki/articles/builds/bicopter-airframe.md#simulated-balloon-loss).
+The 82 flights take under 10 minutes on 16 cores. `fly.py --release-ch 9` raises output 9, and the backend then bursts the balloon (`balloon.release_ch`): gas, lift and drag go, the envelope stays. The balloon carries 90% of the craft without payload; the published results are from before 2026-12-16, when it was sized for the payload too. The cases use half the default yaw gain, without which the craft tumbles when it carries payload. Results: [Bicopter Under Its Balloon](../../wiki/wiki/articles/builds/bicopter-balloon-flight.md#simulated-balloon-loss).
 
 ### Fly the balloon controller
 
@@ -84,7 +84,7 @@ The 82 flights take under 10 minutes on 16 cores. `fly.py --release-ch 9` raises
 ./balloon_control.py --gain stray=0           # with another value for a gain, here without the rule that avoids small turns
 ```
 
-Results: [Bicopter Airframe](../../wiki/wiki/articles/builds/bicopter-airframe.md#balloon-flight-controller).
+Results: [Bicopter Under Its Balloon](../../wiki/wiki/articles/builds/bicopter-balloon-flight.md#balloon-flight-controller).
 
 ### Lose the balloon under that controller
 
@@ -95,7 +95,7 @@ Results: [Bicopter Airframe](../../wiki/wiki/articles/builds/bicopter-airframe.m
 ./balloon_loss.py --height 1 --react 0.5      # change over 0.5 s after the burst instead of by the detector
 ```
 
-Results: [Bicopter Airframe](../../wiki/wiki/articles/builds/bicopter-airframe.md#losing-the-balloon).
+Results: [Bicopter Under Its Balloon](../../wiki/wiki/articles/builds/bicopter-balloon-flight.md#losing-the-balloon).
 
 The bicopter reports `MAV_TYPE_VTOL_DUOROTOR`, so pymavlink guesses Plane mode numbers; `fly.py` uses Copter's numbers (GUIDED 4, LAND 9) directly.
 

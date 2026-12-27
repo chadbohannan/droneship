@@ -34,6 +34,7 @@ import jobs  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 
+FORCE_BITS = 6      # each cell's force is right to 1 part in 126 of the range over the disk
 SOLVE_VERSION = 1  # raise when a change to this file or foam.py changes how a case is meshed or solved: bicopter/flow.py keys its kept solves on it
 
 DEFAULTS = {
@@ -270,6 +271,65 @@ def write_physics(case, cfg, s):
 """)
 
 
+def swirl_push(cfg, r, speed):
+    """The disk's sideways force over its downward force at the radius r (m), for blades meeting air at `speed` (m/s) there."""
+    w = cfg["swirl"]
+    return np.tan(np.arctan(np.maximum(speed, 0) / (2 * math.pi * w["rpm"] / 60 * r)) + math.atan(1 / w["lift_drag"]))
+
+
+def ring_speed(M, zone, U, r):
+    """The mean downward speed in the disk round the ring that each of its cells is in, m/s, smooth in r. Rings of 1.5 mm."""
+    at = np.arange(r.min(), r.max() + 0.0015, 0.0015)
+    k = np.digitize(r, at) - 1
+    v = M.volume[zone]
+    n = np.bincount(k, v, len(at))
+    has = n > 0
+    return np.interp(r, (at + 0.00075)[has], np.bincount(k, -U[zone, 2] * v, len(at))[has] / n[has])
+
+
+def write_rotor(case, cfg, s, M, U=None):
+    """cfg["swirl"] {rpm, speed_m_s, lift_drag, hub_m, tip_m}: the disk pushes the air down with the config's thrust, eased off to nothing
+    over its outer tip_m (0: even; in a duct easing lets more air back up by the wall), and round the axis from hub_m outwards
+    (anticlockwise seen from above) as blades would that meet the air at its own speed there: U's, or speed_m_s before there is a solution.
+    This OpenFOAM has no source that varies in space without a compiler, so each cell's force is summed from a few: one the same
+    everywhere, then for each direction FORCE_BITS sets of cells, each set's force half the next one's. (A set for every ring and sector of the
+    disk, 96 of them, made an iteration about twice as long.) Returns the torque put in, N m, and leaves each cell's thrust in M.load."""
+    w, (cx, cy, _) = cfg["swirl"], s["disks"][0]
+    if len(s["disks"]) != 1 or not s.get("full"):
+        raise ValueError("swirl needs one disk in a full domain: a symmetry plane would mirror it")
+    zone = M.zone(case, "disk")
+    x, y, vol = M.cell_centre[zone, 0] - cx, M.cell_centre[zone, 1] - cy, M.volume[zone]
+    r = np.hypot(x, y)
+    speed = w["speed_m_s"] if U is None else ring_speed(M, zone, U, r)
+    ease = np.sqrt(np.clip((cfg["disk_radius_m"] - r) / w["tip_m"], 0, 1)) if w.get("tip_m") else np.ones(len(r))
+    down = ease * disk_force_N(cfg, s) / np.sum(ease * vol)         # N per m3
+    push = np.where(r >= w["hub_m"], down * swirl_push(cfg, np.maximum(r, w["hub_m"]), speed), 0.0)
+    rho, text, got = cfg["air_density_kg_m3"], "", []
+
+    def add(name, where, force):
+        nonlocal text
+        text += (f"{name}\n{{\n    type vectorSemiImplicitSource; active true; {where}; volumeMode specific;\n"
+                 f"    injectionRateSuSp {{ U (({force[0]:.8g} {force[1]:.8g} {force[2]:.8g}) 0); }}\n}}\n")
+
+    base = []
+    for k, want in enumerate((-push * y / r, push * x / r, -down)):
+        low = want.min()
+        step = (want.max() - low) / (2 ** FORCE_BITS - 1)
+        n = np.round((want - low) / step).astype(int) if step > 1e-9 * abs(low) else np.zeros(len(r), int)
+        base.append(low / rho)
+        got.append(low + n * step)
+        for bit in range(FORCE_BITS):
+            on = np.nonzero(n >> bit & 1)[0]
+            name = f"rotor_{'xyz'[k]}{bit}"
+            if len(on):
+                foam._write(case, f"constant/polyMesh/sets/{name}", f"{len(on)}\n(\n" + "\n".join(map(str, zone[on])) + "\n)\n", "cellSet")
+                add(name, f"selectionMode cellSet; cellSet {name}", [step * 2 ** bit / rho if i == k else 0 for i in range(3)])
+    add("rotor_all", "selectionMode cellZone; cellZone disk", base)
+    foam._write(case, "constant/fvOptions", text)
+    M.load = -got[2] * vol
+    return float(np.sum((x * got[1] - y * got[0]) * vol))
+
+
 def control(case, cfg, s, end):
     foam._write(case, "system/controlDict", f"""application simpleFoam;
 startFrom latestTime;
@@ -347,12 +407,18 @@ def settled(rows, s):
     return all(spread([r["walls"][w]["thrust_N"] for r in last]) <= s["settle_tol"] * T for w in last[-1]["walls"])
 
 
-def solve(case, cfg, s, walls, most):
+def solve(case, cfg, s, walls, most, M=None):
     """Run `sample_every` iterations at a time; after each, rebuild the latest save and work out its forces. Stop once
-    `settled`, or at `most` iterations. Returns the rows of the saves kept (the last settle_saves) and whether it settled."""
+    `settled`, or at `most` iterations. Returns the rows of the saves kept (the last settle_saves) and whether it settled.
+    With cfg["swirl"], the rotor's turning force is worked out again from the air's speed after each of the first `follow` saves, then held."""
+    rotor, torque, follow = cfg.get("swirl"), None, (cfg.get("swirl") or {}).get("follow", 0)
+    if rotor:
+        M = M or Mesh(case)
+        start = case / "0/U"
+        torque = write_rotor(case, cfg, s, M, foam.read_field(start) if "nonuniform" in start.read_text()[:3000] else None)
     control(case, cfg, s, s["sample_every"])
     run(case, "decomposePar", "-force")
-    rows, M, end = [], None, 0
+    rows, end = [], 0
     while end < most:
         end = min(end + s["sample_every"], most)
         control(case, cfg, s, end)
@@ -360,17 +426,21 @@ def solve(case, cfg, s, walls, most):
         run(case, "reconstructPar", "-latestTime")
         M = M or Mesh(case)
         t, d = foam.times(case)[-1]
-        rows.append({"iteration": t, **forces(case, cfg, s, M, d, walls)})
+        rows.append({"iteration": t, **forces(case, cfg, s, M, d, walls), **({"torque_N_m": torque, "shaft_W": torque * 2 * math.pi * rotor["rpm"] / 60} if rotor else {})})
         for old, od in foam.times(case)[:-s["settle_saves"]]:     # keep only the saves that may be averaged
             shutil.rmtree(od)
         r = rows[-1]
         print(f"iteration {t}: power {r['power_W']:.3f} W, total thrust {r['total_thrust_N']:.4f} N, " +
-              ", ".join(f"{w} {r['walls'][w]['thrust_N']:+.4f}" for w in walls), flush=True)
-        if settled(rows, s):
+              ", ".join(f"{w} {r['walls'][w]['thrust_N']:+.4f}" for w in walls) + (f", torque {torque:.5f} N m" if rotor else ""), flush=True)
+        if rotor and len(rows) <= follow:
+            torque = write_rotor(case, cfg, s, M, foam.read_field(d / "U"))
+            run(case, "decomposePar", "-force")                  # the sets and the latest save
+            continue
+        if settled(rows[follow:], s):
             break
     for d in case.glob("processor*"):
         shutil.rmtree(d)
-    return rows[-s["settle_saves"]:], settled(rows, s)
+    return rows[-s["settle_saves"]:], settled(rows[follow:], s)
 
 
 # ---------------------------------------------------------------- reading the mesh and fields
@@ -439,29 +509,35 @@ class Mesh:
         return np.array(m.group(2).split(), int)
 
 
+def wall_force(cfg, M, time_dir, name, p, U):
+    """The force on each face of a wall, N: from pressure, from friction."""
+    rho, nu = cfg["air_density_kg_m3"], cfg["air_kinematic_viscosity_m2_s"]
+    sl = M.patch(name)
+    area, centre, owner = M.area[sl], M.centre[sl], M.owner[sl]
+    nut = foam._boundary_values(time_dir / "nut", name, len(owner))
+    mag = np.linalg.norm(area, axis=1)
+    normal = area / mag[:, None]
+    y = np.abs(np.einsum("ij,ij->i", centre - M.cell_centre[owner], normal))
+    Uo = U[owner]
+    Ut = Uo - np.einsum("ij,ij->i", Uo, normal)[:, None] * normal
+    return rho * p[owner][:, None] * area, rho * ((nu + nut) / y * mag)[:, None] * Ut
+
+
 def forces(case, cfg, s, M, time_dir, walls):
     """At one save: disk power and thrust, each wall's force (pressure, viscous; N, full craft), far-field balance."""
-    rho, nu, full = cfg["air_density_kg_m3"], cfg["air_kinematic_viscosity_m2_s"], s["mirror"]
+    rho, full = cfg["air_density_kg_m3"], s["mirror"]
     p = foam.read_field(time_dir / "p")
     U = foam.read_field(time_dir / "U")
     zone = M.zone(case, "disk")
     vol = M.volume[zone]
     w = -float(np.sum(U[zone, 2] * vol) / vol.sum())                 # mean downward velocity in the disk
     disks = disk_force_N(cfg, s) * full                              # every disk of the full craft
-    out = {"disk_thrust_N": disks, "disk_velocity_m_s": w, "power_W": disks * w,
+    power = disks * w if getattr(M, "load", None) is None else -float(np.sum(M.load * U[zone, 2])) * full
+    out = {"disk_thrust_N": disks, "disk_velocity_m_s": w, "power_W": power,
            "disk_zone_m3": float(vol.sum() * full), "walls": {}}
     total = disks
     for name in walls:
-        sl = M.patch(name)
-        area, centre, owner = M.area[sl], M.centre[sl], M.owner[sl]
-        nut = foam._boundary_values(time_dir / "nut", name, len(owner))
-        mag = np.linalg.norm(area, axis=1)
-        normal = area / mag[:, None]
-        y = np.abs(np.einsum("ij,ij->i", centre - M.cell_centre[owner], normal))
-        Uo = U[owner]
-        Ut = Uo - np.einsum("ij,ij->i", Uo, normal)[:, None] * normal
-        fp = rho * (p[owner][:, None] * area).sum(axis=0) * full
-        fv = rho * (((nu + nut) / y * mag)[:, None] * Ut).sum(axis=0) * full
+        fp, fv = (f.sum(axis=0) * full for f in wall_force(cfg, M, time_dir, name, p, U))
         out["walls"][name] = {"pressure_N": fp.tolist(), "viscous_N": fv.tolist(), "thrust_N": float(fp[2] + fv[2])}
         total += float(fp[2] + fv[2])
     out["total_thrust_N"] = total
@@ -494,6 +570,7 @@ def main():
     ap.add_argument("--mesh-only", action="store_true")
     ap.add_argument("--craft", type=Path, metavar="DIR", help="CAD/bicopter/airframe/surfaces.py's output: the craft's surfaces "
                     "and disks, in a half domain symmetric about y = 0, in place of the config's duct")
+    ap.add_argument("--start", type=Path, metavar="DIR", help="a finished result of the same surfaces and mesh settings: take its mesh and begin from its air")
     args = ap.parse_args()
     cfg = json.loads(args.config.read_text())
     for item in args.set:
@@ -532,12 +609,25 @@ def main():
             write_stl(case / "constant/triSurface/duct.stl",
                       orient_outward(revolve(cfg["duct_profile_mm"], cfg["rotor_z_mm"], s["segments"])), "duct")
     walls = list(s["surfaces"])
-    cells = mesh(case, cfg, s, walls)
+    if args.start:                                  # the same surfaces and mesh settings, or the walls' names below would not match
+        old = args.start / "case"
+        for d in ("constant", "system"):
+            shutil.copytree(old / d, case / d, dirs_exist_ok=True)
+        for f in (case / "constant/polyMesh/sets").glob("*"):
+            if f.name.startswith(("swirl_", "rotor_")):
+                f.unlink()
+        cells = json.loads((args.start / "summary.json").read_text())["cells"]
+    else:
+        cells = mesh(case, cfg, s, walls)
     print(f"mesh: {cells} cells", flush=True)
     if args.mesh_only:
         (out / "summary.json").write_text(json.dumps({"config": cfg, "flow3d": s, "cells": cells}, indent=1) + "\n")
         return
-    write_fields(case, cfg, s, walls)
+    if args.start:
+        shutil.copytree(foam.times(old)[-1][1], case / "0")
+        shutil.rmtree(case / "0/uniform", ignore_errors=True)      # its count of iterations
+    else:
+        write_fields(case, cfg, s, walls)
     write_physics(case, cfg, s)
     most = args.iterations or s["max_iterations"]
     rows, ok = solve(case, cfg, s, walls, most)
@@ -546,7 +636,7 @@ def main():
     result = {"config": cfg, "flow3d": s, "cells": cells, "iterations": rows[-1]["iteration"], "settled": ok,
               "ideal_power_W": cfg["thrust_N"] ** 1.5 / math.sqrt(2 * cfg["air_density_kg_m3"] * math.pi * cfg["disk_radius_m"] ** 2),
               "disk_zone_expected_m3": math.pi * cfg["disk_radius_m"] ** 2 * cfg["disk_thickness_m"],
-              "mean": summarise(rows), "saves": rows}
+              **({"started_from": str(args.start)} if args.start else {}), "mean": summarise(rows), "saves": rows}
     (out / "summary.json").write_text(json.dumps(result, indent=1) + "\n")
     m = result["mean"]
     print(f"power {m['power_W']['mean']:.3f} W (ideal open {result['ideal_power_W']:.3f}); total thrust "

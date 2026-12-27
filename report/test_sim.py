@@ -60,6 +60,283 @@ class Shed(unittest.TestCase):
         self.assertAlmostEqual(self.shed.spin(M, U)[4], 6)
 
 
+class Blades(unittest.TestCase):
+    """blades.py's row of passing blades and the split of the side force (sim/blades.py); no solver."""
+
+    def setUp(self):
+        sys.path.insert(0, str(SIM.parent))
+        self.addCleanup(sys.path.remove, str(SIM.parent))
+        import blades
+        self.blades = blades
+
+    def test_every_point_is_covered_for_a_chord_in_each_spacing(self):
+        spacing, v, covers, end = 0.05, 80.0, 0.0133, 0.02
+        for y in (0.0, 0.001, 0.049, 0.077):
+            sw = self.blades.switches(y, spacing, v, covers, end)
+            self.assertAlmostEqual(sum(d for _, d in sw) / end, covers / spacing, delta=0.02)
+            for on, long in sw:
+                self.assertTrue(0 <= on and on + long <= end + 1e-12)
+                back = (v * (on + long / 2) - y) % spacing      # how far the nearest front edge has gone past the point
+                self.assertTrue(0 <= back <= covers + 1e-9, f"{y}: no blade there")
+
+    def test_the_row_carries_the_disks_thrust(self):
+        import math
+        from types import SimpleNamespace as N
+        R = self.blades.rotor(N(radius=40, rpm=19000, blades=5, thrust=3, disk_radius=50.5, speed=26, lift_drag=25, chord=14))
+        self.assertAlmostEqual(R["blade_Hz"], 19000 / 60 * 5, places=6)
+        self.assertAlmostEqual(R["axial_N_per_m"] / R["spacing_m"], 3 / (math.pi * 0.0505 ** 2), places=6)
+        self.assertGreater(R["along_N_per_m"], R["axial_N_per_m"] * 26 / R["blade_m_s"])      # drag adds to the turning force
+
+    def test_the_side_force_is_split_into_blades_and_shedding(self):
+        import numpy as np
+        t = np.linspace(0, 0.04, 2000)
+        cl = 1.0 * np.sin(2 * np.pi * 430 * t) + 0.3 * np.sin(2 * np.pi * 1583 * t + 1) + 0.2
+        d = self.blades.score(t, np.full_like(t, 2.0), cl, 0.007, 26, 1583, 0.3)
+        self.assertAlmostEqual(d["cl_blade_rms"], 0.3 / 2 ** 0.5, delta=0.01)
+        self.assertAlmostEqual(d["cl_rest_rms"], 1 / 2 ** 0.5, delta=0.02)
+        self.assertAlmostEqual(d["rest_Hz"], 430, delta=8)
+        self.assertAlmostEqual(d["cl_mean"], 0.2, delta=0.02)
+
+    def test_a_run_too_short_for_a_frequency_gives_none(self):
+        import numpy as np
+        t = np.linspace(0, 0.0025, 60)
+        d = self.blades.score(t, np.full_like(t, 2.0), 1 + 200 * t, 0.007, 26, 1467, 0.3)
+        self.assertIsNone(d["rest_Hz"])
+
+    def test_a_drawn_blade_faces_its_travel_and_pushes_the_air_downstream(self):
+        import math
+        import numpy as np
+        p = self.blades.slide.outline(14, 1.2, 0.4, 21, 0.15)
+        nose = p[p[:, 1].argmax()]
+        self.assertLess(nose[0], 0)                                              # against the flow
+        self.assertAlmostEqual(math.degrees(math.atan2(-nose[0], nose[1])), 21, delta=2)
+        x, y = p.T
+        self.assertGreater(0.5 * np.sum(x * np.roll(y, -1) - y * np.roll(x, -1)), 0)      # anticlockwise
+        b = math.radians(21)
+        out = p @ [-math.cos(b), -math.sin(b)]                                   # towards the upstream side
+        self.assertGreater(out.max(), -out.min())                                # it bulges that way: lift is upstream, the air goes down
+        self.assertAlmostEqual(out.max() - out.min(), 1.4, delta=0.2)
+        self.assertLess(np.linalg.norm(np.diff(p, axis=0), axis=1).max(), 0.151)
+
+    def test_the_sliding_line_must_have_faces_on_both_sides(self):
+        import tempfile
+        from pathlib import Path
+        names = ("front", "back", "body", "blade", "low", "high", "low_row", "high_row", "row_side", "still_side")
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "constant/polyMesh/boundary"
+            p.parent.mkdir(parents=True)
+            for faces, ok in ((5, True), (0, False)):                            # 0: Gmsh joined the two meshes
+                p.write_text("".join(f"{n}\n{{\n type patch;\n physicalType patch;\n nFaces {faces if n == 'still_side' else 5};\n startFace 0;\n}}\n" for n in names))
+                if ok:
+                    self.blades.slide.boundary(Path(d), 0.1)
+                    self.assertEqual(p.read_text().count("cyclicPeriodicAMI"), 2)
+                else:
+                    self.assertRaises(RuntimeError, self.blades.slide.boundary, Path(d), 0.1)
+
+
+class Arm(unittest.TestCase):
+    """arm.py's hand estimates (sim/arm.py)."""
+
+    def setUp(self):
+        sys.path.insert(0, str(SIM.parent))
+        self.addCleanup(sys.path.remove, str(SIM.parent))
+        import arm
+        self.arm = arm
+
+    def test_a_rectangles_properties(self):
+        p = self.arm.properties(self.arm.outline("square", 7, 11))
+        self.assertAlmostEqual(p["area"], 77)
+        self.assertAlmostEqual(p["along"], 7 * 11 ** 3 / 12, places=6)
+        self.assertAlmostEqual(p["across"], 11 * 7 ** 3 / 12, places=6)
+        self.assertAlmostEqual(p["twist"] / (0.204 * 11 * 7 ** 3), 1, delta=0.1)      # Roark's rectangle, 11 : 7
+
+    def test_a_foil_is_as_thick_and_as_long_as_asked(self):
+        for kind in ("foil", "cut"):
+            x, y = self.arm.outline(kind, 7, 26).T
+            self.assertAlmostEqual(x.max() - x.min(), 26, delta=0.2)
+            self.assertAlmostEqual(y.max() - y.min(), 7, delta=0.05)
+
+    def test_swirl_grows_towards_the_hub_and_stalls_a_straight_arm(self):
+        self.assertGreater(self.arm.swirl_deg(20), 1.5 * self.arm.swirl_deg(40))
+        straight, twisted = (self.arm.in_swirl(26, f) for f in (lambda r: 0, self.arm.swirl_deg))
+        self.assertGreater(straight[1], 0.3)
+        self.assertEqual(twisted[1], 0)
+        self.assertGreater(straight[0], 2 * twisted[0])
+
+
+class Section(unittest.TestCase):
+    """section.py's outline and what it makes of its own results (sim/section.py)."""
+
+    def setUp(self):
+        sys.path.insert(0, str(SIM.parent))
+        self.addCleanup(sys.path.remove, str(SIM.parent))
+        import section
+        self.section = section
+
+    def test_the_outline_has_a_blunt_tail_and_its_nose_goes_up(self):
+        p = self.section.outline(7, 26, 0, 0.8, 0.2, 0)
+        self.assertAlmostEqual(p[0][1] - p[-1][1], 0.8 + 0.021 * 7, delta=0.01)      # --tail is on top of the section's own
+        self.assertAlmostEqual(p[:, 0].max() - p[:, 0].min(), 26, delta=0.1)
+        p = self.section.outline(7, 26, 0, 0.8, 0.2, 10)
+        self.assertGreater(p[p[:, 0].argmin()][1], 1.5)                            # the stream comes along +x, so the nose is at the least x
+        self.assertLess(p[p[:, 0].argmax()][1], -1.5)
+
+    def test_force_on_the_arm(self):
+        import types
+        a = types.SimpleNamespace(chord=26)
+        rows = [{"angle": x, "cl": 0.0, "cd": 0.04} for x in (0, 5)]
+        out = self.section.on_arm(a, rows)
+        self.assertAlmostEqual(out["twisted"]["along_N"], 0.5 * 1.2 * 26 ** 2 * 0.026 * 0.04 * 0.032, delta=0.001)
+        self.assertEqual(out["twisted"]["beyond"], 0)
+        self.assertEqual(out["straight"]["beyond"], 1)                             # the swirl is over 5 degrees everywhere
+
+
+class ArmTrial(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, str(SIM.parent))
+        self.addCleanup(sys.path.remove, str(SIM.parent))
+
+    def test_options_name_a_solve_and_its_folder(self):
+        import arm_trial
+        import blades
+        slim = {**arm_trial.ARM, "section": "foil", "width": 6.5, "depth": 32.0, "ms": 16.0}
+        _, near, a = blades.options(["x.json", *arm_trial.behind_blades(slim)])
+        _, far, b = blades.options(["y.json", "--cores", "2", *arm_trial.behind_blades(slim)])
+        self.assertEqual((near, a), (far, b))              # where it is written and how many cores do not make another solve
+        _, inner, c = blades.options(["x.json", *arm_trial.behind_blades({**slim, "radius": 22.0})])
+        self.assertNotEqual(a, c)
+        self.assertIn("_at22", str(inner))                 # two slices never share a folder
+
+    def test_a_bowed_arm_turns_its_nose_into_the_swirl_and_not_its_tail(self):
+        import arm_trial
+        import blades
+        import numpy as np
+        slim = {**arm_trial.ARM, "section": "foil", "width": 6.5, "depth": 32.0}
+        def ends(bow, tilt):
+            a, _, key = blades.options(["x.json", *arm_trial.behind_blades({**slim, "bow": bow, "tilt": tilt})])
+            P = np.array(blades.arm_outline(a)) * 1000
+            x = P[:, 0].min() + 32 * np.array([0.05, 0.15, 0.85, 0.95])
+            mid = [np.mean([P[(P[:, 0] - v).__abs__() < 0.4, 1].max(), P[(P[:, 0] - v).__abs__() < 0.4, 1].min()]) for v in x]
+            return (mid[1] - mid[0]) / 3.2, (mid[3] - mid[2]) / 3.2, key
+        nose, tail, key = ends(1.0, 5.95)
+        self.assertGreater(nose, 0.15)                     # the swirl runs to +y: a nose lying lower meets it
+        self.assertLess(abs(tail), 0.04)                   # the tail points down the jet
+        self.assertNotEqual(key, ends(0.0, 5.95)[2])
+        self.assertNotIn("bow", ends(0.0, 5.95)[2])        # solves made before the option stand
+
+    def test_the_rotors_swirl_puts_in_the_torque_asked_for(self):
+        import re, types
+        import flow3d
+        import numpy as np
+        g = np.arange(-50, 51, 1.0) / 1000
+        x, y = (q.ravel() for q in np.meshgrid(g, g))
+        r = np.hypot(x, y)
+        x, y, r = x[(r > .0135) & (r < .0505)], y[(r > .0135) & (r < .0505)], r[(r > .0135) & (r < .0505)]
+        cfg = {"thrust_N": 3.0, "air_density_kg_m3": 1.225, "disk_radius_m": 0.0505,
+               "swirl": {"rpm": 17300, "speed_m_s": 20.0, "lift_drag": 25.0, "hub_m": 0.0135, "tip_m": 0.005}}
+        s = {"disk_share": 1.0, "disks": [[0, 0, 0]], "full": True}
+        M = types.SimpleNamespace(zone=lambda c, n: np.arange(len(x)), cell_centre=np.c_[x, y, 0 * x], volume=np.full(len(x), 1e-9))
+        with tempfile.TemporaryDirectory() as t:
+            case = Path(t)
+            (case / "constant").mkdir()
+            (case / "constant/fvOptions").write_text("")
+            U = np.c_[0 * x, 0 * x, -20.0 - 200 * r]                  # faster further out: 23 to 30 m/s
+            torque = flow3d.write_rotor(case, cfg, s, M, U)
+            text = (case / "constant/fvOptions").read_text()
+            sets = list((case / "constant/polyMesh/sets").iterdir())
+            case_sets = {q.name: q.read_text() for q in sets}
+        ease = np.sqrt(np.clip((.0505 - r) / .005, 0, 1))
+        load = 3.0 * ease / ease.sum()
+        self.assertAlmostEqual(M.load.sum(), 3.0, delta=0.01)
+        self.assertLess(M.load[r > .0502].max(), 0.4 * M.load.max())
+        self.assertAlmostEqual(torque / np.sum(load * r * flow3d.swirl_push(cfg, r, 20 + 200 * r)), 1, delta=0.01)      # the air's own speed, not speed_m_s
+        self.assertGreater(torque, 1.1 * np.sum(load * r * flow3d.swirl_push(cfg, r, 20)))
+        f = np.array([[float(q) for q in m] for m in re.findall(r"U \(\((\S+) (\S+) (\S+)\) 0\)", text)]) * 1.225 * 1e-9
+        size = [int(re.search(r"^(\d+)$", case_sets[n], re.M).group(1)) for n in re.findall(r"cellSet (\w+);", text)] + [len(x)]
+        self.assertEqual(len(size), 19)
+        net = np.dot(size, f)
+        self.assertLess(np.abs(net[:2]).max(), 0.02)               # N: round the axis, so no net push sideways
+        self.assertAlmostEqual(net[2], -3.0, delta=0.01)
+        s["full"] = False
+        with self.assertRaises(ValueError):
+            flow3d.write_rotor(case, cfg, s, M)
+
+    def test_the_wires_bores_run_the_way_they_are_drawn(self):
+        import arm_solid
+        import numpy as np
+        for a, b, end in arm_solid.bores():
+            self.assertLess(a[0], b[0])                             # from outside the wall towards the motor,
+            self.assertGreater(end[1], arm_solid.pod.TOP)           # and up past the seat
+            for p, q in ((a, b), (b, end)):
+                sk, _, _, ex = arm_solid.tube(1.4, p, q)
+                plane = sk["params"]["plane"]
+                way = np.cross(plane["x_dir"], plane["y_dir"]) * ex["params"]["distance"]
+                np.testing.assert_allclose(way, [0, q[0] - p[0], q[1] - p[1]], atol=1e-9)
+        self.assertEqual(arm_solid.strength.__file__.split("/")[-2], "tilt-pod")
+        below = max(z for z in arm_solid.SOLID["bore_z"]) + arm_solid.SOLID["bore_r"]
+        self.assertLess(below, -arm_solid.pod.D["tab_r"][1])        # clear of the stop's tab
+
+    def test_backflow_counts_length_not_cells(self):
+        import backflow
+        import numpy as np
+        along = np.concatenate([np.linspace(0, 0.5, 5000), np.linspace(0.5001, 1, 500)])   # fine cells ahead, coarse behind
+        got = backflow.share(along, along > 0.5, 0.0, 1.0)
+        self.assertAlmostEqual(got["percent"], 50, delta=2)
+        self.assertIsNone(backflow.share(along, along > 2, 0.0, 1.0)["span"])
+
+    def test_the_force_splits_into_drag_and_lift(self):
+        import blades
+        d = blades.split(0.0, 1.0, {"arriving_side_m_s": 1.0, "arriving_along_m_s": 1.0}, 2.0)
+        self.assertAlmostEqual(d["own_drag_N_per_m"] + d["lift_along_N_per_m"], 0.0)   # the parts add up to the force along the jet
+        self.assertAlmostEqual(d["arriving_deg"], 45.0)
+        self.assertAlmostEqual(d["lift_along_N_per_m"], -1.0)                          # lift of air from the side pulls the arm forward
+
+
+class SlimArmBehindBlades(unittest.TestCase):
+    """blades.py --section foil."""
+
+    def setUp(self):
+        sys.path.insert(0, str(SIM.parent))
+        self.addCleanup(sys.path.remove, str(SIM.parent))
+        import blades
+        import types
+        self.blades = blades
+        self.arm = blades.arm_outline(types.SimpleNamespace(width=6, depth=30, tail=0.67, tilt=14, bow=0, nose=4))
+
+    def test_the_arm_leans_with_the_swirl(self):
+        nose, tail = min(self.arm), max(self.arm)
+        self.assertAlmostEqual(nose[0], -0.004, places=6)
+        self.assertGreater(tail[1] - nose[1], 0.005)                               # the blades move to +y and drag the air that way
+
+    def test_saves_are_thinned_but_for_the_newest(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            for t in ("0", "0.001", "2e-05", "0.002", "constant"):
+                (Path(d) / "processor0" / t / "polyMesh").mkdir(parents=True)
+                for f in ("U", "p", "nut", "phi"):
+                    (Path(d) / "processor0" / t / f).write_text("x")
+            for t in ("0", "2e-05", "0.001", "0.002", "0.003"):                    # this one is a save ahead of the other
+                (Path(d) / "processor1" / t / "polyMesh").mkdir(parents=True)
+            self.blades.slide.thin_out(Path(d), spare=1)
+            meshes = [{t.name for t in (Path(d) / p).iterdir() if (t / "polyMesh").exists() and t.name not in ("constant", "0.003")}
+                      for p in ("processor0", "processor1")]
+            self.assertEqual(meshes[0], meshes[1])                                 # or reconstructPar refuses the save
+            left = {t.name: len(list(t.iterdir())) for t in (Path(d) / "processor0").iterdir()}
+        self.assertEqual(left, {"0": 5, "2e-05": 3, "0.001": 3, "0.002": 5, "constant": 5})
+
+    def test_the_layers_stand_before_the_extrusion(self):                          # after it, Gmsh leaves them out and says nothing
+        import tempfile
+        import numpy as np
+        blade = np.array([(-0.026, -0.001), (-0.022, -0.001), (-0.022, 0.001), (-0.026, 0.001)])
+        with tempfile.TemporaryDirectory() as d:
+            geo = Path(d) / "m.geo"
+            self.blades.slide.write_geo(geo, self.arm, [blade], -0.018, 0.05, 0.006, 3e-4, 1.5e-4, 4.5e-4, (1e-5, 8e-4))
+            text = geo.read_text()
+            self.assertLess(text.index("BoundaryLayer Field = 30"), text.index("e2[] = Extrude"))
+            self.blades.slide.write_geo(geo, self.arm, [blade], -0.018, 0.05, 0.006, 3e-4, 1.5e-4, 4.5e-4)
+            self.assertNotIn("BoundaryLayer", geo.read_text())
+
+
 class Backend(unittest.TestCase):
     """backend.py answers each of SITL's frames once: a second answer would leave SITL reading every later message a step late."""
 

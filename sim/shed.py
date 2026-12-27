@@ -67,10 +67,17 @@ def section(kind, w, d, r=0.0, n=10):
     raise ValueError(f"no section {kind!r}")
 
 
-def write_geo(path, pts, w, cells):
-    """Lengths in metres; one cell thick, `w` thick."""
+def write_geo(path, pts, w, cells, box=None, sides=("sides", "sides"), fine=None):
+    """Lengths in metres; one cell thick, `w` thick. box: x from, to, y from, to. sides: the patches at the lowest and highest y.
+    fine: [(cell size, x from, to, y from, to)] (default: the wake)."""
     h = w / cells
-    box = [(-UP * w, -SIDE * w), (DOWN * w, -SIDE * w), (DOWN * w, SIDE * w), (-UP * w, SIDE * w)]
+    x0, x1, y0, y1 = box or (-UP * w, DOWN * w, -SIDE * w, SIDE * w)
+    box = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    fine = fine or [(2.5 * h, 0, 7 * w, -1.5 * w, 1.5 * w)]
+    boxes = "\n".join(f"Field[{i}] = Box; Field[{i}].VIn = {v:.9g}; Field[{i}].VOut = {w * 0.8:.9g}; Field[{i}].XMin = {a:.9g}; "
+                      f"Field[{i}].XMax = {b:.9g}; Field[{i}].YMin = {c:.9g}; Field[{i}].YMax = {d:.9g};" for i, (v, a, b, c, d) in enumerate(fine, 10))
+    side = {n: ", ".join(f"e[{k}]" for m, k in zip(sides, (2, 4)) if m == n) for n in sides}
+    side = " ".join(f'Physical Surface("{n}") = {{{v}}};' for n, v in side.items())
     out, n = [], len(pts)
     for i, (x, y) in enumerate(box + list(pts), 1):
         out.append(f"Point({i}) = {{{x:.9g}, {y:.9g}, 0}};")
@@ -80,19 +87,21 @@ def write_geo(path, pts, w, cells):
     out.append(f"""Line Loop(1) = {{1, 2, 3, 4}}; Line Loop(2) = {{{body}}}; Plane Surface(1) = {{1, 2}};
 Field[1] = Distance; Field[1].EdgesList = {{{body}}}; Field[1].NNodesByEdge = 200;
 Field[2] = Threshold; Field[2].IField = 1; Field[2].LcMin = {h:.9g}; Field[2].LcMax = {w * 0.8:.9g}; Field[2].DistMin = {w * 0.25:.9g}; Field[2].DistMax = {w * 5:.9g};
-Field[3] = Box; Field[3].VIn = {2.5 * h:.9g}; Field[3].VOut = {w * 0.8:.9g}; Field[3].XMin = 0; Field[3].XMax = {7 * w:.9g}; Field[3].YMin = {-1.5 * w:.9g}; Field[3].YMax = {1.5 * w:.9g};
-Field[4] = Min; Field[4].FieldsList = {{2, 3}}; Background Field = 4;
+{boxes}
+Field[4] = Min; Field[4].FieldsList = {{2, {", ".join(str(i) for i in range(10, 10 + len(fine)))}}}; Background Field = 4;
 Mesh.CharacteristicLengthExtendFromBoundary = 0; Mesh.CharacteristicLengthFromPoints = 0;
 e[] = Extrude {{0, 0, {w:.9g}}} {{ Surface{{1}}; Layers{{1}}; Recombine; }};
 Physical Volume("air") = {{e[1]}};
 Physical Surface("back") = {{1}}; Physical Surface("front") = {{e[0]}};
-Physical Surface("sides") = {{e[2], e[4]}}; Physical Surface("outlet") = {{e[3]}}; Physical Surface("inlet") = {{e[5]}};
+{side} Physical Surface("outlet") = {{e[3]}}; Physical Surface("inlet") = {{e[5]}};
 Physical Surface("body") = {{{", ".join(f"e[{5 + i}]" for i in range(1, n + 1))}}};
 """)
     path.write_text("\n".join(out))
 
 
-def write_case(case, w, speed, end, step, save):
+def write_case(case, w, speed, end, step, save, sides=None, nudge=0.05):
+    """sides: {patch: boundary condition of every field} (default: slip). nudge: cross flow to start with, over the speed."""
+    sides = "\n    ".join(f"{n} {{ {v} }}" for n, v in (sides or {"sides": "type slip;"}).items())
     k = 1.5 * (TURBULENCE * speed) ** 2
     omega = k / (NUT_RATIO * NU)
     foam._write(case, "constant/transportProperties", f"transportModel Newtonian;\nnu {NU};\n")
@@ -105,7 +114,7 @@ boundaryField
 {{
     inlet {{ {inlet} }}
     outlet {{ {outlet} }}
-    sides {{ type slip; }}
+    {sides}
     body {{ {body} }}
     front {{ type empty; }}
     back {{ type empty; }}
@@ -113,7 +122,7 @@ boundaryField
 """, cls)
     v, s = "volVectorField", "volScalarField"
     # a little cross flow to start with, so that shedding does not wait for rounding errors
-    field("U", v, "[0 1 -1 0 0 0 0]", f"({speed} {0.05 * speed} 0)", f"type fixedValue; value uniform ({speed} 0 0);",
+    field("U", v, "[0 1 -1 0 0 0 0]", f"({speed} {nudge * speed} 0)", f"type fixedValue; value uniform ({speed} 0 0);",
           f"type inletOutlet; inletValue uniform (0 0 0); value uniform ({speed} 0 0);", "type noSlip;")
     field("p", s, "[0 2 -2 0 0 0 0]", 0, "type zeroGradient;", "type fixedValue; value uniform 0;", "type zeroGradient;")
     for name, dims, x, wall in (("k", "[0 2 -2 0 0 0 0]", k, "kqRWallFunction"), ("omega", "[0 0 -1 0 0 0 0]", omega, "omegaWallFunction")):
@@ -170,7 +179,7 @@ def spin(M, U):
     return (out - np.bincount(M.neighbour, turn[:n], len(M.volume))) / M.volume
 
 
-def forces(case, w, speed, film=False):
+def forces(case, w, speed, film=False, view=VIEW):
     """[(time, Cd, Cl)] of every save, from the pressure and shear on the body's faces, written to forces.json; the saves but the last
     are then deleted. OpenFOAM's own force log cannot be used: any function object stops this package with a `sha1` error."""
     M = flow3d.Mesh(case)
@@ -180,7 +189,7 @@ def forces(case, w, speed, film=False):
     normal = area / mag[:, None]
     y = np.abs(np.einsum("ij,ij->i", M.centre[sl] - M.cell_centre[owner], normal))
     at = M.cell_centre[:, :2] / w
-    seen = np.nonzero((at[:, 0] > VIEW[0] - 1) & (at[:, 0] < VIEW[1] + 1) & (at[:, 1] > VIEW[2] - 1) & (at[:, 1] < VIEW[3] + 1))[0]
+    seen = np.nonzero((at[:, 0] > view[0] - 1) & (at[:, 0] < view[1] + 1) & (at[:, 1] > view[2] - 1) & (at[:, 1] < view[3] + 1))[0]
     rows, shots, all_ = [], [], saves(case)
     for t, d in all_:
         U = foam.read_field(d / "U")
@@ -241,20 +250,21 @@ def solve(case, a):
             "core_s_per_M_cell_steps": cpu / (cells * steps) * 1e6}
 
 
-def clip(gif, d, case, first, last, every, title):
-    """The saves first..last as a GIF: the air's speed, its spin, and the forces with a mark at the instant shown."""
+def clip(gif, d, case, first, last, every, title, view=VIEW, mark=None):
+    """The saves first..last as a GIF: the air's speed, its spin, and the forces with a mark at the instant shown. mark(axes) may draw
+    on the two pictures of the air and return move(t), called for each frame."""
     import matplotlib.pyplot as plt
     from matplotlib.tri import LinearTriInterpolator, Triangulation
     from PIL import Image
     FPS = 20
     film, w = np.load(case / "film.npz"), d["width_mm"]
     shots, tri = film["shots"], Triangulation(*(film["at"] * w).T)
-    ext = [v * w for v in VIEW]
-    gx, gy = np.meshgrid(np.linspace(ext[0], ext[1], 368), np.linspace(ext[2], ext[3], 192))
+    ext = [v * w for v in view]
+    gx, gy = np.meshgrid(np.linspace(ext[0], ext[1], 368), np.linspace(ext[2], ext[3], round(368 * (ext[3] - ext[2]) / (ext[1] - ext[0]))))
     draw = lambda v: LinearTriInterpolator(tri, v.astype(float))(gx, gy)  # noqa: E731
     t, cd, cl = history(case)
     pick = range(first, min(last, len(t) - 1) + 1, every)
-    pts = np.array(section(d["section"], w, d["depth_mm"], d["round_mm"]))
+    pts = np.array(d.get("outline_mm") or section(d["section"], w, d["depth_mm"], d["round_mm"]))
     fig, axs = plt.subplots(3, 1, figsize=(7, 9.4), height_ratios=(1.25, 1.25, 1), layout="constrained")
     ims = []
     for ax, k, cmap, lo, hi, label, scale in ((axs[0], 0, "viridis", 0, 1.6 * d["speed_m_s"], "air speed, m/s", d["speed_m_s"]),
@@ -263,6 +273,9 @@ def clip(gif, d, case, first, last, every, title):
         ax.fill(pts[:, 0], pts[:, 1], color="0.8", ec="k")
         ax.set(ylabel="across, mm")
         fig.colorbar(ims[-1][0], ax=ax, label=label)
+    move = mark(axs[:2]) if mark else lambda t: None
+    for ax in axs[:2]:
+        ax.set(xlim=ext[:2], ylim=ext[2:])
     span = slice(pick[0], pick[-1] + 1)
     ax = axs[2]
     ax.plot(t[span] * 1000, cd[span], color="#1f5fbf", label="drag"), ax.plot(t[span] * 1000, cl[span], color="#d1495b", label="side force (+ up)")
@@ -281,6 +294,7 @@ def clip(gif, d, case, first, last, every, title):
         line.set_xdata([t[i] * 1000] * 2)
         for dot, v in zip(dots, (cd, cl)):
             dot.set_data([t[i] * 1000], [v[i]])
+        move(t[i])
         fig.canvas.draw()
         frames.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())[..., :3].copy()))
     plt.close(fig)
