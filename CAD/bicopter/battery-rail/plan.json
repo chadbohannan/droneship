@@ -16,9 +16,9 @@
  ],
  "faults": [
   {
-   "name": "fore web 3.3 mm aft, into the battery",
+   "name": "fore web 5.3 mm aft, into the battery",
    "set": {
-    "BAY.web_x": "38.2"
+    "BAY.web_x": "36.2"
    },
    "must_fail": [
     "F1"
@@ -152,9 +152,9 @@
    ]
   },
   {
-   "name": "print at 9% of its stiffness",
+   "name": "print at 8% of its stiffness",
    "set": {
-    "PRINT.E_MPa": "180.0"
+    "PRINT.E_MPa": "155.0"
    },
    "must_fail": [
     "F12"

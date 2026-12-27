@@ -5,8 +5,8 @@
 
 The pod is clamped where it grips the axle. The motor's share of the thrust, the rotor's torque and the gyroscopic moment,
 either way, act at the motor's screw holes; the duct's share of the thrust acts on its inlet lip. The gap lost is what
-the duct's wall moves towards the propeller, which follows its seat as a rigid body. Not checked: a crash or hard landing (PLAN.md gives
-no load), vibration, creep. The print is taken to stand along the duct's axis.
+the duct's wall moves towards the propeller, which follows its seat as a rigid body. Not checked: collisions (the owner leaves them to
+real flights, 2026-12-26), vibration, creep. The print is taken to stand along the duct's axis.
 """
 import argparse
 import sys
@@ -35,6 +35,27 @@ def cases():
         top = P.duct_z + P.duct_h / 2
         load.append({"nodes": [{"cylinder": [0, 0, 63], "r_min": 52, "z": [top - 2, top + 0.1]}], "force_N": [0, 0, lip]})
     return {n: load + fea.couple_x(b, (-b, b), s * P.LOADS["gyro_Nmm"], D["bolt_hole_r"] + 0.05, SEAT) for n, s in (("gyro_up", 1), ("gyro_down", -1))}
+
+
+def flexing(r, path):
+    """A clip of the pod bending under the load `r`, put on and taken off, the movement exaggerated: the stress at each instant."""
+    import tempfile
+
+    from PIL import Image
+    scale, n = round(0.05 * np.ptp(r["nodes"], axis=0).max() / np.linalg.norm(r["disp"], axis=1).max()), 12
+    with tempfile.TemporaryDirectory() as t:
+        shots = []
+        for i in range(n // 2 + 1):
+            f = (1 - np.cos(2 * np.pi * i / n)) / 2
+            png = f"{t}/{i}.png"
+            fem.figure({**r, "vm": r["vm"] * f, "disp": r["disp"] * f}, "stress", png, f"Full thrust while tilting: {100 * f:3.0f} % of the load", (-25, -35), cap_MPa=5, scale=scale)
+            shots.append(Image.open(png).convert("RGB"))
+        w, h = (min(s.size[k] for s in shots) for k in (0, 1))
+        shots = [s.crop((0, 0, w, h)).resize((w * 3 // 4, h * 3 // 4)) for s in shots]
+        full = shots[-1].quantize(255)                            # one set of colours, from the fullest picture
+        shots = [s.quantize(palette=full, dither=0) for s in shots]
+        shots = shots[::-1] + shots[1:-1]                         # from the full load, so that a still copy shows it
+        shots[0].save(path, save_all=True, append_images=shots[1:], duration=110, loop=0)
 
 
 def gap_lost(r):
@@ -74,9 +95,14 @@ def main():
                        axle_stress_MPa=float(axle), thrust_N=T, size_mm=a.size, runs=runs)
     if a.figures:
         Path(a.figures).mkdir(parents=True, exist_ok=True)
-        f = f"{a.figures}/stress.png"
-        fem.figure(solved[worst], "stress", f, f"Pod, {worst}", "bottom", cap_MPa=5)
-        evidence.write(f"{f}.json", "CAD/bicopter/tilt-pod/strength.py")
+        r, low = solved[worst], [[-12, 12], [-70, 9], [-40, 8]]
+        shots = {"stress.png": ("stress", "Full thrust while tilting, from below", "bottom", None), "stress_top.png": ("stress", "Full thrust while tilting, from above", "top", None),
+                 "stress_arm.png": ("stress", "The arm alone, from the side", (-5, -5), low), "movement.png": ("displacement", "How far each part moves", (-25, -35), None)}
+        for name, (kind, title, view, crop) in shots.items():
+            fem.figure(r, kind, f"{a.figures}/{name}", title, view, crop=crop, cap_MPa=5 if kind == "stress" and not crop else None)
+            evidence.write(f"{a.figures}/{name}.json", "CAD/bicopter/tilt-pod/strength.py")
+        flexing(r, f"{a.figures}/flexing.gif")
+        evidence.write(f"{a.figures}/flexing.gif.json", "CAD/bicopter/tilt-pod/strength.py")
     print({k: v for k, v in d.items() if k not in ("inputs",)})
 
 

@@ -56,8 +56,8 @@ CATALOGUE = {
     # bought: propulsion
     "motor": use("motor-2207-2450", part="tilt-pod", bodies=["motor_prop"], estimate="motor-prop-mass"),
     "propeller": use("prop-d4-5", within="motor_prop", count=1, estimate="motor-prop-mass"),
-    "esc": use("esc-35a", part="tilt-pod", bodies=["esc"], estimate="esc-mass"),
-    "esc-capacitor": use("esc-capacitor", within="esc", count=1, estimate="esc-mass"),
+    "esc": use("esc-lumenier-36a", part="boom", bodies=["esc_r", "esc_l"], estimate="esc-mass"),
+    "esc-capacitor": use("esc-capacitor", within=["esc_r", "esc_l"], count=1, estimate="esc-mass"),
     "motor-screw": {"kind": "fastener", "title": "Screw M3, motor to beam", "ref": None, "within": "beam", "count": 4},
     # bought: tilt drive
     "servo": {"kind": "electrical", "title": "Servo, 9 g class, metal gear", "ref": "KST X08H Plus", "part": "tilt-joint",
@@ -82,7 +82,7 @@ CATALOGUE = {
                         "count": 1, "estimate": "wiring-mass"},
     "receiver": use("rc-receiver", part="tray", bodies=["receiver"], estimate="receiver-mass"),
     "position-sensor": use("flow-range-sensor", part="battery-rail", bodies=["position_sensor"], estimate="position-sensor-mass"),
-    "battery": use("battery-4s-1550", part="battery-rail", bodies=["battery"], estimate="battery-mass"),
+    "battery": use("battery-ovonic-4s-1550", part="battery-rail", bodies=["battery"], estimate="battery-mass"),
     # software
     "ardupilot": use("arducopter", runs_on="computer"),
     "os": use("emlid-raspbian", runs_on="computer"),

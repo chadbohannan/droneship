@@ -113,7 +113,18 @@ POD = {
     "plate_top": 4.0, "plate_t": 3.5, "hub_r": 11.2, "hub_hole_r": 5.1,   # motor seat; its top puts the blades in the duct's band
     "bolt_hole_r": 1.6, "bolt_head_r": 2.85, "bolt_head_h": 1.65, "bolt_l": 8.0,   # M3 x 8 button heads, from below
     "wall": 0.8,                                           # duct wall, thinned from outside v3's airflow surface; two print lines
-    "beam_h": 8.0, "beam_w": 7.0,                          # grips the axle and runs to the motor seat
+    # tilt-pod/10: the arm from the duct's wall to the seat is a streamlined strut (chosen by tilt-pod/9's trials; wiki: duct-arm), with the
+    # three motor wires in bores inside it. "beam": the 7 x 8 mm beam up to tilt-pod/8
+    "arm": "slim", "arm_w": 6.5, "arm_tail": 0.8,                     # streamlined across the jet: its width and its blunt tail
+    "arm_h": 26.0,                                                    # its tail's height under the tilt axis: tilt-pod/10 had 32, too deep for the owner (2026-12-24)
+    "arm_root": -54.0, "arm_cone": -43.0,                             # its end outside the wall; where the shaft's taper has gone into it, y
+    "arm_nose": 3.6, "arm_rise": (-40.0, -26.0),                      # its nose climbs smoothly by this much to the seat, over this y (level with its top, 4.0, the CAD could not join them)
+    "arm_under": (-24.0, 11.0, -5.0),                                 # its tail curves up from the first y to the second, and ends at this z
+    "arm_flare": 4.0, "arm_flare_y": (-54.0, -40.0),                  # how much wider it is at the duct's wall, where a knock on it breaks it, and the y over which that fades
+    "arm_corner": 7.0,                                                # radius of its low outer corner, the part a knock finds first
+    "wire_r": 1.15, "chan_gap": 0.25,                                 # 18 AWG over its insulation (estimates.json, motor-wire), and the channel's play
+    "chan_top": -10.1, "chan_bend_r": 5.0, "chan_deg": 60.0, "chan_exit": -10.9,   # the one flat channel for all three: its top at the wall, below the stop's tab; its bend's inner radius; its rise; its edge nearest the motor at the seat, y
+    "beam_h": 8.0, "beam_w": 7.0,                          # the beam: grips the axle and runs to the motor seat
     "hump_z": 7.0, "hump_y": (-37.0, -11.5),               # the beam's top past the axle, below the motor's bell
     "gusset": (4.0, 8.0),                                  # flare each side where the beam meets the seat: across, along
     "keel_w": 5.0, "keel_end": 11.0,                       # the beam goes on under the seat, between the screw heads
@@ -140,6 +151,11 @@ BULKHEAD = {
     # through the thin truss (boom/7)
     "foot_x": 40.0, "foot": (10.0, 10.0, 52.0),   # airframe/11: under the 0.6 m/s landing, 10 gives 12.4 MPa at the root (G6) and 9.5 fails with friction 0.8
     "foot_hole_r": 1.3,
+    # boom/10: the ESC's clip on the outer face, across the open bay under the joint (owner, 2026-12-25). The ESC's lower edge tucks under a lip
+    # on the middle rail; a bar along its upper edge, rooted on the aft diagonal and free at its fore end, springs up and snaps over it. The
+    # bar bends in the plate's plane, along the print's layers. Its ends are open for the wires. None: no clip
+    "clip": {"esc": (32.0, 6.0, 19.0), "gap": 0.2, "wall": 1.6, "lip": 1.2, "lip_t": 1.2, "bar_t": 1.6, "bar_x": (-20.5, 7.0), "bite_x": -4.0,
+             "stop": 1.6, "stop_h": 3.0},
     "floor_tie": True,      # the battery floor is bolted along both bottom rails and ties them across: strength.py holds them in y
 }
 
@@ -198,7 +214,7 @@ duct_h = 41.0
 # the duct's mid-height above the tilt axis: the axle runs at the motor beam's height (wiki, Bicopter Airframe: Choices), because at
 # the duct's mid-height it could only end under the blades
 duct_z = 17.5
-mass_limit = 600.0              # R0 (580 g target; 600 g allowed while the layout settles)
+mass_limit = 610.0              # R0 (owner, 2026-12-24: 610 g before wiring; held here with the wiring counted)
 com_below_axis = (30.0, 50.0)   # R7
 
 # What the "power_wiring" stand-in is made of, 45.8 g (sources and doubts: wiki, Bicopter Airframe, Mass). Totals are plain numbers
@@ -217,7 +233,6 @@ STANDINS = {
     "tilt-pod": {"motor_prop": (38.5, [0, 0, 15.5], None),  # duct (DUCT_MASS) added by the generator
                  # tilt-pod/pod.py's beam, seat, spokes and boss (5.5 cm³) with 4.1 g of M3 screws and nuts; a box round the beam
                  "beam": (5.5 * PRINT["density_g_cm3"] + 4.1, [0, -28, 0], [7, 62, 11]),
-                 "esc": (10.7, [3.1, 31, -0.5], [5, 30, 10]),  # on edge against the outboard spoke; 8 g and a 2.7 g capacitor, which is not drawn
                  "axle": (4.9, [0, -59.25, 0], None)},  # 4 mm steel, 51.5 mm: from the beam through both bearings into the coupling
     "tilt-joint": {"joint_block": (11.5, [-4.75, wall_y + 15 - servo_in / 2, 0], [39.5, 40.7, 28]),  # box round joint.py's block; standin.json only
                    "bearing_in": (1.0, [0, wall_y + 22 - servo_in, 0], [10.3, 4, 10.3]), "bearing_out": (1.0, [0, wall_y + 34 - servo_in, 0], [10.3, 4, 10.3]),
@@ -232,21 +247,25 @@ STANDINS = {
     # the bulkheads themselves are boom/bulkhead.py's
     "boom": {"boom": (7.3, [0, 0, 14.0], None),  # glass-fibre tube 10 × 1 mm through the bulkhead tops, y ±(wall_y + 3)
              # bolts and inserts (housings, servos, tray, floor, bars), about 16 M2–M2.5, spread on the bulkheads
-             "hardware_r": (3.0, [0, wall_y + 1.5, -43], [86, 3, 20]), "hardware_l": (3.0, [0, -wall_y - 1.5, -43], [86, 3, 20])},
+             "hardware_r": (3.0, [0, wall_y + 1.5, -43], [86, 3, 20]), "hardware_l": (3.0, [0, -wall_y - 1.5, -43], [86, 3, 20]),
+             # airframe/13: the ESCs, flat on the bulkheads' outer faces under the shaft's boss, inboard of the arms (owner, 2026-12-23). Lumenier
+             # 36 A, 6 g listed without wires, and a 2.7 g capacitor, which is not drawn. Held by BULKHEAD clip
+             "esc_r": (8.7, [0, wall_y + 3.0 + 3.0, -38.8], [32, 6, 19]), "esc_l": (8.7, [0, -wall_y - 3.0 - 3.0, -38.8], [32, 6, 19])},
     "tray": {"tray": (12.0, [0, 0, -32.5], [90, 76, 35]),  # lid (structural) and floor; the bulkheads are its sides
              "pi_navio": (69.0, [0, 0, -29], [85, 56, 27]),  # Navio2 on top, near the tilt axis (R8)
              "power_wiring": (45.8, [0, 0, -47], [60, 42, 6]),   # between the Pi's standoffs
              "receiver": (5.0, [37.0, 0, -47.5], [12, 20, 5])},  # inside the fore wall
     "battery-rail": {"position_sensor": (5.5, [0, 0, -104.5], [30, 18, 15]),  # looks down from under the floor, for R17: MicoAir MTF-01 optical flow and range, 4.5 g and a 1 g lead
                      # the floor and the fore web are battery-rail/bay.py's; the battery slides out aft, strapped
-                     "battery": (167.0, [0, 0, -80], [76, 38, 30])},
+                     # Ovonic 4S 1550 mAh 100C (owner, 2026-12-23), as listed; its underside stays on the cross beams at z = -95
+                     "battery": (184.0, [0, 0, -77.5], [72, 37, 35])},
     # the gear is gear/gear.py's
 }
 COMPASS = "pi_navio"
-MAGNETIC = ("servo", "servo_motor", "esc", "motor_prop", "battery")  # current and magnet sources (R13)
+MAGNETIC = ("servo", "servo_motor", "esc_r", "esc_l", "motor_prop", "battery")  # current and magnet sources (R13)
 # body -> the body or bodies that carry it. A carrier named _r is the same-side one for a left placement; a
 # carrier in another part is found in the placement on the same side.
-ATTACH = {"beam": "shroud", "boss": "beam", "motor_prop": "beam", "esc": "beam", "axle": ("bearing_in", "bearing_out"), "bearing_in": "joint_block", "bearing_out": "joint_block",
+ATTACH = {"beam": "shroud", "boss": "beam", "motor_prop": "beam", "esc_r": "bulkhead_r", "esc_l": "bulkhead_l", "axle": ("bearing_in", "bearing_out"), "bearing_in": "joint_block", "bearing_out": "joint_block",
           "collar": "bearing_out",
           "joint_block": "bulkhead_r", "servo": "joint_block", "servo_motor": "servo", "coupling": ("servo", "axle"),  # must clear joint_block and the bulkhead
           "boom": ("bulkhead_r", "bulkhead_l"),

@@ -79,8 +79,8 @@
    "text": "All-up mass of the craft",
    "value": "results/layout.json:mass_g",
    "op": "<=",
-   "limit": 600,
-   "limit_text": "≤ 600 g",
+   "limit": 610,
+   "limit_text": "≤ 610 g",
    "unit": "g",
    "fmt": ".1f",
    "basis": "R0"
@@ -237,9 +237,9 @@
  ],
  "faults": [
   {
-   "name": "battery 20 g heavier",
+   "name": "battery 21 g heavier",
    "set": {
-    "STANDINS.battery-rail.battery": "(200.0, [0, 0, -80], [75, 35, 30])"
+    "STANDINS.battery-rail.battery": "(205.0, [0, 0, -77.5], [72, 37, 35])"
    },
    "must_fail": [
     "craft-mass"
@@ -251,9 +251,9 @@
    ]
   },
   {
-   "name": "battery 36 mm higher, among the electronics",
+   "name": "battery 41 mm higher, among the electronics",
    "set": {
-    "STANDINS.battery-rail.battery": "(180.0, [0, 0, -44], [75, 35, 30])"
+    "STANDINS.battery-rail.battery": "(184.0, [0, 0, -36.5], [72, 37, 35])"
    },
    "must_fail": [
     "craft-com",

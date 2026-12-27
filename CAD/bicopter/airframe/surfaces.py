@@ -46,6 +46,9 @@ def main():
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     files = part_files({})
+    air = Path(files["tilt-pod"]).with_name("air.json")   # the pod's outside alone: the wires fill the channel in its arm, and neither is in pod.json's bodies
+    if air.is_file():
+        files["tilt-pod"] = air
     written, disks = [], []
     for part, places in P.PLACEMENTS.items():
         cmds = json.loads(Path(files[part]).read_text())

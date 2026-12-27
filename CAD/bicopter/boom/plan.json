@@ -101,6 +101,19 @@
    "steps": [
     "strength.py"
    ]
+  },
+  {
+   "name": "clip's bar 0.4 mm thicker",
+   "set": {
+    "BULKHEAD.clip.bar_t": "2.0"
+   },
+   "must_fail": [
+    "B8"
+   ],
+   "steps": [
+    "bulkhead.py$",
+    "bulkhead.py check"
+   ]
   }
  ],
  "views": [
@@ -116,6 +129,11 @@
    "path": "results/fig/frame_exploded.png",
    "caption": "Exploded along the tilt axis: each bulkhead with its hardware, the tie tube above",
    "section": "The frame exploded"
+  },
+  {
+   "path": "results/fig/clip.png",
+   "caption": "The ESC in its clip, from outside: the lower edge tucks under a lip, the bar above snaps over the upper edge",
+   "section": "The clip"
   }
  ]
 }

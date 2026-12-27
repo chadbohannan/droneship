@@ -59,6 +59,36 @@ def bays():
     return [[tl, tr, mid], [tl, mid, ml], [tr, mr, mid], [ml, mid, bl], [mid, mr, br], [mid, br, bl]]
 
 
+def esc_box():
+    """The clipped ESC: x, y and z ranges. It lies on the outer face, its lower edge just above the middle rail's top."""
+    c = B["clip"]
+    w, t, h = c["esc"]
+    z = B["rail_z"][1] + B["w"] / 2 + c["gap"]
+    return (-w / 2, w / 2), (LOW, LOW + t), (z, z + h)
+
+
+def clip(name):
+    """Joined to the plate: the lower wall with its lip and end stops, on the middle rail, and the bar with its lip above."""
+    c, on = B["clip"], dict(targets=[name], operation="join")
+    (x0, x1), (y0, y1), (z0, z1) = esc_box()
+    g, front = c["gap"], (y1 + c["gap"], y1 + c["gap"] + c["lip_t"])
+    s0, s1 = x0 - g - c["stop"], x1 + g + c["stop"]
+    out = [box((s0, s1), (y0 - 1, front[1]), (z0 - g - c["wall"], z0 - g), **on), box((s0, s1), (front[0], front[1]), (z0 - g - 0.5, z0 + c["lip"]), **on)]
+    out += [box(x, (y0 - 1, front[1]), (z0 - g - 0.5, z0 + c["stop_h"]), **on) for x in ((s0, x0 - g), (x1 + g, s1))]
+    b0, b1 = c["bar_x"]
+    out += [box((b0, b1), (IN, front[1]), (z1 + g, z1 + g + c["bar_t"]), **on),
+            box((c["bite_x"], b1), (front[0], front[1]), (z1 - c["lip"], z1 + g + 0.5), **on)]
+    return out
+
+
+def bar_stress():
+    """MPa at the bar's root while it is lifted clear of the ESC's edge, by hand: a cantilever from the diagonal to its lip's middle."""
+    c = B["clip"]
+    x_root = B["top_x"][0] + (B["mid_x"] - B["top_x"][0]) * (B["rail_z"][0] - esc_box()[2][1]) / (B["rail_z"][0] - B["rail_z"][1]) + B["w"] / 2
+    length, lift = (c["bite_x"] + c["bar_x"][1]) / 2 - x_root, c["lip"]
+    return 1.5 * P.PRINT["E_MPa"] * c["bar_t"] * lift / length ** 2
+
+
 def bulkhead(name="bulkhead_r"):
     on = dict(targets=[name])
     join, cut = dict(on, operation="join"), dict(on, operation="cut")
@@ -73,6 +103,8 @@ def bulkhead(name="bulkhead_r"):
     c += [rod(B["socket_r"], (IN - B["socket_l"], OUT), 0, TUBE_Z, **join)]
     fx, fy, fz = B["foot"]
     c += [box((s * B["foot_x"] - fx / 2, s * B["foot_x"] + fx / 2), (LOW - 0.5, IN + 3 + fy), (bot, bot + fz), **join) for s in (-1, 1)]
+    if B["clip"]:
+        c += clip(name)
     if K.SHAFT:   # airframe/9: the bushing's boss, the servo's ears and the stop are printed here; no window, no joint screws
         y = (IN - B["socket_l"] - 1, OUT)   # ends at the face: beyond it the cut would nick the boss's top and leave a sliver
         c += K.housing(name) + [rod(P.boom_od / 2 + B["tube_gap"], y, 0, TUBE_Z, **cut)] + K.bore(name)
@@ -87,18 +119,33 @@ def bulkhead(name="bulkhead_r"):
     return c
 
 
+def plain():
+    """The bulkhead without its clip, to weigh the clip."""
+    keep, B["clip"] = B["clip"], None
+    try:
+        return bulkhead()
+    finally:
+        B["clip"] = keep
+
+
 def tube(name="boom"):
     return [rod(P.boom_od / 2, (-OUT, OUT), 0, TUBE_Z, body_name=name), rod(P.boom_od / 2 - 1, (-OUT - 1, OUT + 1), 0, TUBE_Z, operation="cut", targets=[name])]
 
 
-def frame():
-    """Both bulkheads, the tube, and the bolts' mass spread on each as in the stand-in."""
+def frame(weighed=True):
+    """Both bulkheads, the tube, the ESCs in their clips, and the bolts' mass spread on each as in the stand-in."""
     left = [*bulkhead("bulkhead_l"), cmd("solid.move", bodies=["bulkhead_l"], matrix=[[-1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0]])]
     c = bulkhead() + left + tube()
     S = P.STANDINS["boom"]
     for s in "rl":
         m, (x, y, z), (a, b, h) = S[f"hardware_{s}"]
         c += [box((x - a / 2, x + a / 2), (y - b / 2, y + b / 2), (z - h / 2, z + h / 2), body_name=f"hardware_{s}")]
+    if B["clip"]:
+        for side, turn in (("r", 1), ("l", -1)):
+            x, y, z = esc_box()
+            c += [box(*(tuple(sorted((turn * a, turn * b))) for a, b in (x, y)), z, body_name=f"esc_{side}")]
+    if not weighed:
+        return c
     v = cad.volumes(c)
     for b, x in v.items():
         rho = PRINT if b.startswith("bulkhead") else S[b][0] / x * 1000
@@ -118,6 +165,9 @@ def steps():
     s += [(f"hold joint nut {i + 1} from inside", [rod(3.2, (IN - 20, IN), x, z)], ["bulkhead_r", "boom", "servo", "servo_motor", "joint_block"]) for i, (x, z) in enumerate(K.BOLTS)]
     s += [(f"drive enclosure screw {i + 1} from outside", [rod(2.5, (LOW, LOW + 25), x, z)], ["bulkhead_r"] + ([] if K.SHAFT else ["joint_block"])) for i, (x, z) in enumerate(B["tray_holes"])]
     s += [(f"push wire foot {i + 1} up into its leg", [pin(G_R, x, IN + 3 + B["foot"][1] / 2, (B["bottom"] - far, B["bottom"]))], ["bulkhead_r"]) for i, x in enumerate((-B["foot_x"], B["foot_x"]))]
+    if B["clip"]:
+        (x0, x1), (y0, y1), (z0, z1) = esc_box()
+        s += [("lay the ESC in its clip", [box((x0, x1), (y0 + 0.01, y1), (z0, z1))], ["bulkhead_r"])]
     m, (x, y, z), (a, b, h) = P.STANDINS["battery-rail"]["battery"]
     return s + [("slide the battery out forward", [box((x - a / 2, x + a / 2 + 100), (y - b / 2, y + b / 2), (z - h / 2, z + h / 2))], ["bulkhead_r"])]
 
@@ -128,15 +178,22 @@ def check(out):
     over, st = cad.overlaps(every, ["bulkhead_r", "boom"], ["bulkhead_r", "boom", *cad.names(joint())]), cad.access(every, steps())
     d = dict(volume_mm3=v["bulkhead_r"], mass_g=v["bulkhead_r"] * PRINT / 1000, overlap_mm3=cad.total(over), overlaps=[[i["a"], i["b"], i["volume_mm3"]] for i in over],
              coupling_gap_mm=cad.gaps(every, [K.COUPLING_BODY], ["bulkhead_r"])[K.COUPLING_BODY], blocked_steps=cad.blocked(st), steps=st)
+    if B["clip"]:
+        d.update(clip_mass_g=(v["bulkhead_r"] - cad.volumes([*plain()], ["bulkhead_r"])["bulkhead_r"]) * PRINT / 1000, bar_stress_MPa=bar_stress())
     evidence.write(out, "CAD/bicopter/boom/bulkhead.py check", **d)
     cad.report(d, st)
 
 
 def figures(folder):
     t = "CAD/bicopter/boom/bulkhead.py figures"
+    if B["clip"]:
+        about = [[-1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0]]   # turned round, to look at the outer face
+        for png, more in (("clip", [box(*esc_box(), body_name="esc")]), ("clip_empty", [])):
+            c = bulkhead() + more
+            cad.figure(f"{folder}/{png}.png", c + [cmd("solid.move", bodies=cad.names(c), matrix=about)], hide=[], tool=t)
     cad.figure(f"{folder}/bulkhead.png", bulkhead(), "right", tool=t)
-    cad.figure(f"{folder}/frame.png", frame()[:-8] + joint(), hide=[], tool=t)
-    cad.figure(f"{folder}/frame_right.png", frame()[:-8] + joint(), "right", hide=[], tool=t)
+    cad.figure(f"{folder}/frame.png", frame(weighed=False) + joint(), hide=[], tool=t)
+    cad.figure(f"{folder}/frame_right.png", frame(weighed=False) + joint(), "right", hide=[], tool=t)
 
 
 def main():

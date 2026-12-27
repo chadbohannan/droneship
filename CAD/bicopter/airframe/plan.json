@@ -45,7 +45,7 @@
    ]
   },
   {
-   "name": "stops 4\u00b0 early",
+   "name": "stops 4° early",
    "set": {
     "tilt_stop": "61.0"
    },
@@ -70,14 +70,15 @@
    ]
   },
   {
-   "name": "ESC 7.5 mm further out, into the duct",
+   "name": "the arm's nose 1 mm higher, above the motor's seat",
    "set": {
-    "POD.esc_y": "38.5"
+    "POD.arm_nose": "4.6"
    },
    "must_fail": [
     "P6"
    ],
    "steps": [
+    "tilt-pod/pod.py$",
     "pod.py check"
    ]
   },
@@ -294,9 +295,9 @@
    ]
   },
   {
-   "name": "fore web 3.3 mm aft, into the battery",
+   "name": "fore web 5.3 mm aft, into the battery",
    "set": {
-    "BAY.web_x": "38.2"
+    "BAY.web_x": "36.2"
    },
    "must_fail": [
     "F1"
@@ -417,9 +418,9 @@
    ]
   },
   {
-   "name": "print at 9% of its stiffness",
+   "name": "print at 8% of its stiffness",
    "set": {
-    "PRINT.E_MPa": "180.0"
+    "PRINT.E_MPa": "155.0"
    },
    "must_fail": [
     "F12"

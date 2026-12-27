@@ -46,7 +46,7 @@ Limit the servos to R2's ±40° with `SERVO3_MIN` and `SERVO4_MIN` about 1167 an
 | Item | Choice |
 |------|--------|
 | Axle | 4 mm hardened, ground, chrome-plated linear shaft (h6). Cut with an abrasive wheel; grind flats for the clamps |
-| Bearings | Two F684ZZ flanged ball bearings (4 × 9 × 4 mm, flange 10.3 × 0.6 mm) per joint |
+| Bearings | Two 6701ZZ ball bearings (12 × 18 × 4 mm) per joint, on the pod's shaft |
 | Servo | KST X08 Plus, the version with a flange and four screws parallel to the shaft. Order one and run V7 before ordering the second |
 | Coupling | 4 mm aluminium beam coupling, 12.7 × 19.1 mm; its hub clamps on the servo's 15-tooth, 3.9 mm spline. Blue threadlocker on clamp screws |
 

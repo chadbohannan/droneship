@@ -38,10 +38,11 @@ def tray(folder):
 def boom(folder):
     """The frame alone, whole and end-on, then exploded: bulkhead.py's own figures add the tilt joint, a sibling part."""
     import bulkhead as B   # out along the tilt axis: each bulkhead with its hardware; the tie tube up
-    cad.figure(f"{folder}/frame_alone.png", B.frame()[:-8], hide=[], tool=f"{TOOL} figures boom")
-    cad.figure(f"{folder}/frame_alone_right.png", B.frame()[:-8], "right", hide=[], tool=f"{TOOL} figures boom")
-    exploded.view(f"{folder}/frame_exploded.png", B.frame()[:-8], [("tie tube (glass fibre)", ["boom"], "+z"), ("bulkhead, left", ["bulkhead_l", "hardware_l"], "-y"),
-                  ("bulkhead, right", ["bulkhead_r", "hardware_r"], "+y")], "iso", tool=f"{TOOL} figures boom")
+    cad.figure(f"{folder}/frame_alone.png", B.frame(weighed=False), hide=[], tool=f"{TOOL} figures boom")
+    cad.figure(f"{folder}/frame_alone_right.png", B.frame(weighed=False), "right", hide=[], tool=f"{TOOL} figures boom")
+    exploded.view(f"{folder}/frame_exploded.png", B.frame(weighed=False), [("tie tube (glass fibre)", ["boom"], "+z"), ("bulkhead, left", ["bulkhead_l", "hardware_l"], "-y"),
+                  ("bulkhead, right", ["bulkhead_r", "hardware_r"], "+y"),
+                  ("ESC, left", ["esc_l"], "-y"), ("ESC, right", ["esc_r"], "+y")], "iso", tool=f"{TOOL} figures boom")
 
 
 # the whole craft: each placement of params.PLACEMENTS, which way it leaves, and its label (one per part; the left side unlabelled)
@@ -59,6 +60,8 @@ def renamed(C, script, prefix):
             p["name"] = f"{prefix}.{p['name']}"
         if isinstance(p.get("sketch"), str):
             p["sketch"] = f"{prefix}.{p['sketch']}"
+        if "sections" in p:                                     # a loft's outlines
+            p["sections"] = [{**x, "sketch": f"{prefix}.{x['sketch']}"} for x in p["sections"]]
         out.append(dict(c, params=p))
     return out
 
@@ -76,6 +79,8 @@ def airframe(folder):
             t = [m[0][3], m[1][3], m[2][3]]
             cmds += c + ([cad.cmd("solid.move", bodies=bodies[name], axis=[0, 0, 1], angle=float(z), origin=[0, 0, 0])] if z else []) + \
                 ([cad.cmd("solid.move", bodies=bodies[name], translate=t)] if any(t) else [])
+    lofted = [x["sketch"] for c in cmds for x in c["params"].get("sections", [])]
+    cmds += [cad.cmd("browser.visibility", visible=False, items=lofted)] if lofted else []   # or the arms' outlines stay behind
     order = ["boom", "joint_r", "joint_l", "pod_r", "pod_l", "tray", "battery_rail", "gear"]
     groups = [(OUT[n][1] or "", bodies[n], OUT[n][0]) for n in order if n in bodies]
     exploded.view(f"{folder}/airframe_exploded.png", cmds, groups, "iso", tool=f"{TOOL} figures airframe", gap=15, labels_skip={""})

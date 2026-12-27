@@ -20,10 +20,10 @@ Fixed for this craft. Changing one is the person's decision.
 |------|--------|
 | Rotors | Two, ducted: Gemfan D4-5 (4 in, 5 blades) in the v3 duct profile |
 | Motors | XILO Stealth 2207, 2450 KV |
-| Battery | 4S 1550 mAh LiPo, 22.9 Wh |
+| Battery | Ovonic 4S 1550 mAh 100C LiPo, 22.94 Wh (owner, 2026-12-23). Listed at 184 g ±20 g, 72 × 37 × 35 mm; the design up to airframe/12 has 167 g, 76 × 38 × 30 mm |
 | Flight controller | Raspberry Pi 3B with Navio2. No external GPS; an indoor position source is still to be chosen |
 | Tilt | One servo per rotor, KST X08 Plus series at 8.2 V |
-| ESCs | Two, accepting PWM; model to come from the owner. 8 g each is assumed |
+| ESCs | Two Lumenier 36 A BLHeli_32, 2–6S (owner, 2026-12-23, if they suit the motor: they do on current and voltage; plain PWM input is not stated by the shop). Listed at 6 g without motor wires, 32 × 19 × 6 mm; the design up to airframe/12 has 8 g, 30 × 10 × 5 mm |
 | Structure | Printed ABS and glass fibre; no carbon or metal in the frame. Axles and bearings are steel |
 
 ### Decisions to keep
@@ -33,6 +33,8 @@ Settled by the owner. Design to them, and do not reopen them unless asked.
 - The props stay ducted (Gemfan D4-5). Do not recommend open props as the default.
 - The balloon carries about 90% of the craft's own weight, as a working target, not a requirement. Thrust lifts the payload: never size the balloon for it. Without the balloon the craft only has to make a controlled emergency landing; that landing, with payload, sizes thrust and mass.
 - The structure is non-conductive: printed ABS parts and a glass-fibre tie tube (ABS replaced PETG on 2026-12-16). Small steel parts such as the axles and wire feet are allowed.
+- **Motor wires inside the arm** (2026-12-23): the arm that carries the motor has bores for the three wires from the ESC, so that no wiring lies in the rotor's wash.
+- **ESCs on the bulkheads** (2026-12-23), not on the pods: the three motor wires cross from bulkhead to pod with enough slack to follow the tilt.
 
 ## Requirements
 
@@ -40,7 +42,7 @@ Settled by the owner. Design to them, and do not reopen them unless asked.
 
 | # | Requirement | Value | Basis | Checked by |
 |---|-------------|-------|-------|------------|
-| R0 | All-up mass without balloon or payload | 600 g or less | Provisional. Set by the emergency landing (R15): each gram saved is about a gram of payload | `craft-mass` |
+| R0 | Mass without balloon or payload, before wiring | 610 g or less | Owner, 2026-12-24; it was 600 g with wiring. Set by the emergency landing (R15): each gram saved is about a gram of payload. The check counts the wiring (about 46 g) too, so it is stricter than this: see Requirements in question | `craft-mass` |
 | R1 | Rotor centre span | 266 mm | Carried over from the test-bench quad | Set in `params.py` |
 | R2 | Tilt range, commanded | ±40° on the rotors alone and below 2 m; all of R3 under the balloon above 2 m | Holding station empty in a draught needs ±60°. In simulation a burst 1–1.5 m up at ±60° gave a few landings too fast sideways; at ±40°, or from 2 m up, none | `craft-station`, `craft-burst` |
 | R3 | Tilt range, hardware | ±60°, with stops at ±65° | The servo's travel. Relaxed from ±90° on 2026-12-15: outdoor wind no longer applies | Clearance only, by `craft-sweep` and `craft-gap` |
@@ -63,10 +65,12 @@ Settled by the owner. Design to them, and do not reopen them unless asked.
 ### Not specified yet
 
 - **Flight time with the balloon.**
-- **Strength:** the crash or hard-landing load to survive. The bulkheads assume 1 m/s onto one side's feet, stopped in 5 mm (97 N).
+- **Collisions are not designed for** (owner, 2026-12-26): what happens when the craft hits something is left to real flights.
+- **Strength:** the hard-landing load to survive. The bulkheads assume 1 m/s onto one side's feet, stopped in 5 mm (97 N).
 
 ### Requirements in question
 
+- **R0, what "before wiring" leaves out:** read as the 45.8 g of power module, regulator and leads, it allows about 656 g in flight. Until the owner says so, designs are held to 610 g with the wiring counted.
 - **V6, position error of 0.1 m:** asked of flight without the balloon, where only a controlled landing is needed. `craft-station` now checks the normal state, with the balloon.
 - **R7, centre of mass:** has no limit fore-aft or sideways. In simulation, landing after a balloon burst 1 m up or lower needs the centre known to about 1 mm. Proposed: within 1 mm of the place given to the controller, in x and y, with payload.
 - **R15, thrust-to-weight of 1.5:** simulation supports 1.3, which allows about 115 g more payload at reserve voltage.
@@ -87,7 +91,7 @@ The airframe is a candidate to build when it meets every requirement in CAD and 
 | V1 | Thrust-to-weight from the parts' masses and the assumed thrust | 1.5 or more without balloon or payload, at full voltage (`craft-thrust`) |
 | V3 | Assembly swept at −65°, −45°, 0°, +45° and +65° | No pod overlaps another part (`craft-sweep`) |
 | V4 | Mass properties of the assembly, passed to the simulator by `craft.py` | R0 and R7 met (`craft-mass`, `craft-com`) |
-| V5 | FEM of the pod, axle, joint and bulkheads under 8 N thrust with 0.13 N·m gyroscopic torque, and under a crash load | Stress within the material's limit; the 1 mm propeller tip gap is kept |
+| V5 | FEM of the pod, axle, joint and bulkheads under 8 N thrust with 0.13 N·m gyroscopic torque, and under the landing load | Stress within the material's limit; the 1 mm propeller tip gap is kept |
 | V6 | Simulated flight without balloon in stock ArduCopter: hover, 5 m out and back, land | No failures; settled position error 0.1 m or less (`craft-flies`, `craft-holds`) |
 | V12 | Simulated flight with the balloon in a 1.3 m/s draught, and landings after a burst from 1, 2 and 10 m, with 0–250 g (`sim/bicopter/balloon_flights.py`) | R15, R17 (`craft-station`, `craft-balloon`, `craft-burst`). Not yet at reserve voltage |
 

@@ -392,11 +392,11 @@
    "center": [
     0.0,
     0.0,
-    -80.0
+    -77.5
    ],
-   "length": 76.0,
-   "width": 38.0,
-   "height": 30.0,
+   "length": 72.0,
+   "width": 37.0,
+   "height": 35.0,
    "body_name": "battery"
   }
  },
@@ -446,7 +446,7 @@
   "command": "material.create",
   "params": {
    "name": "mat_battery",
-   "density_g_cm3": 1.9275161588180982
+   "density_g_cm3": 1.9734019734019732
   }
  },
  {

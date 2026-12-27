@@ -17,6 +17,8 @@ LIBRARY = {
     "esc-35a": {"kind": "electronic", "title": "ESC, single, 35 A, BLHeli_32 or AM32, PWM", "ref": None},
     "esc-capacitor": {"kind": "electrical", "title": "Capacitor, 470 µF 35 V, 10 × 20 mm", "ref": None},
     "battery-4s-1550": {"kind": "electrical", "title": "LiPo 4S 1550 mAh 130C", "ref": "Tattu R-Line V4 4S 1550"},
+    "battery-ovonic-4s-1550": {"kind": "electrical", "title": "LiPo 4S 1550 mAh 100C, 72 × 37 × 35 mm", "ref": "Ovonic 4S 1550 mAh 100C"},
+    "esc-lumenier-36a": {"kind": "electronic", "title": "ESC, single, 36 A, BLHeli_32, 2–6S", "ref": "Lumenier 36A, part 7847"},
     # avionics
     "raspberry-pi": {"kind": "electronic", "title": "Raspberry Pi", "ref": None},
     "navio2": {"kind": "electronic", "title": "Flight controller HAT", "ref": "Emlid Navio2"},

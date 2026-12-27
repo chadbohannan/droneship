@@ -32,12 +32,12 @@
    "id": "battery-mass",
    "quantity": "Battery mass",
    "unit": "g",
-   "low": 157,
-   "high": 177,
+   "low": 164,
+   "high": 204,
    "sets": [
     "STANDINS.battery-rail.battery.0"
    ],
-   "basis": "Tattu R-Line V4 4S 1550 mAh 130C: five retailers list 167 g, most with ±10 g",
+   "basis": "Ovonic 4S 1550 mAh 100C: the shop lists 184 g ±20 g, 72 × 37 × 35 mm (read 2026-12-23)",
    "settle": "Weigh the battery with its leads",
    "steps": [
     "pod.py$",
@@ -88,13 +88,14 @@
    "id": "esc-mass",
    "quantity": "ESC with its capacitor, each",
    "unit": "g",
-   "low": 6.4,
-   "high": 12.7,
+   "low": 7.4,
+   "high": 11.7,
    "sets": [
-    "STANDINS.tilt-pod.esc.0"
+    "STANDINS.boom.esc_r.0",
+    "STANDINS.boom.esc_l.0"
    ],
-   "basis": "Listings of single 35 A ESCs: 4.4 g bare to 9.5 g with wires, none chosen yet; a 470 µF 35 V capacitor 2.0 to 2.7 g",
-   "settle": "Choose the ESC",
+   "basis": "Lumenier 36A BLHeli_32, 6 g listed without motor wires; short leads and solder up to 3 g; a 470 µF 35 V capacitor 2.0 to 2.7 g",
+   "settle": "Weigh one with its capacitor",
    "steps": [
     "pod.py$",
     "joint.py$",
@@ -691,6 +692,21 @@
    ],
    "worse": "high",
    "why": "friction becomes dead band"
+  },
+  {
+   "id": "motor-wire",
+   "quantity": "Radius of a motor wire over its insulation",
+   "unit": "mm",
+   "low": 0.85,
+   "high": 1.3,
+   "sets": [
+    "POD.wire_r"
+   ],
+   "basis": "Silicone wire: 20 AWG about 1.7 to 1.8 mm across, 18 AWG 2.3, 16 AWG 3.0. The motor's own leads are not stated by the shop; 18 AWG assumed",
+   "settle": "Measure the motor's leads",
+   "steps": [
+    "pod.py check"
+   ]
   }
  ]
 }

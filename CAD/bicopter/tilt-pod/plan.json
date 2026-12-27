@@ -8,7 +8,8 @@
   "python3 CAD/bicopter/tilt-pod/pod.py figures {iter}/results/fig",
   "python3 CAD/bicopter/tilt-pod/strength.py {iter}/results/strength.json --figures {iter}/results/fig",
   "python3 sim/bicopter/pod_foam.py {iter}/results/pod_flow.json",
-  "python3 sim/bicopter/pod_foam.py figures {iter}/results/fig"
+  "python3 sim/bicopter/pod_foam.py figures {iter}/results/fig",
+  "python3 CAD/bicopter/tilt-pod/printing.py {iter}/results/printing.json --figures {iter}/results/fig"
  ],
  "faults": [
   {
@@ -24,7 +25,7 @@
    ]
   },
   {
-   "name": "stops 4\u00b0 early",
+   "name": "stops 4° early",
    "set": {
     "tilt_stop": "61.0"
    },
@@ -43,18 +44,6 @@
    },
    "must_fail": [
     "P3"
-   ],
-   "steps": [
-    "pod.py check"
-   ]
-  },
-  {
-   "name": "ESC 7.5 mm further out, into the duct",
-   "set": {
-    "POD.esc_y": "38.5"
-   },
-   "must_fail": [
-    "P6"
    ],
    "steps": [
     "pod.py check"
@@ -97,9 +86,10 @@
    ]
   },
   {
-   "name": "beam 3 mm wider, more of it in the jet",
+   "name": "a blunt beam 17 mm wide in place of the arm",
    "set": {
-    "POD.beam_w": "10.0"
+    "POD.arm": "'beam'",
+    "POD.beam_w": "17.0"
    },
    "must_fail": [
     "P10"
@@ -108,21 +98,150 @@
     "tilt-pod/pod.py$",
     "pod_foam.py"
    ]
+  },
+  {
+   "name": "motor wires 0.6 mm thicker, the channel as it was",
+   "set": {
+    "POD.wire_r": "1.45",
+    "POD.chan_gap": "-0.05"
+   },
+   "must_fail": [
+    "P3"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "channel 0.2 mm wider",
+   "set": {
+    "POD.chan_gap": "0.35"
+   },
+   "must_fail": [
+    "P9"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "channel 1 mm higher",
+   "set": {
+    "POD.chan_top": "-9.1"
+   },
+   "must_fail": [
+    "P11"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "the arm's nose 1 mm higher, above the motor's seat",
+   "set": {
+    "POD.arm_nose": "4.6"
+   },
+   "must_fail": [
+    "P6"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
   }
  ],
  "views": [
   {
    "path": "results/fig/pod.png",
-   "caption": "The pod with the motor and ESC it carries, the propeller left out"
+   "caption": "The pod from above, with the motor and wires it carries, the propeller left out"
+  },
+  {
+   "path": "results/fig/pod_below.png",
+   "caption": "The same pod turned upside down, to show the arm"
+  },
+  {
+   "path": "results/fig/pod_top.png",
+   "caption": "From above",
+   "section": "The pod from every side"
+  },
+  {
+   "path": "results/fig/pod_bottom.png",
+   "caption": "From below",
+   "section": "The pod from every side"
+  },
+  {
+   "path": "results/fig/pod_arm_side.png",
+   "caption": "From the side, along the length of the arm",
+   "section": "The pod from every side"
+  },
+  {
+   "path": "results/fig/pod_arm_end.png",
+   "caption": "End-on to the arm",
+   "section": "The pod from every side"
   },
   {
    "path": "results/fig/pod_section.png",
-   "caption": "The pod cut along the axle"
+   "caption": "Cut along the arm: one flat channel takes the three motor wires",
+   "section": "The pod from every side"
+  },
+  {
+   "path": "results/fig/pod_across.png",
+   "caption": "Cut across the arm, inside the duct: its streamlined shape and the channel",
+   "section": "The pod from every side"
   },
   {
    "path": "results/fig/pod_exploded.png",
-   "caption": "Exploded up the motor axis, from the side: the printed pod, the motor and its bolts, the propeller; the ESC aside",
+   "caption": "Exploded up the motor axis, from the side: the printed pod, the motor and its bolts, the propeller; the motor wires below",
    "section": "The pod exploded"
+  },
+  {
+   "path": "results/fig/stress.png",
+   "caption": "Stress at full thrust while tilting, from below; colours stop at 5 MPa, the limit is 17",
+   "section": "Strength"
+  },
+  {
+   "path": "results/fig/stress_top.png",
+   "caption": "The same from above",
+   "section": "Strength"
+  },
+  {
+   "path": "results/fig/stress_arm.png",
+   "caption": "The arm from the side, coloured up to its own highest stress",
+   "section": "Strength"
+  },
+  {
+   "path": "results/fig/movement.png",
+   "caption": "How far each part moves",
+   "section": "Strength"
+  },
+  {
+   "path": "results/fig/flexing.gif",
+   "caption": "The load put on and taken off, the movement much exaggerated",
+   "section": "Strength"
+  },
+  {
+   "path": "results/fig/pod_flow.gif",
+   "caption": "Where the air goes, along the arm: specks carried by the solved air, slowed down. The solution is steady, so it shows no swirls that come and go",
+   "section": "Airflow in hover"
+  },
+  {
+   "path": "results/fig/pod_flow.png",
+   "caption": "Air speed on the plane along the arm (OpenFOAM, a rotor of 3 N that does not turn the air)",
+   "section": "Airflow in hover"
+  },
+  {
+   "path": "results/fig/pod_flow_across.png",
+   "caption": "Air speed on the plane across the arm",
+   "section": "Airflow in hover"
+  },
+  {
+   "path": "results/fig/pod_flow_below.png",
+   "caption": "The jet from above at three depths: its middle moves towards the craft on the way down",
+   "section": "Airflow in hover"
+  },
+  {
+   "path": "results/fig/print_support.png",
+   "caption": "Looking straight up from the bed with the lip down: coloured where the print needs support, by the support's height",
+   "section": "Printing"
   }
  ]
 }

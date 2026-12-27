@@ -188,33 +188,5 @@
    "bodies": "beam",
    "material": "standin_beam"
   }
- },
- {
-  "command": "solid.box",
-  "params": {
-   "center": [
-    3.1,
-    31,
-    -0.5
-   ],
-   "length": 5,
-   "width": 30,
-   "height": 10,
-   "body_name": "esc"
-  }
- },
- {
-  "command": "material.create",
-  "params": {
-   "name": "standin_esc",
-   "density_g_cm3": 7.133333333333333
-  }
- },
- {
-  "command": "material.assign",
-  "params": {
-   "bodies": "esc",
-   "material": "standin_esc"
-  }
  }
 ]
