@@ -65,6 +65,7 @@ A thrust proportional to ω² omits blade flapping, induced drag in forward flig
 - [EKF & Navigation](../flight-controller-software/ardupilot/ekf-navigation.md) — the EKF drag parameters
 
 ## Sources
+
 - [ArduPilot SIM_Frame.cpp](https://github.com/ArduPilot/ardupilot/blob/master/libraries/SITL/SIM_Frame.cpp) — 2026-11-29
 - [ArduPilot freestyle.json frame model](https://github.com/ArduPilot/ardupilot/blob/master/Tools/autotest/models/freestyle.json) — 2026-11-29
 - [ArduPilot SITL.cpp](https://github.com/ArduPilot/ardupilot/blob/master/libraries/SITL/SITL.cpp) — 2026-11-29
@@ -74,4 +75,6 @@ A thrust proportional to ω² omits blade flapping, induced drag in forward flig
 - [PX4 AVL automation tool](https://docs.px4.io/main/en/sim_gazebo_gz/tools_avl_automation) — 2026-11-29
 - [ArduPilot SIM_JSON.cpp](https://github.com/ArduPilot/ardupilot/blob/master/libraries/SITL/SIM_JSON.cpp) — 2026-11-29
 - [Ducted propellers in ground effect, Politecnico di Torino thesis](https://webthesis.biblio.polito.it/38532/1/tesi.pdf) — 2026-11-29 (search result only)
-- [RotorPy](https://github.com/Praful22/rotorpy) — 2026-11-29 (not reviewed)
+- [RotorPy](https://github.com/Praful22/rotorpy) (dead link, 2026-12-23) — 2026-11-29 (not reviewed)
+
+<!-- linted: 2026-12-27 -->

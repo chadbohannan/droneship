@@ -12,6 +12,7 @@ Checks:
   orphans      articles with no incoming links
   sparse       articles below word/section thresholds
   crosslinks   articles with few outgoing cross-links
+  structure    section order, overlong articles and paragraphs, text after Sources
   unlinted     articles missing <!-- linted: --> comment
   report       full report (all checks, summary table)
 """
@@ -318,6 +319,53 @@ def check_unlinted(articles):
         print(f"  {c('cyan', rel(p))}")
     return results
 
+MAX_WORDS, MAX_SENTENCES = 6000, 6
+
+def check_structure(articles):
+    """Section order (Overview first; Related Concepts, then Sources, last), repeated headings, overlong articles and paragraphs."""
+    results = []
+    for p in sorted(articles):
+        if is_stub(p):
+            continue
+        lines, code, heads, long_ = p.read_text().splitlines(), False, [], 0
+        for n, l in enumerate(lines, 1):
+            if l.lstrip().startswith("```"):
+                code = not code
+            elif not code and l.startswith("#"):
+                heads.append((n, l.rstrip()))
+            elif not code and l.strip() and not l.startswith(("|", "<!--")):
+                long_ += len(re.findall(r"(?<=[a-z0-9)`%*])\. (?=[A-Z`*\[])", l)) + 1 > MAX_SENTENCES
+        names = [h for _, h in heads]
+        top = [h[3:] for h in names if h.startswith("## ")]
+        why = []
+        if "Overview" in top and top[0] != "Overview":
+            why.append("Overview is not first")
+        tail = [t for t in ("Related Concepts", "Sources") if t in top]
+        if "Sources" not in top:
+            why.append("no Sources")
+        if tail and top[-len(tail):] != tail:
+            why.append("sections out of order at the end: " + ", ".join(top[top.index(tail[0]):]))
+        if "Sources" in top:
+            at = next(n for n, h in heads if h == "## Sources")
+            rest = [l for l in lines[at:] if l.strip() and not l.startswith(("- ", "  ", "<!--", "#", "* ", "1.", "|"))]
+            if sum(len(l.split()) for l in rest) > 60:
+                why.append("prose after Sources")
+        twice = sorted({h for h in names if names.count(h) > 1 and h.startswith("## ")})
+        if twice:
+            why.append("repeated: " + ", ".join(twice))
+        if (w := word_count(p)) > MAX_WORDS:
+            why.append(f"{w} words: split it")
+        if long_:
+            why.append(f"{long_} paragraph{'s' if long_ > 1 else ''} over {MAX_SENTENCES} sentences")
+        if why:
+            results.append((p, why))
+    print(c("bold", f"\n── Structure ({len(results)}) ────────────────────────────"))
+    if not results:
+        print(c("green", "  none"))
+    for p, why in results:
+        print(f"  {c('cyan', rel(p))}: {'; '.join(why)}")
+    return results
+
 def report_summary(articles, stubs, broken_map, dead_map, orphans, sparse, crosslinks, unlinted):
     total_broken = sum(len(v) for v in broken_map.values())
     non_stubs = [p for p in articles if not is_stub(p)]
@@ -348,7 +396,7 @@ def top_linked(articles, incoming, n=10):
 
 # ── main ──────────────────────────────────────────────────────────────────────
 
-ALL_CHECKS = ["stubs", "broken", "deadlinks", "orphans", "sparse", "crosslinks", "unlinted"]
+ALL_CHECKS = ["stubs", "broken", "deadlinks", "orphans", "sparse", "crosslinks", "structure", "unlinted"]
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
@@ -368,6 +416,8 @@ def main():
     orphans    = check_orphans(articles, incoming) if "orphans" in run else []
     sparse     = check_sparse(articles)     if "sparse"     in run else []
     crosslinks = check_crosslinks(articles, outgoing) if "crosslinks" in run else []
+    if "structure" in run:
+        check_structure(articles)
     unlinted   = check_unlinted(articles)   if "unlinted"   in run else []
 
     if "summary" in run or not args:

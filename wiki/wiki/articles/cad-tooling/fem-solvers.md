@@ -4,7 +4,7 @@ Finite element solvers for structural and multiphysics analysis, compared on lic
 
 ## Overview
 
-Finite element analysis (FEM) is not part of the current pipeline. The [shroud simulation](../builds/shroud-simulation.md) is computational fluid dynamics (CFD), solved with OpenFOAM. FEM would matter only for structural questions, such as arm stiffness, rim deflection or shroud stress under load. Gmsh meshes the geometry for either kind of solver.
+Finite element analysis (FEM) answers the project's structural questions, such as arm stiffness, tip gap and stress under thrust and landing loads. CalculiX does it, on tetrahedra meshed by Gmsh from SolidCraft's STEP files (see [Design Iteration Reports](design-iteration-reports.md#structural-method)). Airflow, as in the [shroud simulation](../builds/shroud-simulation.md), is computational fluid dynamics (CFD), solved with OpenFOAM. The other solvers here were surveyed and not adopted.
 
 Each solver below was checked against its license file or README and its Linux install route. Community and agent-integration findings come from search results and repository pages, and are marked where unverified. Local apt results are from this workstation (Linux Mint 22.2, Ubuntu 24.04 base).
 
@@ -25,9 +25,13 @@ Each solver below was checked against its license file or README and its Linux i
 
 FEniCSx has the most visible agent tooling. The others have one or two projects each, and none has a stable, widely used integration.
 
-**FEniCSx.** [dolfinx-mcp](https://github.com/ekstanley/ccFenics-plugin) is an MCP server for DOLFINx. The author describes 38 tools across mesh, function space, problem definition, solvers, post-processing and session management, plus a Claude Code plugin. It is MIT-licensed and installs by Docker build. Its repository has 6 stars and 87 commits, and the last commit date was not visible. The author's counts, including 514 tests, are unverified. A reply on the [introduction thread](https://fenicsproject.discourse.group/t/introducing-mcp-for-fenics/19542) questions whether an MCP server adds value over an AGENTS.md file with a general coding agent. [AgentFEM MCP](https://mcpservers.org/servers/haoming-luo/agentfem-mcp) also exposes FEniCSx to Claude and Codex, but its listing shows 0 GitHub stars.
+**FEniCSx.** [dolfinx-mcp](https://github.com/ekstanley/ccFenics-plugin) is an MCP server for DOLFINx. The author describes 38 tools across mesh, function space, problem definition, solvers, post-processing and session management, plus a Claude Code plugin. It is MIT-licensed and installs by Docker build. Its repository has 6 stars and 87 commits, and the last commit date was not visible. The author's counts, including 514 tests, are unverified.
 
-**Elmer.** [FEP Agent Hub](https://github.com/S2mon123/FEP-Agent-Hub) is MIT-licensed and has an Elmer MCP server covering Gmsh meshing, ElmerGrid conversion, solver input generation, solving and result checks. It also includes FreeCAD and ParaView servers. The project has 7 stars and 3 commits, and [Glama](https://glama.ai/mcp/servers/n65dgr8fqs) lists it as inactive. Its install is Windows-oriented, using PowerShell scripts and native executable paths. Its validation claims are self-reported and unverified. It registers with Codex, not Claude. A [Birmingham study](https://research.birmingham.ac.uk/en/publications/evaluating-the-performance-of-large-language-models-for-geometry-/) tested nine LLMs on generating Gmsh geometry and Elmer inputs from natural-language prompts.
+A reply on the [introduction thread](https://fenicsproject.discourse.group/t/introducing-mcp-for-fenics/19542) questions whether an MCP server adds value over an AGENTS.md file with a general coding agent. [AgentFEM MCP](https://mcpservers.org/servers/haoming-luo/agentfem-mcp) also exposes FEniCSx to Claude and Codex, but its listing shows 0 GitHub stars.
+
+**Elmer.** [FEP Agent Hub](https://github.com/S2mon123/FEP-Agent-Hub) is MIT-licensed and has an Elmer MCP server covering Gmsh meshing, ElmerGrid conversion, solver input generation, solving and result checks. It also includes FreeCAD and ParaView servers. The project has 7 stars and 3 commits, and [Glama](https://glama.ai/mcp/servers/n65dgr8fqs) lists it as inactive. Its install is Windows-oriented, using PowerShell scripts and native executable paths. Its validation claims are self-reported and unverified.
+
+It registers with Codex, not Claude. A [Birmingham study](https://research.birmingham.ac.uk/en/publications/evaluating-the-performance-of-large-language-models-for-geometry-/) tested nine LLMs on generating Gmsh geometry and Elmer inputs from natural-language prompts.
 
 **deal.II.** [deal.II Assistant v3](https://groups.google.com/g/dealii/c/XLoNXLgwJtc) is a retrieval-augmented assistant for the deal.II documentation, covering 90 tutorials, the test suite and the reference docs. It is hosted as a [Hugging Face Space](https://huggingface.co/spaces/mma666/agentic_dealii_assistant) on a free server, so responses can be slow. The author and Wolfgang Bangerth agree that it recalls documentation well but is weak on new algorithms. Its license is not stated. A search also listed "Open FEM Agent," an MCP server for eight FEM codes including deal.II. Its only trace is a GitHub mirror at `github.gg22.workers.dev`. The canonical `github.com/alhermann/open-fem-agent` does not exist, so treat it as unverified.
 
@@ -81,10 +85,11 @@ Plain C3D8 bricks lock in shear under bending, so they are too stiff. Incompatib
 - [Agent Design Loop](agent-design-loop.md) — how FEM results feed the agent
 - [Meshing](meshing.md) — Gmsh output for CalculiX and second-order elements
 - [Visualization and Reporting](visualization-reporting.md) — headless stress renders
-- [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md) — the CFD pipeline this would complement
-- [Design Iteration Reports](design-iteration-reports.md) — CalculiX C3D8I on a voxel mesh, used for project reports
+- [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md) — the CFD pipeline this complements
+- [Design Iteration Reports](design-iteration-reports.md) — CalculiX on voxel (C3D8I) and tetrahedral (C3D10) meshes, used for project reports
 
 ## Sources
+
 - [FEniCS/dolfinx](https://github.com/FEniCS/dolfinx) — 2026-11-29
 - [FEniCS download page](https://fenicsproject.org/download/) — 2026-11-29
 - [ElmerCSC/elmerfem license](https://github.com/ElmerCSC/elmerfem/blob/devel/LICENSE.md) — 2026-11-29
@@ -106,3 +111,5 @@ Plain C3D8 bricks lock in shear under bending, so they are too stiff. Incompatib
 - [CalculiX forum: orthotropic shell analysis](https://calculix.discourse.group/t/orthotropic-shell-plate-analysis/1086) — 2026-11-29
 - [preCICE CalculiX adapter](https://precice.org/docs/adapters/calculix/get-adapter/) — 2026-11-29
 - [Code_Aster copyright](https://codeaster.readthedocs.io/en/latest/copyright.html) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

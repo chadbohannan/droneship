@@ -3,21 +3,28 @@
 ## Builds
 - [Droneship Test-Bench Build](wiki/articles/builds/droneship-test-bench.md) — As-built Navio2 Quad X hardware, prop and shroud data, derived values, and open tasks
 - [Fan Shroud Simulation Investigation](wiki/articles/builds/shroud-simulation.md) — Shroud analysis, why the build uses ducted props, simulation pipeline and its validation against Pereira (2008), duct comparisons and length sweep
-- [Bicopter Airframe](wiki/articles/builds/bicopter-airframe.md) — Why the two-rotor tilting craft is laid out as it is: mass, frame, tilt servo, duct weight, rejected options, open questions
+- [Bicopter Airframe](wiki/articles/builds/bicopter-airframe.md) — The two-rotor tilting craft: its current state, choices, mass, tilt servo, reach, airflow, material and printability
+- [Bicopter Under Its Balloon](wiki/articles/builds/bicopter-balloon-flight.md) — Holding position indoors, buoyancy, what the position sensor must do, and landing after a burst
+- [Bicopter Frame and Landing Loads](wiki/articles/builds/bicopter-frame.md) — Strength of the pods, joints, bulkheads, battery bay and wire feet, and what fails first
+- [Duct Arm](wiki/articles/builds/duct-arm.md) — Shaping the arm that carries the motor across the duct: the chosen 6.5 × 26 mm untilted section, why no tilt is best, what it saves in 3D, wires inside it, stiffness and vibration
 
 ## CAD Tooling
 - [Agent Design Loop](wiki/articles/cad-tooling/agent-design-loop.md) — Start here: the iterative development phase (geometry → mesh → CFD/FEM → report), design freeze, then manufacturing; feedback design, optimizers, and published work
 - [Agentic CAD Tooling](wiki/articles/cad-tooling/agentic-cad-landscape.md) — Survey of AI-agent CAD projects and AI-native CAD apps (SolidCraft, vcad, Sculta unevaluated, and others), checked for license, Linux install, and STEP/STL export
 - [Aero Design Tools](wiki/articles/cad-tooling/aero-design-tools.md) — AeroSandbox, OpenVSP, DFDC, XROTOR, QPROP, and DuctAPE.jl for fast sizing and prop/duct design
 - [Meshing](wiki/articles/cad-tooling/meshing.md) — Gmsh, OpenFOAM meshers, meshio, and geometry checks (trimesh, ADMesh) with a check sequence for agent loops
-- [CFD Tooling](wiki/articles/cad-tooling/cfd-tooling.md) — OpenFOAM editions and actuator disks, Foam-Agent and other agent systems, MCP servers, foamlib, SU2, DUST
+- [CFD Tooling](wiki/articles/cad-tooling/cfd-tooling.md) — OpenFOAM editions and actuator disks, Foam-Agent and other agent systems, MCP servers, foamlib, SU2, DUST, and vortex shedding from a strut
 - [FEM Solvers](wiki/articles/cad-tooling/fem-solvers.md) — Elmer, FEniCSx, deal.II, MFEM, and others: license, Linux packaging, community, and agent integrations
 - [OpenCASCADE](wiki/articles/cad-tooling/opencascade.md) — The open-source B-rep geometry kernel under many CAD tools
 - [FreeCAD](wiki/articles/cad-tooling/freecad.md) — Parametric CAD with a CalculiX FEM workbench that shows stress on the 3D model; install routes and MCP servers
 - [ParaView](wiki/articles/cad-tooling/paraview.md) — Open-source 3D visualization of FEM results; CalculiX conversion, headless rendering, and its MCP server
 - [OpenSCAD and SolidCraft for Agents](wiki/articles/cad-tooling/openscad-vs-solidcraft.md) — Which geometry source suits an agent's analysis loop, from modelling the shroud mount in both
 - [Design Iteration Reports](wiki/articles/cad-tooling/design-iteration-reports.md) — The project's report tools: locked criteria, FEM and CFD runs, figures, and a PDF for human review; how to run an iteration
-- [Design Iteration Store](wiki/articles/cad-tooling/design-iteration-store.md) — The bicopter's part-development process: carried-over criteria, evidence checks, recorded trials, fault tests and estimate ranges; what changed and a rough view of its effect
+- [Design Iteration Store](wiki/articles/cad-tooling/design-iteration-store.md) — Start here for the part-development process: steps, working rules, what the tools caught, and a map of the four pages below
+- [Lessons from Developing Parts](wiki/articles/cad-tooling/part-development-lessons.md) — Cases behind the working rules: searches, checks, faults and simulated flights
+- [Iteration Reports and Web View](wiki/articles/cad-tooling/iteration-web-view.md) — What a report shows and why, its pictures and animations, navigation, badges and page speed
+- [Iteration Runs](wiki/articles/cad-tooling/iteration-runs.md) — When a result counts as evidence, the step cache, faults and ranges, the database and the job scheduler
+- [Assemblies and Catalogue](wiki/articles/cad-tooling/craft-assemblies.md) — How parts are pinned to the assembly built from them, and the one list of physical items
 - [Visualization and Reporting](wiki/articles/cad-tooling/visualization-reporting.md) — Headless stress and flow renders with ccx2paraview and PyVista, `.frd` readers, and report format
 - [Fabrication Tooling](wiki/articles/cad-tooling/fabrication-tooling.md) — The manufacturing phase after design freeze: slicer CLIs, printer MCP servers and their safety limits, printability checks; plus FDM and carbon-plate material data
 
@@ -33,7 +40,7 @@
 - [Airframes](wiki/articles/airframes/airframes.md) — Frame classes, materials, construction types, and size conventions
 - [Rotor Configurations](wiki/articles/airframes/rotor-configurations.md) — Motor count, quadcopter geometry layouts, spin direction, and tradeoffs
 - [Bicopter Design](wiki/articles/airframes/bicopter-design.md) — Hover power against mass, tilt-axis height, gyroscopic joint loads, servo selection, and adding a balloon
-- [Bearings for Tilt Joints](wiki/articles/airframes/bearings-for-tilt-joints.md) — Ball bearings from MR84 to thin 6701 and polymer xiros; how friction becomes servo dead band (μ·r decides), bushing options from printed ABS to iglide, PTFE and bronze, with friction data and availability
+- [Bearings for Tilt Joints](wiki/articles/airframes/bearings-for-tilt-joints.md) — Why the bicopter's printed shaft runs in glued 6701 ball bearings; other bearings from MR84 to polymer xiros; how friction becomes servo dead band (μ·r decides), bushing options from printed ABS to iglide, PTFE and bronze, with friction data and availability
 
 ## Propulsion
 - [Brushless Motors](wiki/articles/propulsion/motors.md) — KV rating, stator sizing, frame-to-motor matching, construction details, selection workflow

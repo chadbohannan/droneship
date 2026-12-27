@@ -85,8 +85,8 @@ Plug the MCX connector from the GPS patch antenna into the MCX port on the top s
 
 Emlid designed a 3D-printable anti-vibration mount that simplifies installation and decouples the Navio2 stack from frame vibrations. It uses eight blue rubber damping balls between two printed plates. STL files are available on GitHub:
 
-- [Top plate (VibroNavio2top_rev_A.STL)](https://github.com/emlid/hardware/blob/master/VibroNavio2top_rev_A.STL)
-- [Bottom plate (VibroNavio2bot_rev_A.STL)](https://github.com/emlid/hardware/blob/master/VibroNavio2bot_rev_A.STL)
+- [Top plate (VibroNavio2top_rev_A.STL)](https://github.com/emlid/hardware/blob/master/VibroNavio2top_rev_A.STL) (dead link, 2026-12-23)
+- [Bottom plate (VibroNavio2bot_rev_A.STL)](https://github.com/emlid/hardware/blob/master/VibroNavio2bot_rev_A.STL) (dead link, 2026-12-23)
 
 Print in PLA or PETG at 40% infill. The damping balls press into slots in both plates and grip without adhesive.
 

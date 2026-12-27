@@ -4,7 +4,7 @@ Headless routes to CAD-style stress heatmaps and flow-field images for human rev
 
 ## Overview
 
-A human overseeing an agent needs to see each design as a picture: the part coloured by von Mises stress, and the flow around it. The images must come from scripts with no display, so the loop can run unattended. None of the routes below has been run in this project yet. The project's working route is [Design Iteration Reports](design-iteration-reports.md), which draws stress and displacement images with Matplotlib from CalculiX results and prints a PDF report.
+A human overseeing an agent needs to see each design as a picture: the part coloured by von Mises stress, and the flow around it. The images must come from scripts with no display, so the loop can run unattended. The project's working route is [Design Iteration Reports](design-iteration-reports.md), which draws stress and displacement images with Matplotlib from CalculiX results and prints a PDF report. The PyVista, ParaView and FreeCAD routes below have not been run here.
 
 The most promising route converts CalculiX results to VTK format and renders them off-screen with PyVista. [ParaView](paraview.md) can do the same with more setup. [FreeCAD](freecad.md) shows stress colour maps in its GUI, but no headless export of those images has been confirmed.
 
@@ -68,6 +68,7 @@ A static HTML or Markdown page per iteration is the simplest choice: parameters,
 - [CFD Tooling](cfd-tooling.md) — OpenFOAM results
 
 ## Sources
+
 - [pyvista/pyvista](https://github.com/pyvista/pyvista) — 2026-11-29
 - [PyVista installation](https://docs.pyvista.org/getting-started/installation) — 2026-11-29
 - [calculix/ccx2paraview](https://github.com/calculix/ccx2paraview) — 2026-11-29
@@ -75,3 +76,5 @@ A static HTML or Markdown page per iteration is the simplest choice: parameters,
 - [Kitware/trame](https://github.com/Kitware/trame) — 2026-11-29
 - [Ubuntu noble paraview package](https://launchpad.net/ubuntu/noble/+package/paraview) — 2026-11-29
 - [frd2vtu on PyPI](https://pypi.org/project/frd2vtu/) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

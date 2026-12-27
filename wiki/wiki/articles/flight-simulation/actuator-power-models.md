@@ -111,6 +111,7 @@ With Gazebo, ArduPilot uses `SIM_BATT_*` values, so flight-time estimates need t
 - [Battery](../power-systems/battery.md) — pack chemistry and sag
 
 ## Sources
+
 - [ardupilot_gazebo ArduPilotPlugin.cc](https://github.com/ArduPilot/ardupilot_gazebo/blob/main/src/ArduPilotPlugin.cc) — 2026-11-29
 - [iris_with_ardupilot model.sdf](https://github.com/ArduPilot/ardupilot_gazebo/blob/main/models/iris_with_ardupilot/model.sdf) — 2026-11-29
 - [gz-sim MulticopterMotorModel.cc](https://github.com/gazebosim/gz-sim/blob/main/src/systems/multicopter_motor_model/MulticopterMotorModel.cc) — 2026-11-29
@@ -118,6 +119,8 @@ With Gazebo, ArduPilot uses `SIM_BATT_*` values, so flight-time estimates need t
 - [gz-sim LinearBatteryPlugin](https://gazebosim.org/api/sim/8/classgz_1_1sim_1_1systems_1_1LinearBatteryPlugin.html) — 2026-11-29
 - [ArduPilot SITL.cpp](https://github.com/ArduPilot/ardupilot/blob/master/libraries/SITL/SITL.cpp) — 2026-11-29
 - [ArduPilot SIM_JSON.h](https://github.com/ArduPilot/ardupilot/blob/master/libraries/SITL/SIM_JSON.h) — 2026-11-29
-- [SFTE handbook: propellers](https://society-of-flight-test-engineers.github.io/handbook-2013/propellers.html) — 2026-11-29
+- [SFTE handbook: propellers](https://society-of-flight-test-engineers.github.io/handbook-2013/propellers.html) (dead link, 2026-12-23) — 2026-11-29
 - [UIUC Propeller Database](https://m-selig.ae.illinois.edu/props/propDB.html) — 2026-11-29
 - [APC performance data](https://www.apcprop.com/technical-information/performance-data/) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

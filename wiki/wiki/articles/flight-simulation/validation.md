@@ -70,6 +70,7 @@ where `J` is the moment of inertia about the vertical axis through the centre of
 - [Droneship Test-Bench Build](../builds/droneship-test-bench.md) — the reference craft
 
 ## Sources
+
 - [ArduPilot Copter Log.cpp](https://github.com/ArduPilot/ardupilot/blob/master/ArduCopter/Log.cpp) — 2026-11-29
 - [ArduPilot AC_AttitudeControl LogStructure.h](https://github.com/ArduPilot/ardupilot/blob/master/libraries/AC_AttitudeControl/LogStructure.h) — 2026-11-29
 - [ArduPilot mode_systemid.cpp](https://github.com/ArduPilot/ardupilot/blob/master/ArduCopter/mode_systemid.cpp) — 2026-11-29
@@ -85,4 +86,6 @@ where `J` is the moment of inertia about the vertical axis through the centre of
 - [MAVExplorer](https://ardupilot.org/dev/docs/using-mavexplorer-for-log-analysis.html) — 2026-11-29
 - [Eschmann et al., arXiv:2404.07837](https://arxiv.org/abs/2404.07837) — 2026-11-29
 - [Bifilar pendulum, arXiv:2105.14231](https://arxiv.org/pdf/2105.14231) — 2026-11-29
-- [MicroCART: measuring moment of inertia](https://git.ece.iastate.edu/danc/MicroCART/-/raw/b08fdbc769db8f7c83c22ec9d303eb242af0bb17/controls/parameterIdentification/MeasuringMomentOfInertia.md) — 2026-11-29
+- [MicroCART: measuring moment of inertia](https://git.ece.iastate.edu/danc/MicroCART/-/raw/b08fdbc769db8f7c83c22ec9d303eb242af0bb17/controls/parameterIdentification/MeasuringMomentOfInertia.md) (link unreachable, 2026-12-27) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

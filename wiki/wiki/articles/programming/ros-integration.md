@@ -148,7 +148,7 @@ For ROS2 without DDS: MAVROS2 (`ros-humble-mavros`) provides the same interface 
 
 ## Sources
 
-- [ROS with ArduPilot — ArduPilot dev docs](https://ardupilot.org/dev/docs/ros.html) — 2026-05-22
+- [ROS with ArduPilot — ArduPilot dev docs](https://ardupilot.org/dev/docs/ros.html) (dead link, 2026-12-23) — 2026-05-22
 - [ROS VIO Tracking Camera — ArduPilot dev docs](https://ardupilot.org/dev/docs/ros-vio-tracking-camera.html) — 2026-05-22
 - [MAVROS Documentation — ROS wiki](https://docs.ros.org/en/iron/p/mavros/) — 2026-05-22
 

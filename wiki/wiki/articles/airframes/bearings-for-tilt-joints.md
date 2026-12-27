@@ -1,6 +1,6 @@
 # Bearings for Tilt Joints
 
-The options for a small servo-driven tilt pivot, rolling and plain, how much friction each brings, how friction becomes servo dead band, and where to get the parts.
+The options for a small servo-driven tilt pivot, rolling and plain, how much friction each brings, how friction becomes servo dead band, and where to get the parts. The bicopter runs its printed 12 mm shaft in two 6701ZZ ball bearings, glued on.
 
 ## Overview
 
@@ -36,7 +36,9 @@ dead band ≈ θ_stall · T_f / T_stall
 
 The scaled rows are proportional to the modelled 0.12 case and have not been flown.
 
-**Flight evidence (airframe/9 trials, 2026-12-19, simulated).** The shaft design, at a 1.34° modelled dead band, diverged in 4 of 15 simulated flights. Each time it was a different flight, with pitch reaching 70–85°. Its settled hold error was 0.06–0.09 m against a 0.10 m limit. The steel-axle design, at 0.13°, flew 12 of 12 cleanly at 0.03–0.05 m. Three flights of the same shaft geometry at bearing-level friction were all clean. The dead band at which flights become reliable is not yet known: a sweep at 0.3°, 0.6° and 0.9° was proposed. Until it runs, treat about 0.5° as the most a plain pivot can afford. That figure is an estimate, conditional on the servo model.
+**Flight evidence (airframe/9 trials, 2026-12-19, simulated).** The shaft design, at a 1.34° modelled dead band, diverged in 4 of 15 simulated flights. Each time it was a different flight, with pitch reaching 70–85°. Its settled hold error was 0.06–0.09 m against a 0.10 m limit. The steel-axle design, at 0.13°, flew 12 of 12 cleanly at 0.03–0.05 m. Three flights of the same shaft geometry at bearing-level friction were all clean. The dead band at which flights become reliable was not found: a sweep at 0.3°, 0.6° and 0.9° was proposed, and the choice of ball bearings made it unnecessary for this craft.
+
+Without that sweep, treat about 0.5° as the most a plain pivot can afford. That figure is an estimate, conditional on the servo model.
 
 ## Rolling Bearings
 
@@ -44,10 +46,10 @@ Ball bearings keep μ near 0.002–0.005 whatever the shaft size, so they free t
 
 | Bearing | Bore × OD × width (mm) | C₀r static / Cr dynamic (N) | Mass (g) | Notes |
 |---------|------------------------|-----------------------------|----------|-------|
-| F684ZZ, flanged (today's design) | 4 × 9 × 4, flange 10.3 | about 225 / 640 (684A data) | about 1 | On the 4 mm steel axle; ratings from the unflanged 684A |
+| F684ZZ, flanged (the design up to tilt-joint/7) | 4 × 9 × 4, flange 10.3 | about 225 / 640 (684A data) | about 1 | On the 4 mm steel axle; ratings from the unflanged 684A |
 | MR84ZZ | 4 × 8 × 3 | 139 / 435 | 0.56 | Smaller; margin about 2× over 60 N |
 | MR104ZZ | 4 × 10 × 3–4 | 270 / 710–780 | about 1.0 | More margin at the same bore |
-| 6701ZZ, thin | 12 × 18 × 4 | about 510 / 910 | about 3 | Takes a 12 mm shaft directly |
+| **6701ZZ, thin (the design since airframe/9)** | 12 × 18 × 4 | about 510 / 910 | about 3 | Takes a 12 mm shaft directly |
 | 6801ZZ | 12 × 21 × 5 | 1040 / 1920–2110 | about 6 | Heavier; more than needed |
 | igus xiros, glass balls, polymer races | 8 × 16 (BB-688): 36 / 38; 10 × 26 (BB-6000): 102 / 107 | 36–102 / 38–112 | light | Metal-free and grease-free; the 8 mm part is below the 60 N load and the 10 mm part is large. Friction not published in these sources |
 | Ceramic hybrid (steel races, ceramic balls) | Same sizes as steel | Same | Slightly lighter | Gains are speed and heat, neither needed here |
@@ -57,7 +59,11 @@ Ball bearings keep μ near 0.002–0.005 whatever the shaft size, so they free t
 
 **A 6701 on the printed shaft combines both concepts.** A thin 12 × 18 × 4 mm bearing pressed into the bulkhead's boss lets the pod's printed arm turn on rolling elements. That gives μ·r of about 0.003 × 6 = 0.018 mm, a dead band near the servo's own 0.12°, with no axle, coupling or block. The bearing's 18 mm OD needs a boss about 23.6 mm across.
 
-**A printed shaft takes a slip fit in a steel race, not a press fit (airframe/9).** Pressing a solid ABS shaft into a rigid steel bore puts a contact pressure of about p ≈ E·(δ/d)/(1 − ν) on it. With E ≈ 2 GPa and ν ≈ 0.35, that is about 26 MPa for 0.1 mm of interference on 12 mm. That is past what ABS holds for long without creeping, so the fit would relax and loosen. The usual rolling-bearing fit rule says a ring needs an interference fit only where the load turns relative to it. In a tilt pivot the load stands still relative to the bulkhead and the shaft only swings through ±64°, so the inner ring may be loose. airframe/9 prints the shaft at 11.97 mm in the 12.00 mm bore, a 0.03 mm clearance. Criterion J6 keeps it within 0–0.05 mm. Radial play does not add tilt dead band, which comes from friction. Over the 13 mm bearing spacing, 0.03 mm of play allows only about 0.1° of wobble. The bearings' stand-ins in the joint check are bored to the bearing's real bore, not to the shaft, so an interference shows as overlap (J1). The ratings are from distributor listings; the 6701's static and dynamic ratings come from McMaster's 115 lb and 205 lb.
+**Glue replaces the slip fit when the shaft prints on support (owner, 2026-12-26).** The shaft lies on its side in the pod's print, so its underside is rougher than the slip fit's clearance. The bearings are glued on instead; see [Printability](../builds/bicopter-airframe.md#printability).
+
+**Without glue, a printed shaft takes a slip fit in a steel race, not a press fit (airframe/9).** Pressing a solid ABS shaft into a rigid steel bore puts a contact pressure of about p ≈ E·(δ/d)/(1 − ν) on it. With E ≈ 2 GPa and ν ≈ 0.35, that is about 26 MPa for 0.1 mm of interference on 12 mm. That is past what ABS holds for long without creeping, so the fit would relax and loosen. The usual rolling-bearing fit rule says a ring needs an interference fit only where the load turns relative to it. In a tilt pivot the load stands still relative to the bulkhead and the shaft only swings through ±64°, so the inner ring may be loose. airframe/9 prints the shaft at 11.97 mm in the 12.00 mm bore, a 0.03 mm clearance.
+
+Criterion J6 keeps it within 0–0.05 mm; with the glue, that clearance is the room for the bond. Radial play does not add tilt dead band, which comes from friction. Over the 13 mm bearing spacing, 0.03 mm of play allows only about 0.1° of wobble. The bearings' stand-ins in the joint check are bored to the bearing's real bore, not to the shaft, so an interference shows as overlap (J1). The ratings are from distributor listings; the 6701's static and dynamic ratings come from McMaster's 115 lb and 205 lb.
 
 **Polymer ball bearings (xiros) do not suit a precise, loaded pivot.** Their strengths are being metal-free, non-magnetic, grease-free and corrosion-proof. Those matter for washdown, chemical or metal-free requirements, which the bicopter does not have: its rules already allow small steel parts. Against it: the 8 mm part's 36 N static rating is below the 60 N seat load, and the 10 mm part gives only about 1.7× margin, against 4–8× for steel. Polymer races also add play and creep under steady load, and play in the tilt pivot becomes yaw error. Friction is unpublished in the sources found. Choose one only if a metal-free requirement appears, such as a compass needing no steel near the pivot (not checked).
 
@@ -86,7 +92,7 @@ Ball bearings keep μ near 0.002–0.005 whatever the shaft size, so they free t
 
 ## What This Means for a Choice
 
-1. **Ball bearings** remain the only option known to keep the dead band near the servo's own 0.12°. A thin 6701 bearing lets the printed shaft keep that, and is the strongest candidate to trial.
+1. **Ball bearings** remain the only option known to keep the dead band near the servo's own 0.12°. A thin 6701 bearing lets the printed shaft keep that. **This is what the bicopter uses:** airframe/9 flew it with a 0.03° pivot dead band and every criterion passing.
 2. **A large printed shaft in any plain bushing** reaches about 0.5° at best, because its 6 mm radius multiplies whatever μ the bushing has. It is attractive only if flights show 0.5–0.6° is acceptable.
 3. **A thin steel pin in a polymer bushing** is the plain-bearing option with the most margin, about 0.25–0.4°. It keeps the shaft concept's low part count (pin, two sleeves, horn) but brings back a steel pin.
 4. **Bronze** is ruled out by the non-conductive structure rule unless the owner allows a small metal sleeve, as the rule already allows steel axles.
@@ -105,7 +111,7 @@ Ball bearings keep μ near 0.002–0.005 whatever the shaft size, so they free t
 - [igus, plain-bearing wiki: friction coefficients](https://www.igus.eu/plain-bearing/wiki/friction-coefficients) — 2026-12-19
 - [igus, shaft materials for plain bearings](https://igus.ca/info/plain-bearings-shaft-material-ca) — 2026-12-19
 - [igus, iglide J flanged bearing JFM product page](https://igus.com/product/66) — 2026-12-19
-- [RS, igus JFM-1214-09 12 mm bore plain bearing](https://uk.rs-online.com/web/p/plain-bearings/2724839) — 2026-12-19
+- [RS, igus JFM-1214-09 12 mm bore plain bearing](https://uk.rs-online.com/web/p/plain-bearings/2724839) (dead link, 2026-12-23) — 2026-12-19
 - [igus, tribo-filament for 3D printing](https://igus.com/3d-print-material/3d-druck-filament) — 2026-12-19
 - [igus, iglidur i180 filament datasheet (RS)](https://docs.rs-online.com/a022/A700000015790034.pdf) — 2026-12-19
 - [Friction (Springer), PTFE friction at low contact pressure](https://link.springer.com/content/pdf/10.1007/s40544-018-0224-8.pdf) — 2026-12-19
@@ -121,7 +127,10 @@ Ball bearings keep μ near 0.002–0.005 whatever the shaft size, so they free t
 - [NSK, 6801ZZ series](https://www.oss.nsk.com/6801zz-dgbb-sr.html) — 2026-12-19
 - [McMaster-Carr, 6701 bearings](https://www.mcmaster.com/products/bearings/bearing-trade-number~6701/) — 2026-12-19
 - [igus, xiros polymer ball bearings](https://www.igus.com/xiros) — 2026-12-19
-- [RS, igus BB-688-A500-70-GL](https://uk.rs-online.com/web/p/ball-bearings/2724479) — 2026-12-19
-- [RS, igus BB-6000-A500-70-GL](https://uk.rs-online.com/web/p/ball-bearings/2724323) — 2026-12-19
+- [RS, igus BB-688-A500-70-GL](https://uk.rs-online.com/web/p/ball-bearings/2724479) (dead link, 2026-12-23) — 2026-12-19
+- [RS, igus BB-6000-A500-70-GL](https://uk.rs-online.com/web/p/ball-bearings/2724323) (dead link, 2026-12-23) — 2026-12-19
 - [Motion, 12 mm SAE 841 bronze sleeve bearing](https://www.motion.com/products/sku/04391667) — 2026-12-19
 - [Zoro, Oilite AAM1216-12B 12 mm bore](https://zoro.com/oilite-sleeve-bearing-bronze-12-mm-bore-pk10-aam1216-12b/i/G503672763) — 2026-12-19
+- Store iterations `bicopter/airframe/9` and `bicopter/tilt-pod/11` (local database, not in git) — 2026-12-26
+
+<!-- linted: 2026-12-27 -->

@@ -29,6 +29,8 @@ Microsoft AirSim is archived according to Microsoft, although the GitHub reposit
 
 ## Recommendation
 
+For a craft the built-in frames do not cover, write a physics model behind SITL's JSON interface. The [bicopter](../builds/bicopter-airframe.md) does this, in [`sim/bicopter/`](../../../../sim/bicopter/README.md), and it is the only route run in this project. For an ordinary multicopter:
+
 1. Use ArduPilot's built-in multicopter model with a custom frame JSON for whole-vehicle performance numbers. It needs no extra install.
 2. Use Gazebo Harmonic for the assembly with servos and sensor placement. ArduPilot supports only Gazebo Garden and Harmonic, and Harmonic is the LTS release for Ubuntu 24.04.
 
@@ -79,6 +81,7 @@ Any physics code can drive SITL over UDP with the JSON backend (`-f JSON:<ip>`).
 - [Validation](validation.md) — setting frame JSON values from logs
 
 ## Sources
+
 - [Gazebo Harmonic install on Ubuntu](https://gazebosim.org/docs/harmonic/install_ubuntu) — 2026-11-29
 - [ArduPilot: SITL with Gazebo](https://ardupilot.org/dev/docs/sitl-with-gazebo.html) — 2026-11-29
 - [ArduPilot: SITL with JSON](https://ardupilot.org/dev/docs/sitl-with-JSON.html) — 2026-11-29
@@ -101,3 +104,5 @@ Any physics code can drive SITL over UDP with the JSON backend (`-f JSON:<ip>`).
 - [JSBSim-Team/jsbsim](https://github.com/JSBSim-Team/jsbsim) — 2026-11-29
 - [FlightGear download](https://www.flightgear.org/download/) — 2026-11-29
 - [uzh-rpg/flightmare](https://github.com/uzh-rpg/flightmare) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

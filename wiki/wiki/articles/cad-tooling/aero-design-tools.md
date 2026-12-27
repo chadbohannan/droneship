@@ -44,6 +44,7 @@ XFOIL (Drela, GPL) is the standard 2D airfoil code. Python wrappers include `pyt
 - [Propulsion System Design](../propulsion/propulsion-system-design.md) — thrust-to-weight and matching
 
 ## Sources
+
 - [peterdsharpe/AeroSandbox](https://github.com/peterdsharpe/AeroSandbox) — 2026-11-29
 - [OpenVSP/OpenVSP](https://github.com/OpenVSP/OpenVSP) — 2026-11-29
 - [OpenVSP Python API docs](https://openvsp.org/pyapi_docs/latest/index.html) — 2026-11-29
@@ -52,3 +53,5 @@ XFOIL (Drela, GPL) is the standard 2D airfoil code. Python wrappers include `pyt
 - [QPROP](https://web.mit.edu/drela/Public/web/qprop/) — 2026-11-29
 - [DuctAPE.jl](https://flow.byu.edu/DuctAPE.jl/stable) — 2026-11-29
 - [gduthe/xfoil-python](https://github.com/gduthe/xfoil-python) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

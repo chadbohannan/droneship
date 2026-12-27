@@ -51,6 +51,7 @@ The example uses an estimated rotor inertia of 7 × 10⁻⁶ kg·m² at 1790 rad
 
 - Let two spaced ball bearings carry the axle and let the servo only turn it. Ball bearings have less play than sintered bushings.
 - Join servo and axle with a flexible beam coupling. The servo's own bearings and two axle bearings make three supports, and a rigid coupling across them binds.
+- That is the layout for a separate steel axle. This project's bicopter has none: its pod's printed 12 mm shaft turns in two thin ball bearings in the bulkhead, driven by the servo's horn (see [Bearings for Tilt Joints](bearings-for-tilt-joints.md)).
 - Fix the axle axially with a collar against a bearing, so the servo carries no end load.
 - Minimise play: backlash makes the attitude controller hunt.
 
@@ -111,11 +112,13 @@ The diameters are for a balloon that also carries the payload, which this projec
 
 ### Noticing and Surviving Balloon Loss
 
-Lessons from a simulated burst detector and landing controller (`sim/bicopter/balloon_loss.py`); results in [Bicopter Airframe](../builds/bicopter-airframe.md#losing-the-balloon).
+Lessons from a simulated burst detector and landing controller (`sim/bicopter/balloon_loss.py`); results in [Bicopter Under Its Balloon](../builds/bicopter-balloon-flight.md#losing-the-balloon).
 
 - **The accelerometer shows a burst at once.** Under the balloon it reads 1 g. Without it, it feels only the rotors: 0.10 g empty and 0.47 g with 440 g of payload on this craft. The more payload thrust carries, the weaker the signal.
 - **Smooth over about 0.1 s.** Over 0.03 s, vibration of 2 m/s² caused false alarms in 75 of 120 flights; over 0.1 s, none, for about 0.07 s more fall.
-- **Point the thrust where the pod is, not where it is asked to be.** Under the balloon the pods may sit tilted 60° to push the craft along. At the burst the landing controller asks for full lift at once, and a 300 °/s servo takes 0.2–0.3 s to bring the pods upright. Meanwhile most of the thrust pushes sideways from above the centre of mass, and the craft pitched to 51° (limit 45°). No attitude gain helped, because the servo was already slewing at full rate. Scaling each rotor's thrust by the cosine of the angle between the pod's commanded and reckoned direction fixed it. The pod is reckoned by slewing the commands at the servo's slowest rated speed, since hobby servos report nothing. Worst lean fell to 42° at 300 °/s and 16° at 435 °/s; a stronger sideways brake (2.0, stock 1.2) then landed every case (flight-control/1, simulated).
+- **Point the thrust where the pod is, not where it is asked to be.** Under the balloon the pods may sit tilted 60° to push the craft along. At the burst the landing controller asks for full lift at once, and a 300 °/s servo takes 0.2–0.3 s to bring the pods upright. Meanwhile most of the thrust pushes sideways from above the centre of mass, and the craft pitched to 51° (limit 45°). No attitude gain helped, because the servo was already slewing at full rate. Scaling each rotor's thrust by the cosine of the angle between the pod's commanded and reckoned direction fixed it.
+
+  The pod is reckoned by slewing the commands at the servo's slowest rated speed, since hobby servos report nothing. Worst lean fell to 42° at 300 °/s and 16° at 435 °/s; a stronger sideways brake (2.0, stock 1.2) then landed every case (flight-control/1, simulated).
 - **Measure the thrust after the burst.** Without the balloon the accelerometer gives thrust directly, so the controller can scale its commands in 0.05 s. A controller that trusts the nominal figure asks for too little from a low battery: from 0.25–1 m, 54 of 360 landings failed, against 11 with this.
 - **Balance is the craft's own lean.** The thrust must pass through the centre of mass, so a centre off the tilt axis needs a lean of offset over depth: 3.6° for 1.4 mm at 23 mm. A controller that holds the craft level instead slides at a steady speed. A deeper centre of mass makes it less sensitive.
 - **Let the sideways correction keep working at speed.** It was first switched off above 1 m/s, and then weak rotors with a centre 3 mm off drifted 14–20 m.
@@ -150,3 +153,5 @@ The oscillation is too fast for ArduPilot's default 10 Hz attitude log, where it
 - [Bicopter simulation notes](../../../../sim/bicopter/README.md) — 2026-12-15
 - Project design notes, `CAD/bicopter/PLAN.md` before it became a specification (git commit `cbbb934`) — 2026-12-15
 - Store iteration `bicopter/airframe/7`, servo-speed sweep (local database, not in git) — cited from the design notes, 2026-12-15
+
+<!-- linted: 2026-12-27 -->

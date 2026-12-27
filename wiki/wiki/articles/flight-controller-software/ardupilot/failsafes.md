@@ -241,7 +241,7 @@ A lower-priority failsafe that triggers during a higher-priority failsafe action
 - [Radio Failsafe — ArduPilot Copter docs](https://ardupilot.org/copter/docs/radio-failsafe.html) — 2026-05-22
 - [Battery Failsafe — ArduPilot Copter docs](https://ardupilot.org/copter/docs/failsafe-battery.html) — 2026-05-22
 - [GCS Failsafe — ArduPilot Copter docs](https://ardupilot.org/copter/docs/gcs-failsafe.html) — 2026-05-22
-- [EKF Failsafe — ArduPilot Copter docs](https://ardupilot.org/copter/docs/ekf-inav-failsafe.html) — 2026-05-22
+- [EKF Failsafe — ArduPilot Copter docs](https://ardupilot.org/copter/docs/ekf-inav-failsafe.html) (dead link, 2026-12-23) — 2026-05-22
 - [ArduCopter Release Notes 4.7.0 (terrain failsafe) — ArduPilot GitHub](https://github.com/ArduPilot/ardupilot/blob/Copter-4.7.3/ArduCopter/ReleaseNotes.txt) — 2026-11-28
 
 <!-- linted: 2026-11-28 -->

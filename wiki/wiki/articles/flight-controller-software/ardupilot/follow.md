@@ -6,7 +6,9 @@ Follow mode makes one vehicle track another vehicle's MAVLink position at a set 
 
 Follow mode is a companion feature. A lead vehicle, usually a GCS-controlled or companion-computer-controlled aircraft, broadcasts its `GLOBAL_POSITION_INT` messages. The follower receives them and builds a kinematic estimate of where the lead vehicle is and how it is moving. The follower then flies to that estimate plus an offset. The offset is a north-east-down vector, or one relative to the lead vehicle's heading. Follow is used for formation flight, escort and camera-platform tasks, and tracking a moving ground or sea vehicle.
 
-The follower only uses messages from one target. The target is set by `FOLL_SYSID`, the MAVLink system ID of the lead vehicle. A value of 0 means no target is selected, and following is inactive. Earlier releases could auto-select the first sender when `FOLL_SYSID` was 0. That behavior was removed in 4.7.2 ("Follow loses automatic sysid detection"). A `FOLL_SYSID` change also discards the stored target state. Set the system ID explicitly on every follower.
+The follower only uses messages from one target. The target is set by `FOLL_SYSID`, the MAVLink system ID of the lead vehicle. A value of 0 means no target is selected, and following is inactive. Earlier releases could auto-select the first sender when `FOLL_SYSID` was 0. That behavior was removed in 4.7.2 ("Follow loses automatic sysid detection").
+
+A `FOLL_SYSID` change also discards the stored target state. Set the system ID explicitly on every follower.
 
 The estimate is smoothed with limits on horizontal and vertical acceleration and jerk, so the follower does not respond to every jitter in the lead's GPS. Estimates are discarded after `FOLL_DIST_MAX` is exceeded, or after the target has been silent for the estimate timeout (10 s, `AP_FOLLOW_ESTIMATE_TIMEOUT_MS`). The position estimate also has a 3 s timeout (`AP_FOLLOW_TIMEOUT`).
 

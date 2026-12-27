@@ -65,6 +65,7 @@ The main forum is [devtalk.freecad.org](https://devtalk.freecad.org). A 2025 pos
 - [Agentic CAD Tooling](agentic-cad-landscape.md) — the wider set of CAD agent tools
 
 ## Sources
+
 - [FreeCAD downloads](https://www.freecad.org/downloads.php) — 2026-11-29
 - [FreeCAD 1.1 release](https://blog.freecad.org/2026/03/25/freecad-version-1-1-released/) — 2026-11-29
 - [FreeCAD 1.1.1 release](https://blog.freecad.org/2026/04/15/freecad-1-1-1-released/) — 2026-11-29
@@ -80,3 +81,5 @@ The main forum is [devtalk.freecad.org](https://devtalk.freecad.org). A 2025 pos
 - [FreeCAD issue #14130 (CalculiX round trip)](https://github.com/FreeCAD/FreeCAD/issues/14130) — 2026-11-29
 - [FreeCAD issue #14132 (CalculiX export)](https://github.com/FreeCAD/FreeCAD/issues/14132) — 2026-11-29
 - [FreeCAD forum performance issues](https://blog.freecad.org/2025/01/30/freecad-forum-performance-issues/) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

@@ -287,7 +287,9 @@ The third iteration, [`report/iterations/quad-0003/`](../../../../report/iterati
 | C7 Hover power, fine over base mesh | 0.910 | 0.97–1.03 | Fail |
 | C8 Power drift, revised duct | 12.8% | ≤ 0.5% | Fail |
 
-The ducted runs did not settle, so C5 to C8 rest on unconverged runs that missed their thrust targets. A post-hoc average over 60 more saves, added after the locked runs, gives a consistent picture. Counting their weight, the revised duct needs 1.19 times the open-prop hover power and the printed duct 1.17–1.21 times. At equal thrust, ignoring its weight, the revised duct still needs 1.04 times the open-prop power. Averaged, the fine mesh changes the revised duct's power by 1.4%. The flow leaves the duct wall just below the disk, so the jet never fills the exit. The mount weighs 28.0 g against 22.3 g. The report's recommendation to consider open props is superseded: the duct is kept for safety and tilt behaviour, and quad-0004 followed its alternative of giving the duct more room (see [Why Ducted](../builds/shroud-simulation.md#why-ducted)).
+The ducted runs did not settle, so C5 to C8 rest on unconverged runs that missed their thrust targets. A post-hoc average over 60 more saves, added after the locked runs, gives a consistent picture. Counting their weight, the revised duct needs 1.19 times the open-prop hover power and the printed duct 1.17–1.21 times. At equal thrust, ignoring its weight, the revised duct still needs 1.04 times the open-prop power. Averaged, the fine mesh changes the revised duct's power by 1.4%.
+
+The flow leaves the duct wall just below the disk, so the jet never fills the exit. The mount weighs 28.0 g against 22.3 g. The report's recommendation to consider open props is superseded: the duct is kept for safety and tilt behaviour, and quad-0004 followed its alternative of giving the duct more room (see [Why Ducted](../builds/shroud-simulation.md#why-ducted)).
 
 ## Sample: quad-0004
 
@@ -325,7 +327,7 @@ OpenSCAD, CalculiX (`ccx`), Gmsh and SolidCraft (for tetrahedral meshes), OpenFO
 - [Agent Design Loop](agent-design-loop.md) — where the report sits in the development phase
 - [Visualization and Reporting](visualization-reporting.md) — other headless rendering routes
 - [FEM Solvers](fem-solvers.md) — CalculiX and element choice
-- [Meshing](meshing.md) — why Gmsh was not used here
+- [Meshing](meshing.md) — why Gmsh failed on the OpenSCAD part, and works from STEP
 - [CFD Tooling](cfd-tooling.md) — OpenFOAM and actuator disks
 - [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md) — the CFD pipeline `cfd run` calls
 - [Droneship Test-Bench Build](../builds/droneship-test-bench.md) — the part analysed in quad-0001
@@ -339,3 +341,5 @@ OpenSCAD, CalculiX (`ccx`), Gmsh and SolidCraft (for tetrahedral meshes), OpenFO
 - [Sample iteration quad-0004](../../../../report/iterations/quad-0004/run.sh) and its PDF report — 2026-12-01
 - [tangency-labs/solidcraft v0.53.0 release](https://github.com/tangency-labs/solidcraft/releases/tag/v0.53.0) — 2026-12-01
 - [Sample iteration quad-0001](../../../../report/iterations/quad-0001/run.sh) and its PDF report — 2026-12-01
+
+<!-- linted: 2026-12-27 -->

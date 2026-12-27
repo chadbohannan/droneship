@@ -24,7 +24,9 @@ No exporter for build123d or CadQuery was found.
 
 ## Recommended Route: Script the Model
 
-Because the geometry already comes from build123d, compute mass properties there and write the SDF from a script. This keeps one source of geometry and lets the agent regenerate the model after each design change.
+Compute mass properties from the CAD parts and write the simulator's model from a script. This keeps one source of geometry and lets the agent regenerate the model after each design change. The bicopter does this: `CAD/bicopter/masses.py` and `craft.py` take volumes and inertias from SolidCraft and write `craft.json` for its [flight model](flight-simulation.md#what-this-project-runs).
+
+For a Gazebo model from build123d, which this project does not use, the calculation would be:
 
 ```python
 # per link: solid in metres, density in kg/m^3
@@ -75,6 +77,7 @@ The [`ardupilot_gazebo`](https://github.com/ArduPilot/ardupilot_gazebo) reposito
 - [Rotor Configurations](../airframes/rotor-configurations.md) — motor layout and spin direction
 
 ## Sources
+
 - [OCCT GProp_GProps.hxx](https://github.com/Open-Cascade-SAS/OCCT/blob/master/src/ModelingData/TKGeomBase/GProp/GProp_GProps.hxx) — 2026-11-29
 - [build123d shape_core.py](https://github.com/gumyr/build123d/blob/dev/src/build123d/topology/shape_core.py) — 2026-11-29
 - [Gazebo automatic inertia calculation](https://gazebosim.org/api/sim/9/auto_inertia_calculation.html) — 2026-11-29
@@ -87,3 +90,5 @@ The [`ardupilot_gazebo`](https://github.com/ArduPilot/ardupilot_gazebo) reposito
 - [Rhoban/onshape-to-robot](https://github.com/Rhoban/onshape-to-robot) — 2026-11-29
 - [syuntoku14/fusion2urdf](https://github.com/syuntoku14/fusion2urdf) — 2026-11-29
 - [Dave-Elec/freecad_to_gazebo](https://github.com/Dave-Elec/freecad_to_gazebo) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

@@ -122,7 +122,9 @@ Rerun on 2026-12-02 with the setting closest to Pereira (2008) (wall-resolved du
 
 The duct's share rises from 0.189 to 0.221 and the saving at equal thrust from 3% to 5%. The open disk's power is unchanged to four figures, so the change comes from the duct wall. With power scaling as thrust to the 1.5 power, a 5% saving breaks even at about 6 g of duct and spokes per motor, against 21 g now. The model still understates a flared exit, so the true saving is likely larger; the fine-mesh check has not been repeated with the new setting.
 
-The "open props" rows in both tables are an ideal open actuator disk, not the Gemfan D4-5 run without its duct. The D4-5 is a five-blade prop designed for a duct, with heavily loaded tips that rely on the duct wall. Open, it would lose more to tip vortices than the uniform disk, by an amount the model can't estimate. The tables therefore overstate the duct's penalty. A fair open alternative needs a different prop designed for unducted use; on the 58 mm arm it is limited to 4 in, because the box corner is about 51 mm from the motor axis. The duct stays the working design, for the quad and for the tilt-rotor pods. Its weight is the lever to work on, and a thrust-stand test of the D4-5 with and without the duct settles the question.
+The "open props" rows in both tables are an ideal open actuator disk, not the Gemfan D4-5 run without its duct. The D4-5 is a five-blade prop designed for a duct, with heavily loaded tips that rely on the duct wall. Open, it would lose more to tip vortices than the uniform disk, by an amount the model can't estimate. The tables therefore overstate the duct's penalty. A fair open alternative needs a different prop designed for unducted use; on the 58 mm arm it is limited to 4 in, because the box corner is about 51 mm from the motor axis.
+
+The duct stays the working design, for the quad and for the tilt-rotor pods. Its weight is the lever to work on, and a thrust-stand test of the D4-5 with and without the duct settles the question.
 
 ### Duct Length Sweep
 
@@ -180,7 +182,7 @@ The duct share does not improve, so swirl and radial loading are ruled out as th
   | 13% lip, 10° diffuser, 31% length | 0.50 | — | 0.245 (0.195 with standard SST and wall functions) |
 
   Without the limiter the reversed band in the long diffuser narrows from 8–10 mm to 5 mm and closes to about 1 mm at the exit. The limiter accounts for roughly a third of the gap; diffuser shares are still 30–50% low.
-- **Blade unsteadiness.** Tip vortices passing the wall mix momentum into the boundary layer. No steady axisymmetric model represents that. Resolving it needs a 3D, time-accurate model of the blades, which the installed `snappyHexMesh`, MPI and `pimpleFoam` support. That takes days of setup, hours per case, and a blade model of the D4-5, which does not exist yet.
+- **Blade unsteadiness.** Tip vortices passing the wall mix momentum into the boundary layer. No steady axisymmetric model represents that. Resolving it needs a 3D, time-accurate model of the blades, which the installed `snappyHexMesh`, MPI and `pimpleFoam` support. That takes days of setup, hours per case, and a 3D blade model of the D4-5, which does not exist yet. Since then the bicopter's work has added a 3D steady solve of the whole pod with a disk, and 2D slices with moving blades of the D4-5's measured width ([CFD Tooling](../cad-tooling/cfd-tooling.md)); neither resolves tip vortices at the wall.
 
 ### Fine-Mesh Crash with Wall Layers
 
@@ -250,7 +252,7 @@ The pipeline runs on CPU only. GPU offload is unlikely to help meshes of this si
 - [Propellers](../propulsion/propellers.md)
 - [Propulsion System Design](../propulsion/propulsion-system-design.md)
 - [Agentic CAD Tooling](../cad-tooling/agentic-cad-landscape.md) — candidate tools that could generate the shroud geometry
-- [FEM Solvers](../cad-tooling/fem-solvers.md) — structural solvers, if stress analysis is ever needed
+- [FEM Solvers](../cad-tooling/fem-solvers.md) — structural solvers, used for the duct's and arm's stress and tip gap
 - [Agent Design Loop](../cad-tooling/agent-design-loop.md) — how this pipeline fits an agent-driven design loop
 - [CFD Tooling](../cad-tooling/cfd-tooling.md) — OpenFOAM editions, agent systems and result extraction
 
@@ -262,3 +264,5 @@ The pipeline runs on CPU only. GPU offload is unlikely to help meshes of this si
 - [Design iteration quad-0003](../../../../report/iterations/quad-0003/run.sh) and its PDF report — 2026-12-01
 - [Design iteration quad-0004](../../../../report/iterations/quad-0004/run.sh) and its PDF report — 2026-12-01
 - [Pereira, J. L., *Hover and Wind-Tunnel Testing of Shrouded Rotors for Improved Micro Air Vehicle Design*, PhD dissertation, University of Maryland, 2008](https://drum.lib.umd.edu/handle/1903/8752) — 2026-12-01
+
+<!-- linted: 2026-12-27 -->

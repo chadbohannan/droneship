@@ -16,6 +16,7 @@ The as-built propulsion differs from the plan in `CAD/README.md`, which lists 20
 | [Layout](../airframes/rotor-configurations.md) | 4 motors, Quad X | Not specified |
 | [Motor](../propulsion/motors.md) | XILO Stealth 2207, 2450 KV | 2000 KV brushless |
 | [Propeller](../propulsion/propellers.md) | Gemfan D4-5 Ducted CineWhoop, 4″, 5 blades | 6″, 2 blades |
+| [ESC](../propulsion/esc.md) | HAKRC BLHeli_32 35 A, 2–5S | Not specified |
 | [Battery](../power-systems/battery.md) | LiPo 4S1P, 1550 mAh, 14.8 V, 22.9 Wh | 4S |
 | Propeller distance from center of gravity (CG) | 5¼″ (133 mm) | Not specified |
 | Fan shroud | 3D printed; `CAD/parts/ducted_motor_mount_4in_prop.scad` | Not specified |
@@ -34,6 +35,16 @@ These are retailer-listed values, not measurements of the installed props.
 | Center thickness | 6 mm |
 
 > **Conflict:** NewBeeDrone lists an M5 mount. Lumenier describes a 5 mm shaft but also lists "T Mount 1.5mm" as the center hole.
+
+### Blade width, from a photo
+
+Measured on 2026-12-23 from the owner's face-on photo of two props: ten blades, scaled by the listed 101 mm diameter. The width is along the circle at each radius, as seen from the front.
+
+| Radius, mm | 20 | 25 | 30 | 35 | 40 | 45 | 49.5 |
+|---|---|---|---|---|---|---|---|
+| Width seen from the front, mm | 15.1 | 17.1 | 18.3 | 18.1 | 17.0 | 15.5 | 14.4 |
+
+Single blades differ by about ±2 mm at 40 mm, mostly because the camera sees the tilted blades from slightly different sides; the average is good to about ±1 mm. At the listed pitch the blade is tilted 21° at 40 mm, so its chord there is about 18.2 mm. The blades are swept like a sickle, so a wake reaches a straight radial beam at different times along its length. Tilt, thickness and curve cannot be read from this view.
 
 ## Fan Shroud
 
@@ -65,7 +76,7 @@ In the CAD the frame is a square (True X) layout: each mounting pin sits on a bo
 - [ ] Weigh the assembly to get all-up weight, with and without the hanging wiring.
 - [x] Record which fan shroud CAD revision was printed.
 - [ ] Record the battery C-rating.
-- [ ] Record the electronic speed controller (ESC) model and current rating.
+- [x] Record the electronic speed controller (ESC) model and current rating (HAKRC BLHeli_32 35 A).
 - [ ] Measure current, thrust, and motor temperature, and record the test date.
 
 Thrust-to-weight ratio cannot be calculated without all-up weight and thrust data for this motor, propeller, shroud, and voltage. See [Propulsion System Design](../propulsion/propulsion-system-design.md).
@@ -87,3 +98,5 @@ Thrust-to-weight ratio cannot be calculated without all-up weight and thrust dat
 - Owner's build notes — 2026-11-29
 - [NewBeeDrone – Gemfan D4-5 Ducted](https://newbeedrone.com/a/p/products/gemfan-d4-5-ducted-101mm-4inch-m5-2ccw-2cw) — 2026-11-29
 - [Lumenier – Gemfan D4-5 Ducted 5-Blade 4″](https://www.lumenier.com/products/gemfan-d4-5-ducted-5-blade-4-cinewhoop-propeller-set-of-4) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

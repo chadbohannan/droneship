@@ -6,7 +6,7 @@ A comparison of OpenSCAD and SolidCraft as the geometry source an AI agent write
 
 The project's parts were first written in OpenSCAD, a script language for solid modelling. OpenSCAD exports only triangle meshes, and Gmsh could not turn its STL of the 4 in shroud mount into a tetrahedral mesh. Structural analysis therefore fell back to a voxel mesh whose stepped surface makes peak stresses depend on mesh size (see [Design Iteration Reports](design-iteration-reports.md)).
 
-Iteration quad-0002 redrew the same part in SolidCraft 0.53.0, a parametric CAD application with a headless CLI and an MCP server (see [Agentic CAD Tooling](agentic-cad-landscape.md)). Its STEP export meshed cleanly and gave stresses that converge with element size. This article records what each tool is like for an agent to write, check and analyse.
+Iteration quad-0002 redrew the same part in SolidCraft 0.53.0, a parametric CAD application with a headless CLI and an MCP server (see [Agentic CAD Tooling](agentic-cad-landscape.md)). Its STEP export meshed cleanly and gave stresses that converge with element size. This article records what each tool is like for an agent to write, check and analyse. Every bicopter part has since been drawn in SolidCraft.
 
 **Verdict:** SolidCraft is the more agent-friendly source for parts that go through structural analysis. OpenSCAD is easier to write and far more mature.
 
@@ -64,3 +64,5 @@ Found modelling the bicopter's wire feet (store iteration `bicopter/gear/5`, 202
 - [OpenSCAD-2026.11-RC1 announcement](https://lists.openscad.org/empathy/thread/MEJGNY2JMK6SUG4IMEJVMIUII2BHFBLC) — 2026-12-01
 - [OpenSCAD issue #6934: STEP export](https://github.com/openscad/openscad/issues/6934) — 2026-12-01
 - Store iteration `bicopter/gear/5`, `CAD/bicopter/gear/gear.py` — 2026-12-16
+
+<!-- linted: 2026-12-27 -->

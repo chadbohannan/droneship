@@ -81,7 +81,7 @@ Forgent3D's README says its desktop repository is in maintenance mode and points
 
 ## Fit With the Shroud Pipeline
 
-The [shroud simulation](../builds/shroud-simulation.md) pipeline runs `config → mesh (Gmsh) → solve (OpenFOAM) → score`. Any agent tool used with it must end in a STEP or STL file that Gmsh can read. Among the candidates, build123d with `build123d-mcp`, SolidCraft, OpenSCAD MCP and text-to-cad have the most direct route to that output. No output from any of these tools has been tested with Gmsh or OpenFOAM in this project. The full loop, including FEM, reporting and fabrication, is described in [Agent Design Loop](agent-design-loop.md).
+The [shroud simulation](../builds/shroud-simulation.md) pipeline runs `config → mesh (Gmsh) → solve (OpenFOAM) → score`. Any agent tool used with it must end in a STEP or STL file that Gmsh can read. Among the candidates, build123d with `build123d-mcp`, SolidCraft, OpenSCAD MCP and text-to-cad have the most direct route to that output. SolidCraft is the one in use here: its STEP output is meshed by Gmsh for FEM, and the bicopter's parts drawn in it are solved in OpenFOAM. The other tools' output has not been tested with either. The full loop, including FEM, reporting and fabrication, is described in [Agent Design Loop](agent-design-loop.md).
 
 ## Cautions
 
@@ -102,6 +102,7 @@ The [shroud simulation](../builds/shroud-simulation.md) pipeline runs `config �
 - [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md) — the project that would consume this geometry
 
 ## Sources
+
 - [mlightcad/awesome-cad-agent](https://github.com/mlightcad/awesome-cad-agent) — 2026-11-29
 - [earthtojake/text-to-cad](https://github.com/earthtojake/text-to-cad) — 2026-11-29
 - [PhySpace/SimpleCADAPI](https://github.com/PhySpace/SimpleCADAPI) — 2026-11-29
@@ -117,7 +118,9 @@ The [shroud simulation](../builds/shroud-simulation.md) pipeline runs `config �
 - [HakanSeven12/OpenCADStudio](https://github.com/HakanSeven12/OpenCADStudio) — 2026-11-29
 - [storytold/cadcraft](https://github.com/storytold/cadcraft) — 2026-11-29
 - [mlightcad/cad-viewer](https://github.com/mlightcad/cad-viewer) — 2026-11-29
-- [wrong-nebula/sculta SKILL.md](https://raw.githubusercontent.com/wrong-nebula/sculta/main/SKILL.md) — 2026-12-17
+- [wrong-nebula/sculta SKILL.md](https://raw.githubusercontent.com/wrong-nebula/sculta/main/SKILL.md) (dead link, 2026-12-23) — 2026-12-17
 - [Codrops: Sculta](https://tympanus.net/codrops/discover/sculta/) — 2026-12-17
 - [ai-tldr: Sculta](https://ai-tldr.dev/tools/sculta/index.md) — 2026-12-17
 - [AlternativeTo: Sculta](https://alternativeto.net/software/sculta/about/) — 2026-12-17
+
+<!-- linted: 2026-12-27 -->

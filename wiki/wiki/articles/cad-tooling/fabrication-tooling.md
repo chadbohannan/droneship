@@ -45,11 +45,11 @@ Kiln has the strongest safeguards of those reviewed. Its slicing-only tools are 
 Check that each frozen design is printable before slicing it. Watertightness is also checked during development, because meshing needs it.
 
 - **Watertightness:** trimesh `is_watertight` (MIT), ADMesh (GPL-2.0, in apt). See [Meshing](meshing.md).
-- **Overhangs and wall thickness:** no library was confirmed. Compute overhangs from face normals with trimesh, or read slicer warnings and support volume.
+- **Overhangs and wall thickness:** no library was confirmed, so the project measures both with its own `report/printable.py`; see [Printability](../builds/bicopter-airframe.md#printability). Slicer warnings and support volume are a further check.
 
 ## Material Data for FEM
 
-No numbers are recorded here yet. Values seen in search results could not be confirmed against the source PDFs, and the PLA modulus figures had scrambled labels. Before using any value in FEM:
+The figures in use, for ABS and PETG from UltiMaker's data sheets, are in [PETG or ABS](../builds/bicopter-airframe.md#petg-or-abs). For PLA no numbers are recorded: values seen in search results could not be confirmed against the source PDFs, and the PLA modulus figures had scrambled labels. Before using a new material's value in FEM:
 
 1. Open the manufacturer technical data sheets (Polymaker, Prusament, Bambu Lab) and record the tensile modulus and strength for both XY and Z orientations, with the test standard (ISO 527 or ASTM D638).
 2. Model printed parts as transversely isotropic, with the filament direction as the principal axis. The literature fits these constants from tensile tests on specimens printed in several orientations. No CalculiX worked example was found.
@@ -72,6 +72,7 @@ The FreeCAD CAM workbench (LGPL) generates profile toolpaths around 2D outlines,
 - [Airframes](../airframes/airframes.md) — frame materials and construction
 
 ## Sources
+
 - [prusa3d/PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) — 2026-11-29
 - [PrusaSlicer command line interface](https://help.prusa3d.com/article/command-line-interface_1789) — 2026-11-29
 - [Prusa forum: duration and filament usage from the CLI](https://forum.prusa3d.com/forum/prusaslicer/how-to-get-duration-and-filament-usage-on-cli/) — 2026-11-29
@@ -83,3 +84,5 @@ The FreeCAD CAM workbench (LGPL) generates profile toolpaths around 2D outlines,
 - [schwarztim/bambu-mcp](https://github.com/schwarztim/bambu-mcp) — 2026-11-29
 - [Bembenek et al., Polymers 2022](https://www.mdpi.com/2073-4360/14/12/2446) — 2026-11-29 (abstract only; MDPI blocks automated link checks)
 - [Rock West Composites QISO plate](https://www.rockwestcomposites.com/202-11.html) — 2026-11-29 (search result only)
+
+<!-- linted: 2026-12-27 -->

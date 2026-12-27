@@ -60,6 +60,10 @@ The MS5611 uses a steel-cap integrated circuit package that provides minimal UV 
 
 Do not seal the sensor completely — the barometer requires atmospheric pressure access to function.
 
+## On the Bicopter
+
+The rotors' wash was listed as a risk to this sensor from `bicopter/tray/6` on, from general advice only. The whole-craft airflow solved for `bicopter/airframe/13` (2026-12-25) gives about 0.5 m/s above the Navio2 in level hover, 1.2 m/s at most, and a pressure about 0.7 Pa low, worth 6 cm of height. The jets pass outside the frame, so hover alone does not call for a cover. Tilted pods, forward flight and flight near the floor were not solved.
+
 ## ArduPilot Configuration
 
 ArduPilot auto-detects the MS5611 on Navio2 with no parameter changes required. Relevant parameters for altitude behavior:

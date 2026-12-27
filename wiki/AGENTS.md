@@ -66,9 +66,9 @@ Run all passes in order; append `<!-- linted: YYYY-MM-DD -->` when done.
 1. **Structure** — enforce section order; merge duplicate headings; place orphaned content.
 2. **Completeness** — expand unexplained concepts or split to a new linked article; ensure every config table has units and Notes; typeset formulas with variables defined below them.
 3. **Contradictions** - Check for contradictions between pages and actively resolve them.
-3. **Enrichment** — add typical ranges, failure modes, and alternatives; replace vague quantifiers with specific ones ("BLHeli_32 ESCs", not "some ESCs").
-4. **Cross-links** — first occurrence of any article title in prose becomes a link; add to Related Concepts on both sides; create stubs for referenced-but-missing topics.
-5. **Prose** — active voice; topic sentence opens each section; remove filler phrases.
+4. **Enrichment** — add typical ranges, failure modes, and alternatives; replace vague quantifiers with specific ones ("BLHeli_32 ESCs", not "some ESCs").
+5. **Cross-links** — first occurrence of any article title in prose becomes a link; add to Related Concepts on both sides; create stubs for referenced-but-missing topics.
+6. **Prose** — active voice; topic sentence opens each section; remove filler phrases.
 
 Restructure existing articles and stubs as needed to improve wiki quality and elegance.
 ---
@@ -92,6 +92,7 @@ python3 scripts/wiki_check.py broken       # broken markdown links
 python3 scripts/wiki_check.py orphans      # articles with no incoming links
 python3 scripts/wiki_check.py sparse       # articles below word/section thresholds
 python3 scripts/wiki_check.py crosslinks   # articles with fewer than 2 outgoing links
+python3 scripts/wiki_check.py structure    # section order, text after Sources, repeated headings, articles over 6,000 words, long paragraphs
 python3 scripts/wiki_check.py unlinted     # articles missing <!-- linted: --> comment
 ```
 

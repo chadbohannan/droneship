@@ -1,5 +1,58 @@
 # Changelog
 
+## 2026-12-27 — Lint: 24 articles, 22 of them never linted
+
+Read in full and stamped; structure, links and orphans checked by `scripts/wiki_check.py`. Statements that later work had overturned:
+
+- `builds/duct-arm.md`: led with the 32 mm arm and three bores. It now leads with the 26 mm arm and single channel of airframe/13, and has the 26 mm arm's result behind moving blades.
+- `builds/bicopter-airframe.md`: the current state is airframe/13 (609.3 g, limit 610 g), not airframe/12; the ESCs are on the bulkheads.
+- `airframes/bearings-for-tilt-joints.md`: the 6701ZZ is the design, not a candidate; the F684ZZ is history. `airframes/bicopter-design.md`: says that this craft has no axle or coupling.
+- `cad-tooling/fem-solvers.md`, `meshing.md`, `agent-design-loop.md`, `agentic-cad-landscape.md`, `fabrication-tooling.md`: said that FEM, SolidCraft's STEP output and material data were unused or untested. All three are in use.
+- `flight-simulation/`: said that no step had been run and that the geometry comes from build123d. The bicopter flies in SITL through a JSON physics model built from SolidCraft parts; the build123d and Gazebo route is marked as not run.
+- `builds/droneship-test-bench.md`: the ESC's model was recorded already. `builds/shroud-simulation.md`: points to the later 3D and moving-blade work.
+- Two more dead links marked.
+
+Not covered: articles stamped before today were not read again, apart from the duct arm and the airframe, and survey figures (versions, stars, prices) from November were not checked against their sources.
+
+## 2026-12-26 — Ovonic battery and ESC clips in the CAD
+
+- `builds/bicopter-airframe.md`: both parts now drawn; why the clip's bar bends within the print's layers.
+- `builds/bicopter-airframe.md`, Printability: the slim-arm pod prints lip down; the tilt shaft's bearing seats lie on support, so the shaft wants to be a separate piece.
+- `builds/duct-arm.md`: collisions are not designed for (owner's decision).
+- `cad-tooling/design-iteration-store.md`: kept results that the report check calls out of date.
+- `builds/bicopter-airframe.md`: airframe/13's results; the bearings are glued to the printed shaft.
+
+## 2026-12-25 — The arm made shallower
+
+- `builds/duct-arm.md`: 26 mm deep with a wider root: weight, strength, airflow, and the weak neck that a sideways knock finds; the loss split between spokes and seat.
+- `builds/duct-arm.md`: the deep arm leans the jet towards the craft (seen by the owner); harmless in level hover, and what the single-pod solve and the downwash check miss.
+- `flight-controller-hardware/navio2/barometer.md`: the bicopter's barometer sits in slow air in hover and needs no cover for it.
+
+## 2026-12-23 — Lint: two overgrown articles split by topic
+
+- `builds/duct-arm.md`, `cad-tooling/cfd-tooling.md`: the arm's air in 3D: it loses less than the beam but adds no thrust, against the 2D slices; a disk with swirl, and the mistakes made with it.
+- `builds/duct-arm.md`: the arm drawn in 3D: mass, strength, natural frequencies and the wires' way out; the hand estimate of its frequency corrected.
+- `builds/duct-arm.md`: curved sections tried behind the blades; none beats the untilted symmetric arm. `cad-tooling/cfd-tooling.md`: cleaning up saves while the solver runs.
+- `builds/duct-arm.md`: corrected: the flow over the slim arm behind the blades is partly separated, not attached (`sim/backflow.py`).
+- `builds/duct-arm.md`: opens with the leading shape and what overturned each earlier estimate; corrected two early claims (a tilt is needed; the 14° arm leads). `cad-tooling/cfd-tooling.md`: a streamlined arm behind moving blades, with the method's traps, cost and disk use.
+- `builds/duct-arm.md`: the 6.5 × 32 mm arm without tilt, the best at both slices. `cad-tooling/iteration-web-view.md`: trials that carry their own write-up.
+- `cad-tooling/design-iteration-store.md` had grown to 15,000 words in date order, a third of it below its Sources. It keeps the process and working rules; the rest moved unchanged to `part-development-lessons.md`, `iteration-web-view.md`, `iteration-runs.md` and `craft-assemblies.md`.
+- `builds/bicopter-airframe.md` split the same way: `bicopter-balloon-flight.md` and `bicopter-frame.md`. It now opens with the craft's current state (airframe/12); it had given airframe/8's 599.8 g as the present mass.
+- Corrected: the bulkhead's landing margin with the estimates worse (0.8 MPa, not 3.5); the two figures for what the pod's parts cost the jet, 0.15 N net and 0.28 N push, explained; the shedding runs' 17 m/s was too slow.
+- `cad-tooling/cfd-tooling.md`: passing blades over a strut; a suspected lock-in refuted by changing the rotor speed.
+- `cad-tooling/cfd-tooling.md`: options for modelling the blades better; the first runs with blade sections on a moving mesh, one with the D4-5's measured blade width.
+- `builds/droneship-test-bench.md`: the D4-5's blade width measured from a photo. `builds/bicopter-airframe.md`: the owner's choice of battery and ESCs, checked against the motor and against what the design assumes.
+- `builds/duct-arm.md`, `cad-tooling/cfd-tooling.md`: measured separation on a NACA 0025 at low speed contradicts the computed table behind the arm's shortlist; first check of `sim/section.py`.
+- `builds/duct-arm.md`: four more studies, on passing wakes, trip strips, vanes behind a propeller and a thin symmetric section.
+- `builds/duct-arm.md`: the 7 × 26 mm section solved in 2D in three kinds of air replaces the first drag estimates.
+- `builds/duct-arm.md`: the motor's wires go through bores in the arm (owner's decision), and what that costs.
+- `cad-tooling/iteration-runs.md`: why the Jobs page has peaks for memory and disk.
+- `builds/duct-arm.md`: thinner sections compared, and three arms behind moving blades; the arm should be tilted a little less than the swirl.
+- `builds/duct-arm.md`: tilt compared at two slices behind moving blades; a shallow tilt adds thrust at both, so the arm needs no twist.
+- `builds/duct-arm.md`, `builds/bicopter-airframe.md`: the ESCs go on the bulkheads (owner's decision), and what the wires need at the tilt joint.
+- New: `builds/duct-arm.md`, the estimates and shortlist for the arm across the duct.
+- `scripts/wiki_check.py structure`: section order, text after Sources, repeated headings, articles over 6,000 words, long paragraphs. Ten dead links marked.
+
 ## 2026-12-21 — Bought parts listed, and a corner that depends on the mesh
 
 - 2026-12-23 cfd-tooling: 2D vortex shedding with pimpleFoam: benchmark, pitfalls and cost (tilt-pod/9).

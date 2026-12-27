@@ -6,7 +6,9 @@ ArduCopter's object avoidance takes obstacle data from proximity sensors, fence 
 
 Object avoidance has three layers. Input sources feed obstacle positions into the avoidance library. The `AVOID_` group, implemented by `AC_Avoid`, limits the velocity the vehicle can command toward an obstacle or fence. The path planner, selected with `OA_TYPE`, computes an alternative navigation target when the direct route is blocked.
 
-The input sources are selected with `AVOID_ENABLE`, a bitmask. Bit 0 uses the fence. Bit 1 uses proximity sensors (`PRX` group). Bit 2 uses the beacon fence. The default is 3, fence and proximity. `AVOID_BEHAVE` selects how the vehicle reacts to a stop limit. `SLIDE` lets the vehicle move along the obstacle, and `STOP` halts it. The default depends on the build. `AVOID_MARGIN` sets the clearance kept from obstacles and fence edges, and `AVOID_DIST_MAX` sets how far away an obstacle is still considered. The default distance limit is 5 m.
+The input sources are selected with `AVOID_ENABLE`, a bitmask. Bit 0 uses the fence. Bit 1 uses proximity sensors (`PRX` group). Bit 2 uses the beacon fence. The default is 3, fence and proximity.
+
+`AVOID_BEHAVE` selects how the vehicle reacts to a stop limit. `SLIDE` lets the vehicle move along the obstacle, and `STOP` halts it. The default depends on the build. `AVOID_MARGIN` sets the clearance kept from obstacles and fence edges, and `AVOID_DIST_MAX` sets how far away an obstacle is still considered. The default distance limit is 5 m.
 
 Path planning is separate and disabled by default. `OA_TYPE` = 1 selects BendyRuler, a local planner that bends the route around obstacles within a lookahead distance. Value 2 selects Dijkstra, which finds a shortest path through the obstacle database and fence. Value 3 runs Dijkstra with BendyRuler. Dijkstra routes need the obstacle database to hold recent obstacle points, which the `OA_DB_` group controls. Stored obstacles expire after `OA_DB_EXPIRE`.
 

@@ -67,6 +67,7 @@ Questions go to the [ParaView Discourse](https://discourse.paraview.org) (suppor
 - [Visualization and Reporting](visualization-reporting.md) — PyVista and other headless render routes
 
 ## Sources
+
 - [ParaView license](https://paraview.org/license) — 2026-11-29
 - [ParaView downloads](https://www.paraview.org/download/) — 2026-11-29
 - [ParaView 6.0.0 release notes](https://www.kitware.com/paraview-6-0-0-release-notes/) — 2026-11-29
@@ -79,3 +80,5 @@ Questions go to the [ParaView Discourse](https://discourse.paraview.org) (suppor
 - [LLNL/paraview_mcp](https://github.com/LLNL/paraview_mcp) — 2026-11-29
 - [arXiv:2505.07064](https://arxiv.org/abs/2505.07064) — 2026-11-29
 - [conda-forge paraview](https://anaconda.org/conda-forge/paraview) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

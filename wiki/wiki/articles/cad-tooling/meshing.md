@@ -6,7 +6,7 @@ Tools for checking CAD geometry and turning it into meshes for OpenFOAM and Calc
 
 Every simulation in the [agent design loop](agent-design-loop.md) starts with a mesh, and mesh failures are the most common way an automated loop breaks. Agent-generated geometry fails in predictable ways: open or non-manifold STL, self-intersections, tiny edges from STEP tolerances, and bad faces after boolean operations. A loop needs a check step before meshing and a quality gate after it.
 
-Gmsh is already in use: the [shroud simulation](../builds/shroud-simulation.md) pipeline calls the `gmsh` command-line tool from apt to build an axisymmetric wedge mesh. Gmsh can also write CalculiX input, so one mesher can serve both CFD and FEM.
+Gmsh serves both CFD and FEM here. The [shroud simulation](../builds/shroud-simulation.md) pipeline calls the `gmsh` command-line tool from apt to build an axisymmetric wedge mesh, and the structural checks mesh SolidCraft's STEP files with it into C3D10 tetrahedra for CalculiX.
 
 ## Gmsh
 
@@ -97,6 +97,7 @@ The fixes share one rule: end a cut on a face, or carry it at least 0.3 mm past;
 - [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md) — the existing Gmsh wedge mesh
 
 ## Sources
+
 - [Gmsh](https://gmsh.info/) — 2026-11-29
 - [Gmsh reference manual](https://gmsh.info/doc/texinfo/gmsh.html) — 2026-11-29
 - [gmsh on PyPI](https://pypi.org/project/gmsh/) — 2026-11-29
@@ -108,3 +109,5 @@ The fixes share one rule: end a cut on a face, or carry it at least 0.3 mm past;
 - [mikedh/trimesh](https://github.com/mikedh/trimesh) — 2026-11-29
 - [admesh/admesh](https://github.com/admesh/admesh) — 2026-11-29
 - [pymeshfix on PyPI](https://pypi.org/project/pymeshfix/) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

@@ -20,13 +20,20 @@ Flight simulation fits in the development phase, after part-level CFD and FEM an
 | 4. Simulator | ArduPilot SITL with a physics backend | [Simulators](simulators.md) |
 | 5. Validation | Match the model to thrust-stand data and real flight logs | [Validation](validation.md) |
 
-## Recommended Path
+## What This Project Runs
+
+The [bicopter](../builds/bicopter-airframe.md) flies in ArduPilot SITL through its JSON interface: SITL sends servo and motor outputs to a Python physics model in [`sim/bicopter/`](../../../../sim/bicopter/README.md), which returns the craft's motion. Mass, centre of mass and inertia come from the SolidCraft parts through `CAD/bicopter/craft.py`. The model has the rotors' and servos' lag, sensor errors, wind and the balloon, which the built-in model and Gazebo's example craft lack. Each complete airframe's report rests on its flights. No thrust-stand or flight data has been compared with it yet, so step 5 is open.
+
+## Recommended Path for a Multicopter
+
+This path was written for the test-bench quad, before the bicopter's model existed. None of its steps has been run.
+
 
 1. **Start with ArduPilot's built-in multicopter model.** It needs nothing beyond SITL, runs headless and faster than real time, and takes a JSON frame file with mass, inertia, hover throttle, battery and drag. Its reference values come from a real flight log, so it doubles as the first validation target.
-2. **Move to Gazebo Harmonic with the `ardupilot_gazebo` plugin** for the assembly with servos, sensor placement or cameras. Gazebo Harmonic is the long-term-support release for Ubuntu 24.04. Generate its model file from the build123d assembly by script, since no exporter reads STEP and computes inertia.
+2. **Move to Gazebo Harmonic with the `ardupilot_gazebo` plugin** for the assembly with servos, sensor placement or cameras. Gazebo Harmonic is the long-term-support release for Ubuntu 24.04. Generate its model file from the CAD parts by script, since no exporter reads STEP and computes inertia.
 3. **Calibrate both against the real craft** with a thrust stand and the test-bench flight logs before trusting design comparisons.
 
-Neither Gazebo nor the `ardupilot_gazebo` plugin is installed on this machine, and none of these steps has been run in this project.
+Neither Gazebo nor the `ardupilot_gazebo` plugin is installed on this machine.
 
 ## Limits
 
@@ -49,7 +56,10 @@ Neither Gazebo nor the `ardupilot_gazebo` plugin is installed on this machine, a
 - [Droneship Test-Bench Build](../builds/droneship-test-bench.md) — the craft to model
 
 ## Sources
+
 - [ArduPilot: SITL with Gazebo](https://ardupilot.org/dev/docs/sitl-with-gazebo.html) — 2026-11-29
 - [Gazebo Harmonic install on Ubuntu](https://gazebosim.org/docs/harmonic/install_ubuntu) — 2026-11-29
 - [ArduPilot SIM_Frame.cpp](https://github.com/ArduPilot/ardupilot/blob/master/libraries/SITL/SIM_Frame.cpp) — 2026-11-29
 - [ArduPilot/ardupilot_gazebo](https://github.com/ArduPilot/ardupilot_gazebo) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->

@@ -25,7 +25,7 @@ Published systems that run similar loops (below) give the agent three kinds of f
 | Stage | Recommended tool | Status here | Article |
 |-------|------------------|-------------|---------|
 | Early sizing | AeroSandbox; QPROP for propeller tables; DFDC or DuctAPE.jl for ducts | Not tested | [Aero Design Tools](aero-design-tools.md) |
-| Geometry | build123d (with `build123d-mcp`), or SolidCraft via its MCP server | Not tested | [Agentic CAD Tooling](agentic-cad-landscape.md) |
+| Geometry | SolidCraft, from JSON scripts through its CLI; build123d (with `build123d-mcp`) is the alternative | SolidCraft 0.53.0 in use for every bicopter part; build123d not tested | [Agentic CAD Tooling](agentic-cad-landscape.md) |
 | Geometry checks | trimesh (watertight, winding), ADMesh for repair | ADMesh 0.98.5 in apt | [Meshing](meshing.md) |
 | Meshing | Gmsh (apt 4.12.1 CLI in use; pip 4.15.2 has the Python API) | CLI verified in `sim/` | [Meshing](meshing.md) |
 | CFD | OpenFOAM `simpleFoam` with an actuator disk, plus foamlib and function objects | Verified in `sim/` (v1912) | [CFD Tooling](cfd-tooling.md) |
@@ -84,9 +84,9 @@ Also found but not opened: MDO Agent (arXiv 2511.17511), Physics-in-the-Loop (ar
 ## Open Gaps
 
 - Headless stress images now come from Matplotlib in [Design Iteration Reports](design-iteration-reports.md); the PyVista route is untested.
-- Gmsh failed on the OpenSCAD shroud-mount STL. The same part redrawn in SolidCraft meshes cleanly from STEP, so stress-critical parts should move to SolidCraft; OpenSCAD parts keep the voxel mesh.
-- No STEP output from any agent CAD tool has been meshed by Gmsh in this project.
-- FDM material properties for FEM input have not been read from manufacturer data sheets.
+- Gmsh failed on the OpenSCAD shroud-mount STL. The same part redrawn in SolidCraft meshes cleanly from STEP, so stress-critical parts are now drawn in SolidCraft; OpenSCAD parts keep the voxel mesh.
+- Of the agent CAD tools, only SolidCraft has had its STEP output meshed by Gmsh in this project. Near-coincident faces in its Booleans still break the mesh now and then ([Meshing](meshing.md)).
+- FDM material properties come from UltiMaker's data sheets for ABS and PETG ([PETG or ABS](../builds/bicopter-airframe.md#petg-or-abs)). They hold for UltiMaker's printers; no test piece from the printer to be used exists.
 - The OpenFOAM install is v1912 from 2019; current agent tools target newer releases.
 
 ## Related Concepts
@@ -104,6 +104,7 @@ Also found but not opened: MDO Agent (arXiv 2511.17511), Physics-in-the-Loop (ar
 - [Flight Simulation](../flight-simulation/flight-simulation.md) — assembly-level flight tests in SITL before design freeze
 
 ## Sources
+
 - [arXiv:2605.17448](https://arxiv.org/abs/2605.17448) — 2026-11-29
 - [arXiv:2611.26003](https://arxiv.org/abs/2611.26003) — 2026-11-29
 - [arXiv:2603.26512](https://arxiv.org/abs/2603.26512) — 2026-11-29
@@ -116,3 +117,5 @@ Also found but not opened: MDO Agent (arXiv 2511.17511), Physics-in-the-Loop (ar
 - [pymoo license](https://raw.githubusercontent.com/anyoptimization/pymoo/master/LICENSE) — 2026-11-29
 - [snl-dakota/dakota](https://github.com/snl-dakota/dakota) — 2026-11-29
 - [MLflow Tracking](https://mlflow.org/docs/latest/ml/tracking/) — 2026-11-29
+
+<!-- linted: 2026-12-27 -->
