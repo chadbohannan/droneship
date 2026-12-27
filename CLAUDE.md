@@ -20,6 +20,17 @@ The goal is a viable airframe that meets all its requirements and constraints. T
 
 Because review depth varies, start every report and hand-over with what matters most: whether the craft is closer to viable, what failed or is marginal, which requirements look wrong, and what decision is needed. Say plainly what was not checked; do not assume the reviewer will find it.
 
+## The iteration report is a critical communication channel
+
+The person follows the work through the iteration's web report. **A result that is not in the report has not been communicated, whatever was said in chat.** This rule is mandatory, and the report is never left for the end of the iteration.
+
+- **Update it after every action, change or analysis, before starting the next one.** That covers a design change, a trial, a finished or failed run, a fault or range test, a decision or concern from the person, and a correction. The step is not done until the report shows it.
+- **Write it from the moment the iteration opens.** From then on the page always has a title, a summary, a verdict (marked "in progress" until there is one), the question being answered, what is running, what is not checked, and the open items. An empty section says what is missing and what will fill it.
+- **Before starting a long run**, write what it will answer. **When it ends**, write what it found, with its figure, before starting anything else.
+- **Refine, do not only append.** Rewrite the verdict and summary to match the newest result, newest answer first, and remove or correct what is out of date, including on the parent's page and on earlier pages that the result overturns.
+- **Look at the page as the person sees it** (the web page and its pictures, not only `tool report check`) after each update, and before every reply that reports progress or a result. Run `tool report check` too, and fix what it lists or say in the report why it is still open.
+- **Anything worth telling the person in chat goes in the report first**: a load case, a limitation, a worry about the shape. Chat then summarises it.
+
 ## Development is virtual
 
 Airframes are developed in CAD and simulation until a person selects a complete candidate airframe to build. Printing, buying, weighing and bench tests belong to the phase after that.
@@ -83,7 +94,7 @@ Run from `report/`, with `R=PROJECT/PART/N`. Follow this order.
 | 6. Run the design | `./tool run $R` | Every criterion has a current result |
 | 7. Test the checks | `./tool faults $R` | Every fault is caught |
 | 8. Test the estimates | `./tool ranges $R` | You know which estimates could overturn a pass |
-| 9. Report | `./tool block add`, `./tool report check $R`, `./tool report build $R` | The check lists no problems, including every view and author block that `requirements.json` names (`views`, `report.blocks`): when a report is found to lack something, add it there, not to memory. Nothing is left under Not finished: Before you decide holds only what the person must judge. The report is for a person: figures with labels carry it, text is the verdict, risks and what was not checked, and reasoning links to the wiki. What a later iteration needs goes in an `open` block: answers to the items left, and new ones (not checked, next, owed to another part) |
+| 9. Finish the report (kept up to date since step 1) | `./tool block add`, `./tool report check $R`, `./tool report build $R` | The check lists no problems, including every view and author block that `requirements.json` names (`views`, `report.blocks`): when a report is found to lack something, add it there, not to memory. Nothing is left under Not finished: Before you decide holds only what the person must judge. The report is for a person: figures with labels carry it, text is the verdict, risks and what was not checked, and reasoning links to the wiki. What a later iteration needs goes in an `open` block: answers to the items left, and new ones (not checked, next, owed to another part) |
 | 10. Capture | Update the wiki with the rationale and what was learned | Someone could learn it without opening the iteration |
 | 11. Hand over | Start with the decisions from Before you decide, then summarise the result and recommend the next iteration | **Stop** at the requested part. The person requests its next iteration; iterations of the parts under it go on without a request (Approval below the tree) |
 
