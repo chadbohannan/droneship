@@ -12,7 +12,7 @@ Entries marked *(see also)* have a dedicated wiki article covering the concept i
 
 ## A
 
-**Accuracy** — The closeness of a measurement to the true value. Distinct from [precision](#precision), which describes repeatability. RTK GPS achieves centimetre-level accuracy; single-point GPS is typically 1–3 m.
+**Accuracy** — The closeness of a measurement to the true value. Distinct from [precision](#p), which describes repeatability. RTK GPS achieves centimetre-level accuracy; single-point GPS is typically 1–3 m.
 
 **ADC (Analog-to-Digital Converter)** — Hardware that converts continuous analog voltages to digital values. On the [Navio2](../flight-controller-hardware/navio2/navio2.md), a 6-channel ADC monitors battery voltage, current, and servo-rail voltage.
 
@@ -54,13 +54,13 @@ Entries marked *(see also)* have a dedicated wiki article covering the concept i
 
 **Companion Computer** — A single-board computer (e.g., Raspberry Pi, NVIDIA Jetson) mounted on an aircraft alongside the flight controller. Runs computationally intensive tasks (computer vision, path planning) and communicates via MAVLink. *(see also [Companion Computers](../flight-controller-software/ardupilot/companion-computers.md))*
 
-**Carrier Phase** — The phase of the GNSS carrier wave (e.g., L1 at 1575.42 MHz, wavelength ≈ 19 cm) measured at the receiver. Carrier-phase measurements are far more precise than pseudorange (millimetre noise vs. metre noise) but include an unknown integer number of full wavelengths — the [integer ambiguity](#integer-ambiguity) — that must be resolved to achieve RTK Fix accuracy.
+**Carrier Phase** — The phase of the GNSS carrier wave (e.g., L1 at 1575.42 MHz, wavelength ≈ 19 cm) measured at the receiver. Carrier-phase measurements are far more precise than pseudorange (millimetre noise vs. metre noise) but include an unknown integer number of full wavelengths — the [integer ambiguity](#i) — that must be resolved to achieve RTK Fix accuracy.
 
 **CORS (Continuously Operating Reference Station)** — A network of fixed GNSS stations that provide real-time correction data over the internet, usable as a base station alternative for RTK rovers.
 
 **CRSF (Crossfire Serial)** — A full-duplex serial RC protocol developed by Team BlackSheep for use with TBS Crossfire and Tracer radio links. Operates at 416700 or 3333333 baud; carries up to 16 channels plus telemetry in a single UART connection. Adopted by ExpressLRS as its native over-the-air frame format and widely supported in ArduPilot (RC_PROTOCOLS bitmask).
 
-**Continuous AR Mode** — An RTK ambiguity-resolution strategy that solves integer ambiguities independently each [epoch](#epoch). More robust to [cycle slips](#cycle-slip) than Fix-and-Hold but slower to achieve Fix on noisy signals.
+**Continuous AR Mode** — An RTK ambiguity-resolution strategy that solves integer ambiguities independently each [epoch](#e). More robust to [cycle slips](#c) than Fix-and-Hold but slower to achieve Fix on noisy signals.
 
 **Cycle Slip** — An abrupt jump in a GNSS receiver's carrier-phase measurement by an integer number of wavelengths, caused by momentary signal loss (obstruction, multipath, or low SNR). Cycle slips reset the ambiguity resolution process; Fix-and-Hold mode is more susceptible to false fixes after a slip than Continuous mode.
 
@@ -202,7 +202,7 @@ Entries marked *(see also)* have a dedicated wiki article covering the concept i
 
 **PPM (Pulse-Position Modulation)** — A legacy RC signal format encoding up to 8 channels in a single wire by varying pulse timing. Superseded by SBUS and digital protocols for most applications.
 
-**Pseudorange** — A GNSS range measurement derived from the signal travel time multiplied by the speed of light. Called "pseudo" because it includes receiver clock error and atmospheric delays not yet corrected. Pseudorange accuracy is 0.3–3 m; [carrier phase](#carrier-phase) measurements are three orders of magnitude more precise but ambiguous.
+**Pseudorange** — A GNSS range measurement derived from the signal travel time multiplied by the speed of light. Called "pseudo" because it includes receiver clock error and atmospheric delays not yet corrected. Pseudorange accuracy is 0.3–3 m; [carrier phase](#c) measurements are three orders of magnitude more precise but ambiguous.
 
 **PPP (Precise Point Positioning)** — A single-receiver GNSS technique achieving centimetre-level accuracy using precise satellite orbit and clock products rather than a local base station. Requires hours of data collection.
 

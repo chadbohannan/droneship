@@ -4,44 +4,46 @@ Why this project's two-rotor tilting craft is laid out as it is: the choices mad
 
 ## Overview
 
-The bicopter reuses the propulsion and electronics of the [test-bench quad](droneship-test-bench.md) in a craft with two ducted rotors, each on a servo-driven tilt axis. It normally flies under a helium balloon with some payload, and the prototype flies indoors, in a hangar large enough not to limit balloon size or height. Without the balloon it only has to make a controlled emergency landing. Work so far has been on the craft without its balloon, because stock ArduCopter already flies that version in simulation.
+The bicopter reuses the propulsion and electronics of the [test-bench quad](droneship-test-bench.md) in a craft with two ducted rotors, each on a servo-driven tilt axis. It normally flies under a helium balloon with some payload, and the prototype flies indoors, in a hangar large enough not to limit balloon size or height. Without the balloon it only has to make a controlled emergency landing. Both versions fly in simulation: without the balloon on stock ArduCopter, and under it on a [dedicated controller](bicopter-balloon-flight.md#balloon-flight-controller).
 
 Its requirements are in the [airframe specification](../../../../CAD/bicopter/PLAN.md). This page records the reasoning, so that a choice can be questioned without being rediscovered. The airframe exists only in CAD and simulation; masses, thrust and servo loads are estimates.
 
 ## Current State
 
-The newest complete craft is `bicopter/airframe/13` (2026-12-26). All 53 criteria pass at the design figures and all 46 faults are caught. It has the slim [duct arm](duct-arm.md), an ESC on each bulkhead and the owner's Ovonic battery.
+The newest complete craft is `bicopter/airframe/15` (2026-12-27). All 55 criteria pass at the design figures and every fault is caught. Its [motor arms](duct-arm.md) and tilt shafts end level with the ducts' rims, the motor wires leave down through the shafts, and it has no tilt stops. It has an ESC on each bulkhead and the owner's Ovonic battery, as airframe/13 had.
 
 | Quantity | Value | Limit | Notes |
 |----------|-------|-------|-------|
-| Mass | 609.3 g | ≤ 610 g | 636 g with the estimates as independent errors; 669 g with every estimate heavy |
-| Thrust over weight | 2.68 | ≥ 1.5 | No payload; 1.75 with the estimates worse; full thrust is an estimate |
-| Tip gap lost at full thrust | 0.28 mm | ≤ 0.5 mm | 0.44 mm with every estimate at its worse end |
+| Mass | 601.0 g | ≤ 610 g | 628 g with the estimates as independent errors; 661 g with every estimate heavy |
+| Thrust over weight | 2.71 | ≥ 1.5 | No payload; 1.77 with the estimates worse; full thrust is an estimate |
+| Tip gap lost at full thrust | 0.26 mm | ≤ 0.5 mm | 0.65 mm with every estimate at its worse end, of a 1.0 mm gap; no single one breaks the limit |
 | Highest stress | 12.4 MPa | ≤ 17 MPa | A leg's root in the landing case (G6) |
-| Worst layer pull, landing | 6.5 MPa | ≤ 9.5 MPa | Enclosure; 8.6 with the estimates worse |
+| Worst layer pull, landing | 6.5 MPa | ≤ 9.5 MPa | Enclosure; 7.7 with the estimates worse, and 8.4 in the bulkhead |
 | Settled hold, no balloon | 0.038 m | ≤ 0.1 m | Furthest off position, simulated |
-| Holding under the balloon | 0.23 m | ≤ 0.5 m | In a 1.3 m/s draught; 0.41 with the estimates worse |
-| Push of the jet on the pod's parts | 0.038 | ≤ 0.10 | Share of the disk's thrust, from tilt-pod/11 |
+| Holding under the balloon | 0.23 m | ≤ 0.5 m | In a 1.3 m/s draught; 0.42 with the estimates worse |
+| Push of the jet on the pod's parts | 0.028 | ≤ 0.10 | Share of the disk's thrust, from tilt-pod/13 |
 
-Two margins are thin: the mass, and the feet's stance sideways (150.5 mm against 150). Not checked: the airflow of the whole craft with the ESCs and new battery, tilted pods, flight near the floor, the motor wires' path through the tilt, vibration, and heat in the wires and ESCs.
+Two margins are thin: the mass, and the feet's stance sideways (150.5 mm against 150). Not checked: the airflow with tilted pods or near the floor, the motor wires' weight, rubbing and life as they flex, noise from the blades passing 4.9 mm over the arms, vibration, and heat in the battery leads and ESCs.
 
 ### How it got here
 
 - **Result of airframe/11:** every criterion passes and every fault is caught. The bulkhead's layer pull is 6.0 MPa (F11), and the ranges, each estimate at its worse end, give at most 8.6. The frame first fails at about 1.7 m/s down (F3, F7, F9, F11 together). Mass (591.5 g; 644.9 g all heavy, 612 g as independent errors) is now the only result the estimates overturn.
 - **Result of airframe/12 (2026-12-23):** the craft rebuilt from six part iterations (tilt-joint/9, tray/8, boom/9, gear/7, battery-rail/8, tilt-pod/8). All 53 criteria pass and all 53 faults are caught. Mass 586.9 g, 4.6 g lighter, mostly the tray; still overturned by the wiring estimate alone (600 g at 59 g), 640 g all heavy, 608 g as independent errors. By touchdown speed the first limit passed is a leg's root, at about 0.9 m/s down (G6, by hand), then the enclosure at about 1.1 (F8, F9), not 1.7: about 1.5 times the 0.6 m/s landing case. The jet's push on everything under the disk, solved over the full domain (the pod is not symmetric about the plane the half domain assumed), is 0.092 of the disk's thrust against 0.10: beam, seat and spokes 0.20 N (72 %), ESC 0.07 N (24 %), motor 0.01 N, at 3 N. The pod's beam reaches from the duct to the motor; vortex shedding from it was studied in tilt-pod/9 ([CFD Tooling](../cad-tooling/cfd-tooling.md)).
 - **Result of airframe/13 (2026-12-26):** three part iterations under it: tilt-pod/11 (slim arm), boom/10 (ESC clips) and battery-rail/9 (Ovonic battery). The mass limit was raised to 610 g by the owner. Moving the ESCs inboard and making the pods and battery heavier did not need a new flight tune.
+- **Result of airframe/14 (2026-12-27):** one part iteration under it, tilt-pod/12. The owner asked that nothing of the motor arm go below the duct's rim. The craft lost 6 g and flies the same on the same tune. In the airflow of the whole craft, now with the ESCs and battery in it, the fastest air by the foot of the bulkhead fell from 12.7 to 5.3 m/s.
+- **Result of airframe/15 (2026-12-27):** three part iterations under it: tilt-pod/13, tilt-joint/10 and boom/11. The motor wires go down through the tilt shafts, the stops are gone, and the shafts were raised 3 mm so that the pods stand on their rims. With the stop's tab gone the pods come no nearer than 7.1 mm to the rest of the craft, against 4.2. Thrust in the whole craft's airflow is unchanged (7.86 N against 7.84); the fastest air by the foot of the bulkhead is 7.5 m/s against 5.3.
 
 ## Choices
 
 | Choice | Reason | Rejected |
 |--------|--------|----------|
 | Ducted 4 in, 5-blade rotors | Guards the blades from people and the balloon envelope; steady gyroscopic torque while tilting. See [Why Ducted](shroud-simulation.md#why-ducted) | Larger open 2-blade props, which need less hover power |
-| 0.8 mm duct wall | Duct weight costs hover power. A 1 mm wall brings the craft to 601.8 g, over the limit | 1 mm wall |
+| 0.8 mm duct wall | Duct weight costs hover power. A 1 mm wall brought the craft of the time to 601.8 g, over its 600 g limit | 1 mm wall |
 | Non-conductive frame: printed ABS bulkheads and a glass-fibre tie tube | Keeps the compass clear. It was also chosen for the GPS's sky view, which no longer matters | Carbon boom with clamps and a hung tray |
 | Bulkheads, with enclosure and battery between them | A connected structure that carries the joints directly | Separate tray hung from the boom |
 | New narrow enclosure | The craft is long across and narrow fore-aft | The quad's 120 × 120 × 45 mm box: up to 140 g, and 11 mm from the duct lips |
 | ESC in a clip on each bulkhead, below the joint (owner, 2026-12-23; since airframe/13) | Out of the jet, and off the tilting mass | On the pod against the outboard spoke, as up to airframe/12: further from the compass and with short phase wires, but in the jet |
-| Axle at the motor beam's height | The axle can run into the beam and grip it | Axle at the duct's mid-height, where it would end under the blades |
+| Tilt shaft at the motor arm's height, printed as one piece with it | The arm carries straight on into the shaft | Shaft at the duct's mid-height, where it would end under the blades |
 
 ## Mass
 
@@ -72,7 +74,7 @@ The owner chose the Ovonic battery and, if they suit the motor, a pair of Lumeni
 | Ovonic 4S 1550 mAh 100C | 184 g (±20 g), 72 × 37 × 35 mm | 167 g, 76 × 38 × 30 mm | +17 g, and about 5 mm taller |
 | Lumenier 36 A BLHeli_32, 2–6S, two | 6 g without motor wires, 32 × 19 × 6 mm | 8 g, 30 × 10 × 5 mm | −4 g for two, and 9 mm wider |
 
-- **Mass:** with these parts and the slim-arm pods the craft weighs 609.3 g. The owner raised the limit to 610 g; the battery's listed tolerance alone is ±20 g, so it is not safely met.
+- **Mass:** with these parts and the slim-arm pods airframe/13 weighed 609.3 g (airframe/15: 601.0 g). The owner raised the limit to 610 g; the battery's listed tolerance alone is ±20 g, so it is not safely met.
 - **Current:** the Lumenier is rated 36 A continuous, 50 A in bursts. A rotor at the assumed full thrust of 8 N needs about 160 W of ideal power, so about 22 A from 14.8 V if half of the electrical power becomes useful; at 10 N, the top of the range, about 31 A. No thrust test of this motor with this prop was found.
 - **Signal:** the Navio2 drives the ESCs with PWM. The shop names Oneshot125, Oneshot42, Multishot and DShot, not plain PWM. The general BLHeli_32 manual covers 1–2 ms PWM, so it very likely works, but the shop also says that current stock has custom, locked firmware. Whether this pair has it is unknown.
 - **Locked settings:** with that firmware the motor's direction is changed by swapping two motor wires, and ArduPilot's `MOT_PWM_MIN` and `MOT_PWM_MAX` are fitted to the ESC, not the other way round.
@@ -90,7 +92,7 @@ The KST X08 Plus series at 8.2 V was chosen. No light servo found met the mass l
 | Stall torque | 4.8 kg·cm at 7.4 V, 5.3 at 8.4 V | Estimated load is 20% of stall in 5 m/s wind (1.1 kg·cm) and 31% at 10 m/s (1.6 kg·cm) |
 | Continuous load | About 1.3 kg·cm (read from the 7.4 V chart) | Steady 10 m/s wind exceeds it |
 | Speed | 0.09 s/60° at 8.4 V, 0.12 s/60° at 7.4 V | About 500–435°/s under load at 8.2 V; 390–330°/s at 7.4 V |
-| Travel | ±60° at 1000–2000 µs | Enough for the ±60° needed empty under the balloon, with stops at ±65° |
+| Travel | ±60° at 1000–2000 µs | Enough for the ±60° needed empty under the balloon. The stops at ±65° were dropped on 2026-12-27; airframe/14 is the last craft with them; airframe/15 flies the same without |
 | Current | Just under 1 A near stall | A 3 A regulator feeds both |
 | Size | Case 23.5 × 8 × 16.8 mm; shaft 6.1 mm from the end; 15-tooth, 3.9 mm spline | The servo's horn sits on this spline and is screwed to the end of the pod's shaft |
 
@@ -118,7 +120,7 @@ Shortening the reach does not lower the bearing loads: the outer seat carries th
 
 Plain bushings in the printed block were the other simplification. The pod's thrust acts 74 mm out from bearings 12 mm apart, so the seats carry about 52 and 60 N; dry ABS on steel (friction about 0.35) at the 2 mm axle radius makes 0.08 N·m, 15 % of the servo's stall torque, and a position servo answers friction with a dead band, about 1.2° if it reaches stall 4° off its target. Ball bearings make 0.01°. In the flights with modelled sensors the bushings cost about 0.04 m of worst hold error, and ABS at nearly 4 MPa bearing pressure would wear and creep; the bearings stayed. The airframe/9 trial of the pod's printed arm as a 12 mm shaft in a greased boss (1.34° modelled dead band) diverged in 4 of 15 simulated flights where the axle flew 12 of 12 cleanly; dead band scales with μ·r, so a large shaft needs a far slipperier bushing ([Bearings for Tilt Joints](../airframes/bearings-for-tilt-joints.md)). airframe/9's design, chosen by the owner on 2026-12-19, keeps the printed shaft but runs it in two 6701 ball bearings pressed into a boss printed with the bulkhead. The block, the steel axle and the coupling are gone.
 
-The reach is 11.5 mm and the rotor span 222 mm. Every criterion passed: a 0.03° dead band, rotor power while holding of about 122 W (the axle's 119 W), the pod's first mode 84 Hz (the axle's 43 Hz), and 1.9 MPa in the boss. The pod's sweep has under 0.5 mm of margin at 11.5 mm: at 11.0 mm it collides with the joint. Three margins stay thin, each overturned by one estimate at its range's end: mass (595 g against 600), floor friction at 0.8 in landings, and the stock flight tuning at a 0.08 s rotor time constant or a 300 °/s servo.
+The reach is 11.5 mm and the rotor span 222 mm, unchanged up to airframe/15. In airframe/9 every criterion passed: a 0.03° dead band, rotor power while holding of about 122 W (the axle's 119 W), the pod's first mode 84 Hz (the axle's 43 Hz), and 1.9 MPa in the boss. The pod's sweep then had under 0.5 mm of margin: at 11.0 mm it hit the joint. (Since the stop's tab went, in airframe/15, the nearest approach is 7.1 mm.) Three margins were thin, each overturned by one estimate at its range's end: mass (595 g against 600), floor friction at 0.8 in landings, and the stock flight tuning at a 0.08 s rotor time constant or a 300 °/s servo.
 
 ## Duct Weight
 
@@ -126,17 +128,17 @@ In the current flow model the v3 duct saves 5% of power at equal thrust, a lower
 
 ## Rotor Span
 
-R1's 266 mm came from the test-bench quad, not from the bicopter. In December 2026 the owner chose to shorten the **reach**: the distance from the bulkhead's outer face to the duct's inner edge, about 30 mm (y 41 to 71.5). The body stays as it is; R1 falls by twice the cut. The reach is set by the tilt joint: its 5 mm plate, two bearings 12 mm apart, and the pod's boss and stop. A shorter reach needs a more compact joint.
+R1's 266 mm came from the test-bench quad, not from the bicopter. In December 2026 the owner chose to shorten the **reach**: the distance from the bulkhead's outer face to the duct's inner edge. It was about 30 mm and has been 11.5 mm since airframe/9, which puts the rotor centres 222 mm apart. The body stayed as it was; the span fell by twice the cut. The rest of this section is the reasoning on the way there.
 
 A shorter reach also costs control authority in proportion: about 9 % of roll and yaw moment for 12 mm off each side. Yaw drift was already 26° against a 30° limit (airframe/9).
 
 R10's sideways stance meets the downwash first. The feet's tips must be at y ≥ 75 (a 150 mm stance), while the downwash's edge is at `rotor_span/2 − 53.9`. Bringing each duct in by more than about 4 mm puts the feet in the downwash at ±30° tilt. The owner ruled on 2026-12-19 that the round-wire feet's drag there is negligible, so this overlap does not bound the reach; whatever else enters the jet at tilt still does.
 
-A first attempt (airframe/9) misread span as the body's width and moved the bulkheads in with the ducts. That showed the Pi (56 mm wide, 2 mm from the enclosure's side rails) would limit any narrower body, but it is not the question asked. `params.py` places the side assemblies from `wall_y`. That datum still anchors them to the body, so it must be re-anchored to the bulkhead's outer face before reach trials.
+A first attempt (airframe/9) misread span as the body's width and moved the bulkheads in with the ducts. That showed the Pi (56 mm wide, 2 mm from the enclosure's side rails) would limit any narrower body, but it is not the question asked. In `params.py` the body is now placed from `wall_y`, and the span follows from the reach.
 
 ## Airflow Round the Craft
 
-A 3D simulation of the half craft in hover (pods level, 3 N on each disk, 2.9 million cells; `sim/results/craft3d_266`, December 2026) gave these results. They come from the actuator-disk model, which underpredicts a flared duct's thrust, so read them as comparisons, not absolute values.
+A 3D simulation of the half craft in hover (pods level, 3 N on each disk, 2.9 million cells; `sim/results/craft3d_266`, December 2026) gave these results. It is of an early craft, 266 mm across, with the thin beam and the ESCs on the pods; for the present one see [Duct Arm](duct-arm.md#a-deep-arm-on-one-side-leans-the-jet). They come from the actuator-disk model, which underpredicts a flared duct's thrust, so read them as comparisons, not absolute values.
 
 - **The body takes no measurable force from the downwash with the pods level.** The joints, bulkheads, enclosure, bay and feet each carry under 0.5 mN, against 7.6 N of thrust. The jets fall clear of the body, as the downwash keep-out check assumed. A shorter reach therefore changes hover thrust only once a jet reaches the body. Tilt and the feet are where to look.
 - **The pod's own parts cost more than the body.** Each installed duct gives 0.80 N against 0.95 N for the bare duct at the same disk thrust: about 0.15 N, or 4 % of a rotor's thrust. That is the motor, beam, spokes and ESC in the jet. It is a net loss of duct thrust, so it is smaller than the 0.28 N the jet pushes down on those parts in the pod's own solve (tilt-pod/8, 9 % of the disk's thrust). Disk power is 59 W against 54 W (+10 %), partly because the motor's hub blocks the disk's centre.
@@ -160,13 +162,15 @@ Compared on 2026-12-16 from UltiMaker's data sheets, which test printed pieces f
 
 - **Stiffness and strength across the layers are the same within the data,** so the stiffness and gap results carry over. Only the limit for stress along the layers falls, from 19.25 to 17 MPa.
 - **ABS would save about 13 g:** the printed parts are 99 g of PETG (two ducts and pods, two joint blocks, two bulkheads). Generic ABS at 1.04 g/cm³ would save about 18 g.
-- **Every printed part as designed is within the lower ABS limit:** pod 9.8, joint 4.4, bulkhead 13.9 MPa.
+- **Every printed part as designed then was within the lower ABS limit:** pod 9.8, joint 4.4, bulkhead 13.9 MPa. The present parts are checked in ABS.
 - **ABS also stands the motor's heat better.** PETG's softening point is near what a motor seat can reach; it has not been estimated.
 - **The figures come from UltiMaker's printers.** Strength across the layers depends on the printer, and ABS needs an enclosure against draughts to reach it.
 
 ## Printability
 
 Measured on 2026-12-18 with `report/printable.py` on airframe/8's parts, each in the pose its notes give, on an assumed 220 × 220 × 250 mm bed (the printer is not yet named). Overhang is area facing down more steeply than 45° from the vertical, above the first layer.
+
+The pod and joint block of this table are no longer in the craft; the present pod is below.
 
 | Part | Footprint, mm | Overhang, mm² (largest patch) | Thinnest wall, mm | What needs support |
 |------|---------------|-------------------------------|-------------------|--------------------|
@@ -181,15 +185,16 @@ All fit the bed with room to spare (the largest uses 56 % of its width) and each
 
 **The pod with the slim arm (tilt-pod/11, 2026-12-26).** Measured with `CAD/bicopter/tilt-pod/printing.py`, which also sums the support as columns 15 % solid (a rough rule, not a slicer's figure).
 
-- Lip down: about 3,000 mm² of overhang and 6 g of support. Lip up: about 3,700 mm² and 29 g. So it prints lip down, and the slim arm is no harder to print than the old beam.
+- **The pod stands on the duct's rim, lip up** (owner, 2026-12-27). Since `bicopter/tilt-pod/13` the arm, seat, spokes and shaft all start on that plane. Support is about 17 g, nearly all a ring under the lip's outside; the inlet's inner surface stays clean. Lip down would take 6 g, but on the inlet lip, the shaft and the seat. For the pod of airframe/13 the figures were 29 g and 6 g.
 - Area is the wrong thing to judge by. What matters is which faces the support touches: the underside of the tilt shaft, the motor's seat and the inlet lip.
 - The shaft's underside is a rough face, and a slip fit in the 6701 bearing leaves only 0.015 mm all round. The owner settled it on 2026-12-26: the bearings are glued to the printed shaft. The inner ring does not turn on the shaft, so a bond suits it, fills the roughness, and also stops the fretting and holds the bearing along the shaft. No separate shaft or sleeve is needed.
+- **The stop's tab was hard to print, and is gone** (owner, 2026-12-27; removed in `bicopter/tilt-pod/13` and `tilt-joint/10`). Its tip reached 3.4 mm along the shaft with a 0.4 mm gap to it, beside the bearing's seat. Support could not be put in or taken out there, so it would probably have drooped or fused. The printing check looks at overhang, support and wall thickness, not at narrow gaps, and passed it. The servo's 60° of travel ends before the stop at 65°, so nothing in normal flight used it. Nothing printed now limits the tilt if a horn slips, so the motor wires are sized to follow 65°. The space it freed is where [the wires now go down](duct-arm.md#wires-down-through-the-shaft).
 
 ## Open Questions
 
 1. Which indoor position source meets the [sensor needs](bicopter-balloon-flight.md#what-the-position-sensor-must-do)? Next step: test errors of position, speed, attitude, turn rate and delay one at a time, to find which does the damage.
 2. How is a slow leak noticed? A burst is covered by [Losing the Balloon](bicopter-balloon-flight.md#losing-the-balloon). The thrust needed to hold height rises as gas is lost, which could serve.
-3. How light can the duct and spokes be while the 1 mm tip gap holds under thrust? The present pod loses 0.44 mm of the 0.5 allowed with every estimate at its worse end.
+3. How light can the duct and spokes be while the 1 mm tip gap holds under thrust? The present pod loses 0.26 mm of the 0.5 allowed, and 0.65 with every estimate at its worse end, so there is nothing to give until the loads and stiffness are better known.
 4. What is the duct's moment in edgewise flow? The flow model is axisymmetric and cannot give it.
 5. What full thrust does the motor give? 8 N per rotor is a guess, with a range of 6–10 N.
 6. How much flight time does lifting the payload by thrust cost?
@@ -199,7 +204,7 @@ All fit the bed with room to spare (the largest uses 56 % of its width) and each
 
 ## Related Concepts
 
-- [Duct Arm](duct-arm.md) — reducing the drag of the pod's motor arm
+- [Duct Arm](duct-arm.md) — the pod's motor arm: its shape, drag and wires, with the evidence in [Duct Arm Studies](duct-arm-studies.md)
 - [Bicopter Under Its Balloon](bicopter-balloon-flight.md) — holding position, buoyancy and losing the balloon
 - [Bicopter Frame and Landing Loads](bicopter-frame.md) — strength of the pods, bulkheads, bay and feet
 - [Bicopter Design](../airframes/bicopter-design.md) — the sizing relations behind these choices
@@ -225,7 +230,7 @@ All fit the bed with room to spare (the largest uses 56 % of its width) and each
 - Calculated with the simulator's self-check, `sim/bicopter/check.py`, with a 1.01 m balloon and no payload, and from thrust and weight — 2026-12-15
 - Craft files `CAD/bicopter/params.py`, `estimates.json` and `craft.json` — 2026-12-16
 - Store iterations `bicopter/boom/6` (bulkheads), `bicopter/gear/5` (wire feet) and `bicopter/boom/7` (bulkheads with the feet's loads), local database, not in git — 2026-12-16
-- Store iterations `bicopter/airframe/13`, `tilt-pod/11`, `boom/10` and `battery-rail/9`, local database, not in git — 2026-12-26
+- Store iterations `bicopter/airframe/15`, `tilt-pod/13`, `tilt-joint/10`, `boom/11`, `airframe/14`, `airframe/13`, `tilt-pod/12`, `tilt-pod/11`, `boom/10` and `battery-rail/9`, local database, not in git — 2026-12-27
 - Store iterations `bicopter/tray/6` (enclosure), `bicopter/battery-rail/6` (floor and fore web) and `bicopter/airframe/8` (the complete airframe), local database, not in git; scripts `CAD/bicopter/tray/`, `battery-rail/` — 2026-12-17
 
 <!-- linted: 2026-12-27 -->

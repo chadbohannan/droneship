@@ -73,7 +73,7 @@ Use Foam-Agent as a reference for how to structure a repair loop rather than as 
 
 ### Options for modelling the blades better
 
-Compared on 2026-12-23, after the force boxes proved too soft. **Option 2 is being evaluated** in `bicopter/tilt-pod/9`, first with a generic blade section.
+Compared on 2026-12-23, after the force boxes proved too soft. **Option 2 was chosen** and has been used for every arm since; its results are in the next two sections.
 
 | Option | What it adds | What it leaves out |
 |--------|--------------|--------------------|
@@ -98,7 +98,7 @@ The propeller is the Gemfan D4-5: 4 in, listed 3.8 in pitch, which implies a bla
 
 ### A streamlined arm behind the moving blades
 
-`sim/blades.py --section foil` puts the thin wall cells of `sim/section.py` round the arm, inside the moving-blade mesh (2026-12-23, ten runs under `bicopter/tilt-pod/9`). The results are in [Duct Arm](../builds/duct-arm.md); what the method taught:
+`sim/blades.py --section foil` puts the thin wall cells of `sim/section.py` round the arm, inside the moving-blade mesh (2026-12-23, ten runs under `bicopter/tilt-pod/9`). The results are in [Duct Arm Studies](../builds/duct-arm-studies.md#three-thinner-sections-and-real-blade-wakes); what the method taught:
 
 - **Split the force along the arriving air.** The force along the jet is the arm's own drag plus a part of its lift. The total alone made an over-tilted arm look stalled when most of its loss was lift leaning backwards. The split needs the air's angle just ahead of the arm, which the arm bends by a degree or two, so trust the total more than the parts.
 - **Measure separation at the wall; do not read it off a picture.** The wakes looked thin, so the flow was called attached. The cells on the wall showed air running backwards along a quarter to a half of one side (`sim/backflow.py`, one instant for each run).
@@ -127,7 +127,7 @@ The propeller is the Gemfan D4-5: 4 in, listed 3.8 in pitch, which implies a bla
 - **Turbulence set at the inlet fades before the section.** By the model's decay formula, 5 % set six chords upstream arrives as about 1.5 % when the eddy viscosity is 10 times the air's, and 3 % at 50 times (`--mixing`).
 - **Cost:** about 37,000 cells; 20 to 45 minutes an angle on one core with twelve running at once.
 
-The measurements and what they mean for the arm are in [Duct Arm](../builds/duct-arm.md).
+The measurements and what they mean for the arm are in [Duct Arm Studies](../builds/duct-arm-studies.md#separation-at-this-size).
 
 ## A Rotor That Turns the Air (3D, steady)
 
@@ -137,7 +137,7 @@ The measurements and what they mean for the arm are in [Duct Arm](../builds/duct
 - **Check the angle under the disk against the angle that the push should give, ring by ring.** Being near an earlier estimate is not a check: 8° against 10° was passed as good and was the fault above.
 - **Do not ease the disk's load at its edge in a duct.** It was meant to calm the backflow by the wall and made it worse: 5 to 7 m/s upwards at 48 to 51 mm, against about 1 before. The pressure under the loaded part drives air up wherever the disk does not hold it.
 - **The packaged OpenFOAM (1912) cannot compile a source that varies in space.** Overlapping cell sets do it: for each direction six sets, each with half the force of the next, sum to any value within 1 part in 126 of the range. One set for each ring and sector, 96 in all, took about twice as long per iteration.
-- **Cost.** 2.2 million cells take about 4.5 s an iteration on 12 processes, about two and a half hours for 2,000. Starting from a finished solve of the same mesh (`--start`) saves the meshing.
+- **Cost.** 2.2 million cells take about 4.5 s an iteration on 12 processes, about two and a half hours for 2,000. Starting from a finished solve of the same mesh (`--start`) saves the meshing. The bicopter's pod no longer runs it as a standard step: it changed no choice ([Duct Arm](../builds/duct-arm.md#wires-down-through-the-shaft)).
 - **`simpleFoam`'s log restarts its clock with each run.** The solver is started again for every 250 iterations, so the last `ClockTime` is that of one stretch, not of the solve.
 
 ## Recommendations
@@ -153,8 +153,10 @@ The measurements and what they mean for the arm are in [Duct Arm](../builds/duct
 - [Aero Design Tools](aero-design-tools.md) — low-fidelity propeller and duct codes
 - [Visualization and Reporting](visualization-reporting.md) — rendering flow fields
 - [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md) — the existing OpenFOAM pipeline
+- [Duct Arm Studies](../builds/duct-arm-studies.md) — what the shedding, blade and swirl runs were for
 
 ## Sources
+
 - Separation on a NACA 0025: [Yarusevych, Kawall and Sullivan, ICAS 2002](https://icas.org/icas_archive/ICAS2002/PAPERS/R68.PDF); computed table: [Sheldahl and Klimas, SAND80-2114](https://www.osti.gov/servlets/purl/6548367) — 2026-12-23
 - [OpenFOAM downloads (ESI)](https://www.openfoam.com/download/) — 2026-11-29
 - [ESI actuationDiskSource, v2606](https://doc.openfoam.com/2606/tools/processing/numerics/fvoptions/sources/rtm/actuationDisk) — 2026-11-29
@@ -168,4 +170,4 @@ The measurements and what they mean for the arm are in [Duct Arm](../builds/duct
 - [su2-mcp on PyPI](https://pypi.org/project/su2-mcp/) — 2026-11-29
 - [Nudging-based data assimilation of the turbulent flow around a square cylinder (arXiv 2110.10651)](https://arxiv.org/pdf/2110.10651) — 2026-12-23
 
-<!-- linted: 2026-12-23 -->
+<!-- linted: 2026-12-27 -->

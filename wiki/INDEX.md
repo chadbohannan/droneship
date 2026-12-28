@@ -6,7 +6,8 @@
 - [Bicopter Airframe](wiki/articles/builds/bicopter-airframe.md) — The two-rotor tilting craft: its current state, choices, mass, tilt servo, reach, airflow, material and printability
 - [Bicopter Under Its Balloon](wiki/articles/builds/bicopter-balloon-flight.md) — Holding position indoors, buoyancy, what the position sensor must do, and landing after a burst
 - [Bicopter Frame and Landing Loads](wiki/articles/builds/bicopter-frame.md) — Strength of the pods, joints, bulkheads, battery bay and wire feet, and what fails first
-- [Duct Arm](wiki/articles/builds/duct-arm.md) — Shaping the arm that carries the motor across the duct: the chosen 6.5 × 26 mm untilted section, why no tilt is best, what it saves in 3D, wires inside it, stiffness and vibration
+- [Duct Arm](wiki/articles/builds/duct-arm.md) — Shaping the arm that carries the motor across the duct: the chosen 5.4 × 19 mm untilted section inside the duct, what it saves, the motor wires inside it and down through the tilt shaft, and how it leans the jet
+- [Duct Arm Studies](wiki/articles/builds/duct-arm-studies.md) — The evidence behind that arm: published low-speed measurements, sections behind moving blades, why no tilt is best, and the first arms solved in 3D
 
 ## CAD Tooling
 - [Agent Design Loop](wiki/articles/cad-tooling/agent-design-loop.md) — Start here: the iterative development phase (geometry → mesh → CFD/FEM → report), design freeze, then manufacturing; feedback design, optimizers, and published work

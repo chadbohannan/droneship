@@ -1,5 +1,40 @@
 # Changelog
 
+## 2026-12-27 — Lint after airframe/15
+
+Read in full: the duct arm, airframe, frame, balloon flight, bearings, CFD, meshing, store, assemblies and lessons articles. Every article: links, orphans, structure and, for the first time, links to headings.
+
+- `builds/duct-arm-studies.md`: new, split from `builds/duct-arm.md`, which had passed 6,000 words. The studies, 2D runs and first 3D arms are there; the arm in use, its wires and its effect on the jet stay.
+- `builds/duct-arm.md`: the parts under the rotor take 0.028 of its thrust, not 0.033; the room between rim and blades no longer describes the old shaft height.
+- `builds/bicopter-airframe.md`: the reach is 11.5 mm, not "about 30"; clearance, tip gap, mass and airflow figures of older craft are marked as such.
+- `builds/bicopter-frame.md`: leads the pod and joint section with the present ABS figures; the wire feet are no longer bounded by the downwash.
+- `builds/bicopter-balloon-flight.md`, `airframes/bearings-for-tilt-joints.md`: the tilt stops are gone.
+- `cad-tooling/cfd-tooling.md`: the moving blade section was chosen, not "being evaluated"; the swirl solve is not a standard step.
+- `cad-tooling/craft-assemblies.md`, `design-iteration-store.md`, `part-development-lessons.md`: finished "next" steps marked done. The printing check still lists a joint block that the craft no longer has.
+- `glossary/glossary.md`: five links to headings that did not exist.
+- Dead links: a working RotorPy address; working ArduPilot pages beside two dead ones.
+
+Not covered: the general ArduPilot, Navio2, GNSS and propulsion articles were not read again, nor were `iteration-runs.md` and `iteration-web-view.md`, which were only searched for unfinished items.
+
+## 2026-12-27 — Motor wires down through the tilt shaft
+
+- `builds/duct-arm.md`: new section on the slot through the shaft, the shaft raised level with the rim, why it does not raise the pod's stress, why the wires must not be tied at the ESC's near edge, and how their loop was worked out. The route over the shaft is marked as replaced.
+- `builds/bicopter-airframe.md`: the stop's tab and collar are removed, not only dropped as a requirement.
+- `builds/bicopter-airframe.md`: the pod prints on its rim, lip up (owner).
+- `builds/bicopter-airframe.md`: the current state is airframe/15, with its figures.
+- `builds/duct-arm.md`: airflow with the raised shaft; swirl closed by the owner; corrected the bend of wires 4 mm shorter (4.7 mm, not about 3).
+- `builds/duct-arm.md`: what the tie under the ESC is for, and that it is not drawn yet; the older arm's open question on slack is marked as answered.
+- `cad-tooling/design-iteration-store.md`: why an open report jumped while a run wrote to it, and the fix.
+- `cad-tooling/meshing.md`: a cylinder that nearly touches a plane; an end that just misses a leaning wall.
+
+## 2026-12-27 — The arm inside the duct
+
+- `builds/duct-arm.md`: leads with the 5.4 × 19 mm arm of tilt-pod/12, nothing below the rim; the size comparison, the wires over the shaft, where a shallow arm bends, the smaller jet lean, and wire heat by hand. Corrected: "26 mm is about as shallow as the wires allow" holds only for wires that leave below the shaft.
+- `builds/bicopter-airframe.md`: the current state is airframe/14, with its figures.
+- `builds/bicopter-airframe.md`: the tilt stops are dropped as a requirement; why their tab prints badly, and what the printing check does not see.
+- `cad-tooling/meshing.md`: a fifth near-touching face, and how to find the place from the mesh.
+- `cad-tooling/craft-assemblies.md`: joined bodies in an assembly's script.
+
 ## 2026-12-27 — Lint: 24 articles, 22 of them never linted
 
 Read in full and stamped; structure, links and orphans checked by `scripts/wiki_check.py`. Statements that later work had overturned:

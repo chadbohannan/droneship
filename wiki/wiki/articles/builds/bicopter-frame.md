@@ -6,11 +6,13 @@ How the bicopter's pods, joints, bulkheads, battery bay and wire feet carry thru
 
 The frame is two printed bulkheads joined by a tie tube, with the enclosure and battery bay between them. Each bulkhead carries a tilting pod outside and stands on wire feet. Two loads decide its size: full thrust while tilting, and landing without the balloon.
 
-The owner set the landing case on 2026-12-21: 0.6 m/s down and 0.45 m/s sideways. Figures quoted at 1.0 m/s are from before that. By touchdown speed the first limit passed in airframe/12 is a leg's root at about 0.9 m/s (a hand check), then the enclosure at about 1.1 m/s. All figures are calculated, not measured.
+The owner set the landing case on 2026-12-21: 0.6 m/s down and 0.45 m/s sideways. Figures quoted at 1.0 m/s are from before that. By touchdown speed the first limit passed in airframe/12 is a leg's root at about 0.9 m/s (a hand check), then the enclosure at about 1.1 m/s. In airframe/15 the leg's root is still the highest stress, 12.4 MPa of 17. All figures are calculated, not measured.
 
 ## Pod and Joint Strength
 
-These parts were checked in PETG, before the owner chose ABS ([PETG or ABS](bicopter-airframe.md#petg-or-abs)); their next iterations recheck them in ABS. FEM of the printed PETG parts at 8 N of thrust, with the gyroscopic moment of tilting at 600°/s (store iterations `bicopter/tilt-pod/6` and `tilt-joint/4`, 2026-12-16). The stress limits are half of what UltiMaker's datasheet gives for PETG at break, 38.5 MPa along the layers and 19 MPa across them, as read from a reseller's copy.
+**The present parts, in ABS** (`bicopter/tilt-pod/13`, `tilt-joint/10`, 2026-12-27): the pod reaches 9.1 MPa of 17, pulls 3.0 MPa of 9.5 across its layers, and loses 0.26 mm of the 0.5 mm of tip gap allowed. The joint's boss reaches 1.9 MPa.
+
+**The first parts, in PETG.** The axle and joint block below are no longer used, and the pod had the thin beam. The lessons under the table still hold. FEM of the printed PETG parts at 8 N of thrust, with the gyroscopic moment of tilting at 600°/s (store iterations `bicopter/tilt-pod/6` and `tilt-joint/4`, 2026-12-16). The stress limits are half of what UltiMaker's datasheet gives for PETG at break, 38.5 MPa along the layers and 19 MPa across them, as read from a reseller's copy.
 
 | Quantity | Limit | Estimates as they stand | Every load and stiffness estimate at its bad end |
 |----------|-------|-------------------------|--------------------------------------------------|
@@ -89,7 +91,7 @@ From gear/5 (2026-12-16). Each foot is a 90° arc of music wire glued into a bli
 
 **Friction decides the wire size.** Sliding sideways at touchdown, floor friction at the tip (μ ≈ 0.5, an estimate: `floor-friction` in `estimates.json`, 0.2–0.8) bends the wire across its plane and twists it at the leg, each by μ·F·R. That adds about 15% to the equivalent stress. Without friction 2.0 mm wire would pass; with it 2.0 mm sets (1.03–1.08 of the allowance) and 2.5 mm at R 60 uses 0.79. The stress scales about as 1/(d·√R) and the force as d²/R^1.5, so a thicker wire lowers the stress but raises the force on the frame. The energy a wire can store per gram is fixed by σ²/(Eρ). Glass-fibre rod stores about nine times more per gram than steel and is non-magnetic, but it cannot be bent into an arc.
 
-**The tips have almost no room.** R10's 150 mm stance needs the tips at |y| ≥ 75 mm, and the ducts' downwash keep-out starts at |y| = 79.1 mm (133 − 53.9). That leaves a band 2.6 mm wide for a 2.5 mm wire's tip: a swivel of about 1.5° in the hole, or a bending error of that size, puts it out. The keep-out is a cylinder of the duct exit carried 216 mm down. Its y stays put but its slant does not: the tips come closest at about 30° of tilt, which the first sweep (0°, 45° and the stops) stepped over. Since gear/5 the layout check samples every 15° (`tilt_sweep` in `params.py`).
+**The tips had almost no room, on the craft 266 mm across.** The owner has since excused the feet from the downwash keep-out (2026-12-19) and the span is 222 mm, so this no longer bounds them. R10's 150 mm stance needs the tips at |y| ≥ 75 mm, and the ducts' downwash keep-out starts at |y| = 79.1 mm (133 − 53.9). That leaves a band 2.6 mm wide for a 2.5 mm wire's tip: a swivel of about 1.5° in the hole, or a bending error of that size, puts it out. The keep-out is a cylinder of the duct exit carried 216 mm down. Its y stays put but its slant does not: the tips come closest at about 30° of tilt, which the first sweep (0°, 45° and the stops) stepped over. Since gear/5 the layout check samples every 15° (`tilt_sweep` in `params.py`).
 
 Sample a sweep finely enough to find the worst case between its samples, not only at its ends. Relaxing the stance to 140 mm, or allowing a wire tip at the keep-out's edge, would give a real tolerance.
 
@@ -122,4 +124,4 @@ Sample a sweep finely enough to find the worst case between its samples, not onl
 - Store iterations `bicopter/boom/6` (bulkheads), `bicopter/gear/5` (wire feet) and `bicopter/boom/7` (bulkheads with the feet's loads), local database, not in git — 2026-12-16
 - Store iterations `bicopter/tray/6` (enclosure), `bicopter/battery-rail/6` (floor and fore web) and `bicopter/airframe/8` (the complete airframe), local database, not in git; scripts `CAD/bicopter/tray/`, `battery-rail/` — 2026-12-17
 
-<!-- linted: 2026-12-23 -->
+<!-- linted: 2026-12-27 -->

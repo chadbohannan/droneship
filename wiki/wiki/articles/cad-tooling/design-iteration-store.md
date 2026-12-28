@@ -1,6 +1,6 @@
 # Design Iteration Store
 
-The bicopter's part-development process and the tools behind it: an iteration store that carries work forward, blocks stale evidence, tests its own checks, and shows how far each pass depends on estimates, as of 2026-12-16.
+The bicopter's part-development process and the tools behind it: an iteration store that carries work forward, blocks stale evidence, tests its own checks, and shows how far each pass depends on estimates.
 
 ## Overview
 
@@ -34,6 +34,8 @@ The detail is kept on four pages:
 | 9. Speed | 21 faults and six ranges took most of a 44 min batch | Parallel faults and ranges, no figures in them, one solve per case in a trial, parallel layout tilts: 2.3 times faster |
 
 SolidCraft, CalculiX and ArduPilot's software-in-the-loop (SITL) simulator were also installed on the ARM development machine. Layout, stress and flight checks now run there.
+
+**An open report no longer jumps (2026-12-27).** The owner lost their place while reading a report that a run was writing to. Each saved result replaced the whole page and put back the distance from the top, so anything added above moved the text. Now only what differs is replaced and the paragraph on screen is held still. On airframe/15's page with a block added above, the old way moved the text by 274 px and the new way by none.
 
 ## Process for a Part
 
@@ -70,7 +72,7 @@ Run the steps in this order. The worked sequence of commands is in the README.
 | Single craft definition | The simulator's self-test showed the centre of mass 1.5 mm ahead of the rotor line, which the hand-typed model did not show |
 | Estimate ranges | Seven estimates can each overturn a pass: six through the mass limit, and the propeller radius through the pod's clearance |
 
-All 19 estimates were tested on 2026-12-16 (`bicopter/airframe/7` on the second machine). The same seven can each overturn a pass. The structure not designed yet does so if it comes out 8% heavier than its budget. With every mass at its heavy end the craft weighs 691 g, so the 600 g limit depends on the remaining parts. Motor lag, servo speed, drag and rotor torque hardly change the simulated flights.
+All 19 estimates were tested on 2026-12-16 (`bicopter/airframe/7` on the second machine). The same seven can each overturn a pass. The structure not designed yet does so if it comes out 8% heavier than its budget. With every mass at its heavy end the craft weighed 691 g, so the limit, then 600 g, depended on the remaining parts. In airframe/15, with every part designed, it is 661 g against 610. Motor lag, servo speed, drag and rotor torque hardly change the simulated flights.
 
 ## Impact on Part Development
 
@@ -88,7 +90,7 @@ This is a rough judgement from three iterations, not a measurement. Iteration ti
 
 The main gain is in how far a result can be believed, more than in how fast parts improve. The joint and pod moved from placeholder boxes to printable parts, but that came mostly from working on real parts with working solvers. The tools' part was to keep the failures, the exceptions and the thin margins in view.
 
-The largest remaining weakness is outside the tools. The masses and motor figures are still estimates, and the craft passes its mass limit by 1%. Better tools make that visible. Before the build phase, better sources and narrower ranges are the way to reduce it; weighing and a thrust stand come with the build.
+The largest remaining weakness is outside the tools. The masses and motor figures are still estimates, and the craft passes its mass limit by 1.5 % (airframe/15). Better tools make that visible. Before the build phase, better sources and narrower ranges are the way to reduce it; weighing and a thrust stand come with the build.
 
 ## Open Questions
 
@@ -119,4 +121,4 @@ The largest remaining weakness is outside the tools. The masses and motor figure
 - Project tools `report/storedb.py` and `report/test_all.py` — 2026-12-16
 - [Bicopter airframe specification](../../../../CAD/bicopter/PLAN.md) — 2026-12-16
 
-<!-- linted: 2026-12-23 -->
+<!-- linted: 2026-12-27 -->

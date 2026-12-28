@@ -56,7 +56,7 @@ On 2026-12-16 the pod, joint and airframe evidence was rebuilt on a machine whos
 
 ### Recording a redesign as a part iteration: check each inherited criterion (2026-12-22)
 
-tilt-joint/8, the first of the six iterations that record airframe/11's parts, copied tilt-joint/7's criteria and locked them; but the joint had been redesigned to a printed shaft on bearings with no block fasteners, so J6 (fastener hold margin) measures nothing and the check writes null. Locked criteria cannot change, so the record needs a tilt-joint/9 with J6 dropped. Two lessons. When an iteration records a design made elsewhere, read each inherited criterion and fault against the design before locking: the faults written for the old block (thinner plate, servo screws into the coupling) also no longer fit. And a null result crashed the store's evaluation; it now counts as no result ("not run"), never a pass or a fail.
+tilt-joint/8, the first of the six iterations that record airframe/11's parts, copied tilt-joint/7's criteria and locked them; but the joint had been redesigned to a printed shaft on bearings with no block fasteners, so J6 (fastener hold margin) measures nothing and the check writes null. Locked criteria cannot change, so tilt-joint/9 was opened with J6 dropped. Two lessons. When an iteration records a design made elsewhere, read each inherited criterion and fault against the design before locking: the faults written for the old block (thinner plate, servo screws into the coupling) also no longer fit. And a null result crashed the store's evaluation; it now counts as no result ("not run"), never a pass or a fail.
 
 Also found: siblings pinned to each other froze each other, since a pin counted as a use; a "context" pin no longer freezes. With flights at the root only, the joint's craft check took 79 s.
 
@@ -86,4 +86,4 @@ The airframe's plan carried its own copies of each part's faults, written for ol
 - [Report tooling README](../../../../report/README.md) — 2026-12-16
 - Store iterations `bicopter/airframe/6` to `8`, `bicopter/tilt-pod/1`, `bicopter/boom/6`, `bicopter/gear/5` and `bicopter/boom/7` (local database, not in git) — 2026-12-16
 
-<!-- linted: 2026-12-23 -->
+<!-- linted: 2026-12-27 -->

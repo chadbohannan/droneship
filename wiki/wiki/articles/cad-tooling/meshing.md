@@ -70,12 +70,16 @@ See [Fan Shroud Simulation Investigation](../builds/shroud-simulation.md#fine-me
 
 Run copyleft tools as separate programs rather than importing them into permissively licensed code.
 
-**Near-coincident faces in SolidCraft Booleans break Gmsh.** SolidCraft's STEP keeps a sliver or a seam wherever two joined or cut solids have faces, or a face and an edge, that almost touch. Gmsh then fails with "Invalid boundary mesh (overlapping facets)" and "No elements in volume". The bicopter has hit this four times (airframe/9, 2026-12-19):
+**Near-coincident faces in SolidCraft Booleans break Gmsh.** SolidCraft's STEP keeps a sliver or a seam wherever two joined or cut solids have faces, or a face and an edge, that almost touch. Gmsh then fails with "Invalid boundary mesh (overlapping facets)" and "No elements in volume". The bicopter has hit this six times (airframe/9, 2026-12-19, and tilt-pod/12 and 13, 2026-12-27):
 
 - A cut that stopped a fraction of a millimetre short of a face left a thin skin.
 - The tilt stop's sector shared the boss's cylinder.
 - The tie tube's socket nicked the boss.
 - The pod's printed shaft ended with its end face on a surface of the duct wall. That one meshed at a 6.05 mm radius only by chance, and failed at every radius from 5.976 to 6.0.
+- The arm's far end met the round motor seat almost exactly at its edge. The slot cut the same day was suspected first, because leaving it out made the mesh work.
+- **Raising a part onto a shared plane (tilt-pod/13).** With the shaft's underside 0.015 mm over the plane of the duct's rim, and spokes that ended at 53.90 mm against a leaning wall that starts at 53.91 there, the mesh failed. It worked with a flat foot under the shaft, level with the rim, and the spokes carried 0.15 mm into the wall. The two were changed together, so which one mattered is not known.
+
+**Find the place, do not guess it.** Mesh with Gmsh's `-format inp`, compute each tetrahedron's volume over its longest edge cubed, and list the centres of the worst 25. The bad ones cluster at the fault.
 
 The fixes share one rule: end a cut on a face, or carry it at least 0.3 mm past; inset coincident cylinders by about 0.3 mm; bury a joined feature's end inside the body it joins. When a mesh fails after a small dimension change, look for a face the change brought into contact before suspecting the dimension itself.
 

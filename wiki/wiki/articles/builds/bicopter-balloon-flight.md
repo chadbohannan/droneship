@@ -12,7 +12,7 @@ Everything here comes from calculation and simulated flights; nothing has flown.
 
 With the balloon the rotors idle: hover needs about 18% throttle. Thrust and mass are set by the landing after balloon loss, when the rotors must carry the craft, the envelope and the payload, possibly on a nearly empty battery. Every gram saved in the craft is about a gram of payload.
 
-Payload that the 594 g craft can land, with the 38 g envelope of a balloon that carries 90% of the craft:
+Payload that the 594 g craft of 2026-12-15 can land (airframe/15 weighs 601 g, so take about 7 g off), with the 38 g envelope of a balloon that carries 90% of the craft:
 
 | Full thrust per rotor | Battery | At thrust-to-weight 1.5 | At 1.3 |
 |-----------------------|---------|-------------------------|--------|
@@ -42,7 +42,7 @@ On 2026-12-15 the balloon was burst 30 m up in simulation, with the envelope lef
 
 ## Holding Position Indoors
 
-Indoor draughts are below 1.3 m/s (3 mph). With payload the craft holds against them at ±40° of tilt, because thrust lifts all of the payload and can then push harder sideways. Empty it needs ±60°: at ±40° the simulated craft is blown away (an earlier estimate here, that ±40° would do up to 1.4–1.5 m/s, was wrong for the balloon sized to the craft alone). The hardware tilt range was relaxed from ±90° to ±60° on 2026-12-15, which removes the need for a gear pair and lets the stops and clearances shrink. The servo torque requirement fell from 3 to 2 kg·cm for the same reason.
+Indoor draughts are below 1.3 m/s (3 mph). With payload the craft holds against them at ±40° of tilt, because thrust lifts all of the payload and can then push harder sideways. Empty it needs ±60°: at ±40° the simulated craft is blown away (an earlier estimate here, that ±40° would do up to 1.4–1.5 m/s, was wrong for the balloon sized to the craft alone). The hardware tilt range was relaxed from ±90° to ±60° on 2026-12-15, which removes the need for a gear pair and let the clearances shrink; the mechanical stops went altogether on 2026-12-27. The servo torque requirement fell from 3 to 2 kg·cm for the same reason.
 
 The craft also needs a way to know its position. GPS is unreliable indoors, so holding position needs another source, such as [optical flow](../flight-controller-software/ardupilot/optical-flow.md) with a rangefinder. That works only to about 3 m above the floor, so higher flight in a hangar needs another source, such as beacons or cameras. The external GPS was dropped from the specification on 2026-12-15. With its pedestal it weighs 19.5 g in the layout, part of which the new sensor will use. The frame's non-metallic material was chosen partly for the GPS; the compass is the remaining reason.
 
@@ -156,4 +156,4 @@ Raised by the owner on 2026-12-16 for future investigation. **Nothing here has b
 - Calculated with the simulator's self-check, `sim/bicopter/check.py`, with a 1.01 m balloon and no payload, and from thrust and weight — 2026-12-15
 - Craft files `CAD/bicopter/params.py`, `estimates.json` and `craft.json` — 2026-12-16
 
-<!-- linted: 2026-12-23 -->
+<!-- linted: 2026-12-27 -->
