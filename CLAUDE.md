@@ -1,6 +1,6 @@
 # Droneship
 
-Design of small ducted-rotor craft, done mostly by agents and reviewed by a person. Each craft is a project in `CAD/PROJECT/`, with its own specification, design and control system; craft share only the items in `CAD/common/library.py`. Before working on a craft, read its `PLAN.md`: what the craft is, what it must achieve, and the owner's decisions to keep.
+Design of small ducted-rotor craft, done mostly by agents and reviewed by a person. Each craft is a project in `CAD/PROJECT/`, with its own specification, design and control system; craft share only the items in `CAD/common/library.py`. Before working on a craft, read its requirements document (`cd report && ./tool requirements PROJECT`): what the craft is for, what it must achieve, and the owner's decisions to keep.
 
 | Project | Craft |
 |---------|-------|
@@ -57,7 +57,8 @@ Airframes are developed in CAD and simulation until a person selects a complete 
 
 | Path | Contents |
 |------|----------|
-| `CAD/PROJECT/PLAN.md` | **The input:** the craft's specification. What is given, decisions to keep, requirements, acceptance checks, and what is not specified yet |
+| `CAD/PROJECT/requirements.json`, `ard` | **The input:** the craft's requirements document, shown at `/PROJECT/requirements` in the web report: mission, requirements, decisions, components, each with its status and who set it. Mark an entry `agreed` only on the person's word, with the date; agents may add `proposed` entries and raise a `question` |
+| `CAD/PROJECT/PLAN.md` | The older specification, kept until the person has reviewed the requirements document. Do not add to it. It held: the craft's specification. What is given, decisions to keep, requirements, acceptance checks, and what is not specified yet |
 | `CAD/PROJECT/BUILD.md` | Deferred build phase: wiring, bought parts, bench tests |
 | `CAD/PROJECT/params.py` | Every shared dimension, mass and flight figure. Change numbers here, not in generated files |
 | `CAD/PROJECT/PART/` | One folder per part: generator and checks (`pod.py`), generated SolidCraft scripts (`*.json`) |
@@ -71,12 +72,12 @@ Airframes are developed in CAD and simulation until a person selects a complete 
 | `sim/`, `sim/PROJECT/` | Duct CFD; each craft's ArduPilot SITL flight model and controllers |
 | `wiki/` | Engineering and aerospace knowledge (see above) |
 
-When sources disagree: `params.py` is the current design, `PLAN.md` what it must achieve, the wiki the knowledge behind it. Report the disagreement; do not silently pick one.
+When sources disagree: `params.py` is the current design, the requirements document what it must achieve, the wiki the knowledge behind it. Report the disagreement; do not silently pick one.
 
 ## Before designing
 
 1. `cd report && ./tool show PROJECT/PART/N` for the part's latest iteration, or `./tool serve` to browse them all.
-2. Read the project's `PLAN.md` and the part's entries in `params.py`. Keep `PLAN.md` a high-level specification: put solutions in `params.py` and the part folder, and reasons in the wiki.
+2. Read the project's requirements document and the part's entries in `params.py`. Keep the document high-level: put solutions in `params.py` and the part folder, and reasons in the wiki.
 3. Read what the wiki says about the part's function, loads, materials and analysis methods.
 4. State the one question this iteration answers.
 

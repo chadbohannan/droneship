@@ -29,6 +29,7 @@ current directory. Run `tool <command> -h` for details.
   jobs [--all]                              the scheduler's jobs: workflows, their steps, the work under each
   cancel ID [ID ...]                        cancel scheduled jobs; a workflow takes its steps and their work with it
   store import FOLDER PROJECT PART N        import an iteration folder into the document store
+  requirements PROJECT                      the craft's requirements document and any problem with it (also /PROJECT/requirements)
   show PROJECT/PART/N [--json]              an iteration from the store: what its parent left to do, criteria, verdict
   compare PROJECT/PART/N [BASE]             metrics, parameters and source files against its parent or BASE
 """
@@ -852,6 +853,19 @@ def cmd_store_import(a):
     print(json.dumps(store.show(db, store.address(it)), indent=1, ensure_ascii=False))
 
 
+def cmd_requirements(a):
+    """The craft's requirements document, one line an entry, then what is wrong with it."""
+    import store
+    doc = store.requirements_doc(a.project)
+    limits = {r["id"]: r["limit_text"] for r in doc.get("requirements", [])}
+    for e in (doc.get("ard") or {}).get("entries", []):
+        print(f"{e['id']:4} {store.ARD_STATUS.get(e['status'], e['status']):18} {e['title']}"
+              + (f": {e['value']}" if e.get("value") else "") + "".join(f" [{c} {limits.get(c, '?')}]" for c in e.get("checks", [])))
+    bad = store.ard_problems(doc)
+    print("\n".join(f"problem: {b}" for b in bad) or "ok: no problems")
+    sys.exit(1 if bad else 0)
+
+
 def cmd_show(a):
     import store
     out = store.show(store.connect(), a.iter)
@@ -1068,6 +1082,9 @@ def main():
     p.add_argument("--format", choices=["scad", "solidcraft"], help="format of --source")
     p.set_defaults(fn=cmd_store_import)
 
+    p = top.add_parser("requirements", help="the craft's requirements document (CAD/PROJECT/requirements.json, \"ard\"), and what is wrong with it")
+    p.add_argument("project")
+    p.set_defaults(fn=cmd_requirements)
     p = top.add_parser("show", help="an iteration from the store: tree, criteria, verdict, problems")
     p.add_argument("iter", help="PROJECT/PART/NUMBER or a legacy id such as quad-0004")
     p.add_argument("--json", action="store_true")

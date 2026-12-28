@@ -65,7 +65,7 @@ table.jobs tr.queued { color: var(--muted); }
 table.jobs tr.bad td:nth-child(3) { color: #b42318; font-weight: 600; }
 table.jobs button { font-size: 12px; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 4px; background: none; cursor: pointer; }
 .kind { font-size: 11.5px; padding: 1px 6px; border-radius: 3px; background: var(--soft); }
-.kind.realtime { background: #fde8e7; } .kind.plan { background: #e6eefb; } .kind.step { background: #eef4ea; }
+.kind.realtime { background: #fde8e7; } .kind.workflow { background: #e6eefb; } .kind.step { background: #eef4ea; }
 /* Navigation: every page's top bar, the report's context strip and its contents list (screen only). */
 @media screen {
   form.go input { width: 190px; font: inherit; font-size: 12.5px; padding: 3px 8px; border: 1px solid var(--rule); border-radius: 5px; }
@@ -144,3 +144,14 @@ table.jobs button { font-size: 12px; padding: 1px 8px; border: 1px solid var(--r
 a.chip-b:hover { text-decoration: none; border-color: var(--accent); }
 .chip-b i { font-style: normal; } .r-pass { color: var(--ok); } .r-fail { color: var(--bad); font-weight: 600; } .r-out-of-date, .r-not-run { color: #8a6d00; }
 .chip-note { font-size: 11.5px; color: var(--muted); font-style: italic; }
+
+/* the requirements document: one block per entry, its status beside the title */
+.ard { border-top: 1px solid var(--rule); padding: 10px 0 6px; }
+.ard h3 { margin: 0 0 4px; font-size: 15.5px; } .ard .n { color: var(--muted); font-weight: 600; margin-right: 4px; }
+.ard p, .ard ul { margin: 3px 0; } .ard .why { color: var(--muted); font-size: 14px; }
+.ard .ask { background: #fdf0d5; border-left: 3px solid #d9a514; padding: 6px 10px; margin: 6px 0; }
+.ard-s { font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 9px; border: 1px solid var(--rule); background: var(--soft); color: var(--muted); white-space: nowrap; vertical-align: 1px; }
+.ard-s.agreed { background: #e3f1e6; border-color: #9fcdaa; color: var(--ok); }
+.ard-s.question { background: #fdf0d5; border-color: #ecd59a; color: #7a5300; }
+.ard-s.no-value { background: #fff; border-style: dashed; }
+.ard-count .ard-s:not(:first-child) { margin-left: 14px; }

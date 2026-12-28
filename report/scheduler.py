@@ -90,6 +90,29 @@ def memory_used(pid, unit=None):
     return total / 2 ** 30
 
 
+def tree_memory(pid):
+    """GB of resident memory of a process and everything it started, for a lease: its work runs in its owner, which the server did
+    not start. None when the process is gone."""
+    total, page, seen, todo = 0, os.sysconf("SC_PAGE_SIZE"), set(), [pid]
+    while todo:
+        p = todo.pop()
+        try:
+            total += int(Path(f"/proc/{p}/statm").read_text().split()[1]) * page
+            seen.add(p)
+            todo += [int(c) for t in Path(f"/proc/{p}/task").iterdir() for c in (t / "children").read_text().split() if int(c) not in seen]
+        except (OSError, ValueError, IndexError):
+            pass
+    return total / 2 ** 30 if pid in seen else None
+
+
+def command(owner):
+    """The command line of a lease's owner; [] when it cannot be read."""
+    try:
+        return [a for a in Path(f"/proc/{owner['pid']}/cmdline").read_bytes().decode(errors="replace").split("\0") if a]
+    except (OSError, TypeError, KeyError):
+        return []
+
+
 def disk_used():
     """(used, size) in GB of the disk that holds the store and the simulations' results. Size is what users can fill, as `df` reckons its percentage."""
     d = shutil.disk_usage(WRAP.parent)
@@ -105,6 +128,7 @@ class Job:
         self.most, self.least = (int(req.get("most", 1)), int(req.get("least", 1))) if lease else (0, 0)
         self.cores = 0.0 if lease else 1.0 if KINDS[self.kind][0] != "cores" else float(req.get("cores") or (0.5 if self.kind == "realtime" else 1))
         self.argv, self.cwd, self.env = req.get("argv"), req.get("cwd"), req.get("env")
+        self.by = command(self.owner) if lease else []   # who holds the lease: read now, as the owner may be gone when the finished list is drawn
         self.timeout, self.stdout, self.merge = req.get("timeout"), req.get("stdout"), bool(req.get("merge"))
         self.pool, self.stream = KINDS[self.kind][0], bool(req.get("stream"))   # stream: output is read as it comes (op read), not returned
         self.state, self.result, self.proc = "queued", {}, None
@@ -207,9 +231,14 @@ class Scheduler:
     def measure(self):
         """What the running jobs' memory and the disk stand at now, raising the peaks: ({job id: GB}, their sum or None, disk GB, disk size GB)."""
         with self.cv:
+            leases = {j.id: (j.owner["pid"], j.parent in self.jobs) for j in self.jobs.values() if j.state == "running" and j.lease and j.owner}
             pids = {j.id: (j.proc.pid, self.unit(j) if self.scopes else None) for j in self.jobs.values() if j.state == "running" and j.proc}
         used = {n: memory_used(pid, unit) for n, (pid, unit) in pids.items()}   # read outside the lock: it touches /proc and /sys
         total = None if used and all(u is None for u in used.values()) else sum(u for u in used.values() if u)     # nothing running: 0
+        held = {pid: tree_memory(pid) for pid, _ in leases.values()}
+        used.update({n: held[pid] for n, (pid, _) in leases.items()})
+        extra = {pid: held[pid] for pid, inside in leases.values() if not inside and held[pid]}     # inside a job, its scope has counted it; one owner may hold several
+        total = total if not extra else (total or 0) + sum(extra.values())
         disk, size = disk_used()
         with self.cv:
             for name, now in (("memory", total), ("disk", disk)):
@@ -388,13 +417,18 @@ class Scheduler:
 def what(j):
     """A job's command, short: the interpreter left out, paths inside its folder relative, `tool` named."""
     if j.lease:
-        return f"{int(j.cores) or j.most} core lease"
+        n = int(j.cores) or j.most
+        return f"{shorten([Path(a).name if a.startswith('/') else a for a in j.by[1:]], None) or 'a script'} · {n} core{'s' * (n != 1)} leased"
+    return shorten(j.argv, j.cwd)
+
+
+def shorten(argv, cwd):
     out = []
-    for a in j.argv or []:
+    for a in argv or []:
         if a == sys.executable or re.fullmatch(r".*/python3?(\.\d+)?", a) or a in ("python3", "-I"):
             continue
-        if j.cwd and a.startswith(j.cwd + "/"):
-            a = a[len(j.cwd) + 1:]
+        if cwd and a.startswith(cwd + "/"):
+            a = a[len(cwd) + 1:]
         a = re.sub(r"^.*/report/tool$", "tool", a)
         out.append(a if " " not in a else repr(a))
     text = " ".join(out)

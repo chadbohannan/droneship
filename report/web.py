@@ -2,6 +2,7 @@
 
   /                         one card per craft (project)
   /PROJECT                  the craft: its assembly's latest iteration, then each part's
+  /PROJECT/requirements     the craft's requirements document, with the latest assembly results beside its limits
   /PROJECT/PART             the part's iteration tree
   /PROJECT/PART/N           the report (anchors: block keys, C1.., #criteria, #review), with where it sits (context) and a contents list
   /PROJECT/PART/N.json      store.show()
@@ -591,8 +592,67 @@ def craft(db, project, chosen=None):
     rest = "".join(card(glimpse(db, it, light=True)) for q, it in its.items() if q not in inside)
     links = "".join(f'<a href="/{html.escape(project)}/{html.escape(q)}">{html.escape(q)}</a>' for q in its)
     body = shelves(db, project, pick) + (f'<h2>{"Not in the assembly" if inside else "Parts"}</h2><div class="grid">{rest}</div>' if rest else "")
-    return page(project, nav(crumbs(project)) + f"<h1>{html.escape(project)}</h1>{hero}{body}"
+    return page(project, nav(crumbs(project)) + f"<h1>{html.escape(project)}</h1>{requirements_link(project)}{hero}{body}"
                 f'<p class="kicker">All iterations: {links}</p>', "list wide")
+
+
+def requirements_link(project):
+    """The craft page's line to its requirements document, with how many entries need the owner's answer; "" without one."""
+    es = (store.requirements_doc(project).get("ard") or {}).get("entries", [])
+    n = sum(e["status"] == "question" for e in es)
+    return (f'<p><a href="/{html.escape(project)}/requirements">Requirements</a>' + (f' <span class="count decide">{n} need your answer</span>' if n else "") + "</p>") if es else ""
+
+
+def requirements_page(db, project):
+    """The craft's Airframe Requirements Document ("ard" in its requirements.json): what needs the owner's answer first, then every
+    entry by group with its status, who set it, and its checks' limits beside the newest assembly results there are."""
+    doc = store.requirements_doc(project)
+    ard, esc = doc.get("ard"), html.escape
+    if not ard:
+        raise KeyError(f"{project} has no requirements document")
+    reqs = {r["id"]: r for r in doc["requirements"]}
+    _, top = latest(db, project)
+    it, rows = None, {}
+    for r in db.execute("SELECT * FROM iteration WHERE project_id=? AND part_id=? ORDER BY number DESC", (project, top)).fetchall() if top else ():
+        rows = {k: store.measured_row(db, r, q) for k, q in reqs.items()}
+        if any(m["measured"] is not None for m in rows.values()):   # a new iteration with no result yet says nothing about the craft
+            it = r
+            break
+    who = {"owner": "you", "agent": "an agent", "quad": "carried over from the quad"}
+
+    def pill(s):
+        return f'<span class="ard-s {s.replace(" ", "-")}">{esc(store.ARD_STATUS.get(s, s))}</span>'
+
+    def checked(c):
+        m = rows.get(c)
+        if c not in reqs:
+            return ""
+        got = f'<b class="r-{m["result"].replace(" ", "-")}">{esc(store.format_value(m["measured"], reqs[c].get("fmt")))} {esc(reqs[c].get("unit", ""))} · {esc(m["result"])}</b>' \
+            if m and m["measured"] is not None else '<b class="r-not-run">not run</b>'
+        return f'<li>{esc(reqs[c]["text"])}: <b>{esc(reqs[c]["limit_text"])}</b>. Latest: {got}</li>'
+
+    def entry(e):
+        by = f'Set by {who.get(e["by"], e["by"])}' if e["by"] != "quad" else "Carried over from the quad"
+        checks = "".join(checked(c) for c in e.get("checks", []))
+        lines = [f'<p>{esc(e["value"])}</p>' if e.get("value") else "",
+                 f"<ul>{checks}</ul>" if checks else "",
+                 f'<p class="why"><b>Why:</b> {esc(e["why"])}</p>' if e.get("why") else "",
+                 f'<p class="why">{esc(e["note"])}</p>' if e.get("note") else "",
+                 f'<p class="ask"><b>For you:</b> {esc(e["ask"])}</p>' if e.get("ask") else ""]
+        test = "" if e["group"] in ard.get("unchecked", []) or checks else f' · {esc(e["verified"])}' if e.get("verified") else " · no check yet"
+        return (f'<section class="ard {e["status"].replace(" ", "-")}" id="{esc(e["id"])}"><h3><span class="n">{esc(e["id"])}</span> {esc(e["title"])} {pill(e["status"])}</h3>'
+                + "".join(lines) + f'<p class="kicker">{esc(by)}{", " + esc(e["date"]) if e.get("date") else ""}{test}</p></section>')
+    es = ard["entries"]
+    count = " ".join(f'{pill(s)} {n}' for s in store.ARD_STATUS if (n := sum(e["status"] == s for e in es)))
+    asks = [e for e in es if e["status"] == "question"]
+    ask = "<h2>For you to answer</h2><ol>" + "".join(f'<li><a href="#{esc(e["id"])}">{esc(e["id"])}</a> <b>{esc(e["title"])}.</b> {esc(e["ask"])}</li>' for e in asks) + "</ol>" if asks else ""
+    bad = store.ard_problems(doc)
+    err = f'<div class="err">{esc(chr(10).join(bad))}</div>' if bad else ""
+    src = f'Results are from <a href="/{esc(store.address(it))}">{esc(store.address(it))}</a>.' if it else "No assembly has results yet."
+    body = "".join(f"<h2>{esc(g)}</h2>" + "".join(entry(e) for e in es if e["group"] == g) for g in ard["groups"])
+    return page(f"{project} requirements", nav(crumbs(project)[:1] + [(project, f"/{project}"), ("requirements", None)])
+                + f"<h1>Requirements</h1>{err}<p>What the {esc(project)} must be and do. Only your word makes an entry <i>agreed</i>; the rest are "
+                f'proposals from agents. To change one, name its number in chat. {src}</p><p class="ard-count">{count}</p>{ask}{body}', "list wide")
 
 
 def index(db):
@@ -927,6 +987,8 @@ class Handler(BaseHTTPRequestHandler):
                 if q.get("shelf"):
                     return self.send(shelf_page(db, p[0], q["shelf"][0], (q.get("set") or [None])[0]))
                 return self.send(craft(db, p[0], (q.get("set") or [None])[0]))
+            if len(p) == 2 and p[1] == "requirements":
+                return self.send(requirements_page(db, p[0]))
             if len(p) == 2:
                 return self.send(tree(db, *p))
             ref = "/".join(p[:3])

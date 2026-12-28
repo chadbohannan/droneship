@@ -408,5 +408,504 @@
     "why": "answers to the items left, and what a later iteration needs"
    }
   ]
+ },
+ "ard": {
+  "about": "The Airframe Requirements Document, shown at /bicopter/requirements in the web report (report/README.md, Requirements document). \"agreed\" only on the owner's word, with its date. A limit that a check holds is not repeated here.",
+  "groups": [
+   "Mission",
+   "Flight",
+   "Mass and balance",
+   "Frame and landing",
+   "Use",
+   "Design decisions",
+   "Chosen components"
+  ],
+  "unchecked": [
+   "Mission",
+   "Design decisions",
+   "Chosen components"
+  ],
+  "entries": [
+   {
+    "id": "M1",
+    "group": "Mission",
+    "title": "Normal flight is under a helium balloon, carrying some payload",
+    "value": "Payload size is flexible: a result to report and trade",
+    "why": "What the craft is for",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-15"
+   },
+   {
+    "id": "M2",
+    "group": "Mission",
+    "title": "It flies indoors, in a large hangar",
+    "value": "Draughts below 3 mph (1.3 m/s). The hangar is large enough not to limit the craft or the balloon",
+    "why": "Where the prototype will fly",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-15"
+   },
+   {
+    "id": "M3",
+    "group": "Mission",
+    "title": "Without the balloon it only has to make a controlled emergency landing",
+    "value": "Hovering without the balloon is not required",
+    "why": "A burst balloon must not mean a crash",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-15"
+   },
+   {
+    "id": "M4",
+    "group": "Mission",
+    "title": "The balloon carries about 90% of the craft's own weight; thrust lifts the payload",
+    "value": "90% is a working target. The balloon is never sized for the payload",
+    "why": "The craft stays heavier than air with or without its payload",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-16"
+   },
+   {
+    "id": "M5",
+    "group": "Mission",
+    "title": "It flies up to about 3 m above the floor",
+    "why": "Enough for this airframe, and within reach of a position sensor that looks at the floor",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-27",
+    "note": "Bursts are checked from 1, 2 and 10 m."
+   },
+   {
+    "id": "R17",
+    "group": "Flight",
+    "title": "Hold position under the balloon in a steady 1.3 m/s draught, from any side",
+    "why": "The mission. In simulation small sensor errors leave 0.1 m from most sides and up to 0.21 m with weak rotors",
+    "status": "agreed",
+    "by": "owner",
+    "checks": [
+     "craft-station",
+     "craft-balloon"
+    ],
+    "note": "0.5 m, kept until something needs it closer.",
+    "date": "2026-12-27"
+   },
+   {
+    "id": "R15",
+    "group": "Flight",
+    "title": "After losing the balloon, land under control on the rotors alone, with envelope and payload",
+    "why": "The emergency landing of M3. Simulated landings from 30 m needed a thrust-to-weight of 1.2 to 1.3",
+    "status": "agreed",
+    "by": "owner",
+    "checks": [
+     "craft-burst",
+     "craft-thrust"
+    ],
+    "note": "The 1.5 thrust-to-weight margin stays. Checked at full battery voltage and with up to 250 g; not yet at a nearly empty battery.",
+    "date": "2026-12-27"
+   },
+   {
+    "id": "R21",
+    "group": "Flight",
+    "title": "Flight control test without balloon or payload: hover, move 5 m and back, land in calm air",
+    "why": "A critical test of flight control, not a way the craft is meant to be used: it is not expected to fly normally on the rotors alone with a payload",
+    "status": "agreed",
+    "by": "owner",
+    "checks": [
+     "craft-flies",
+     "craft-holds"
+    ],
+    "date": "2026-12-27"
+   },
+   {
+    "id": "R25",
+    "group": "Flight",
+    "title": "Flight control lands the craft safely in every situation it can meet, using all the tilt the servos have",
+    "value": "After a burst: no more than 0.6 m/s down and 0.45 m/s sideways, whatever the craft is doing, over the whole range of the actuator and sensor estimates",
+    "why": "A situation that matters is flight control's to handle, not something to forbid with a limit elsewhere. The ±40° tilt limit under the balloon is gone",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-27",
+    "verified": "R15 checks the craft as designed; not met yet over the whole range",
+    "note": "Known gaps at ±60° (2026-12-27, bursts from 0.5 and 1 m): 1 of 144 landings fails as designed, 8 of 96 with a loose joint and slow servos, 12 of 96 with large sensor errors. All but the sensor-error touchdowns, which fail from a hover too, are an empty craft that was moving or turning. From 2 and 3 m, 2 of 48 empty landings fail with the loose joint and slow servos. This is work for the next flight control iteration."
+   },
+   {
+    "id": "R3",
+    "group": "Flight",
+    "title": "Tilt the hardware allows",
+    "value": "±60°, with no mechanical stops",
+    "why": "The servo's travel ends there, and the stop's tab spoiled the pod's print",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-27",
+    "verified": "Clearance only, by R9"
+   },
+   {
+    "id": "R4",
+    "group": "Flight",
+    "title": "Tilt speed under load",
+    "value": "300°/s or more",
+    "why": "Simulated flights were unchanged down to 30°/s, so most of this is margin",
+    "status": "proposed",
+    "by": "agent"
+   },
+   {
+    "id": "R5",
+    "group": "Flight",
+    "title": "Servo torque about the tilt axis",
+    "value": "2 kg·cm or more at stall; 1.1 kg·cm continuous",
+    "why": "The load is estimated for a 5 m/s wind, far above indoor draughts",
+    "status": "proposed",
+    "by": "agent"
+   },
+   {
+    "id": "R6",
+    "group": "Flight",
+    "title": "Free play in the tilt",
+    "why": "Play makes the controller hunt, which turns into drift in heading",
+    "status": "no value",
+    "by": "agent",
+    "note": "As small as the servo's gears allow. In flights with sensor errors, 1° of play did not worsen the worst result."
+   },
+   {
+    "id": "R16",
+    "group": "Flight",
+    "title": "Battery kept in reserve for the emergency landing",
+    "value": "Enough to land from 3 m: about 0.2 Wh, 1% of the pack",
+    "why": "The emergency landing of M3 from the height of M5. Scaled from 2.2 Wh for 30 m; the slower last metre adds a little",
+    "status": "proposed",
+    "by": "agent"
+   },
+   {
+    "id": "R20",
+    "group": "Flight",
+    "title": "Flight time under the balloon",
+    "why": "Nobody has set one. It decides how much battery is worth carrying",
+    "status": "no value",
+    "by": "agent"
+   },
+   {
+    "id": "R0",
+    "group": "Mass and balance",
+    "title": "Mass without balloon or payload, before wiring",
+    "why": "Each gram saved is about a gram of payload",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-24",
+    "checks": [
+     "craft-mass"
+    ],
+    "note": "The check also counts about 46 g of power wiring, so it is stricter than the requirement."
+   },
+   {
+    "id": "R18",
+    "group": "Mass and balance",
+    "title": "Payload",
+    "value": "Some; report what the emergency landing allows",
+    "why": "Carrying something is part of the mission (M1)",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-15",
+    "verified": "Simulated balloon flights with 0 to 250 g"
+   },
+   {
+    "id": "R7",
+    "group": "Mass and balance",
+    "title": "Centre of mass below the tilt axis, without the balloon",
+    "why": "Simulated flight was good at 39 mm",
+    "status": "proposed",
+    "by": "agent",
+    "checks": [
+     "craft-com"
+    ],
+    "note": "No limit forward, back or sideways for now: the centre stays an estimate until the components can be weighed and balanced (you, 2026-12-27). It matters below 2 m, where simulated landings after a burst need it known to about 1 mm; from 2 m, 3 mm off still landed every time."
+   },
+   {
+    "id": "R14",
+    "group": "Mass and balance",
+    "title": "Places for the balloon and the load",
+    "value": "Balloon mount about 150 mm above the axis; load hook below it, adjustable",
+    "why": "From the simulated balloon layout. Neither is designed yet",
+    "status": "proposed",
+    "by": "agent"
+   },
+   {
+    "id": "R19",
+    "group": "Frame and landing",
+    "title": "Survive a hard landing",
+    "value": "0.6 m/s down and 0.45 m/s sideways",
+    "why": "Above every simulated landing after a burst, except one unlikely combination of faults",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-21",
+    "verified": "Strength checks of the feet, frame and enclosure"
+   },
+   {
+    "id": "R22",
+    "group": "Frame and landing",
+    "title": "Strength in flight and tip clearance",
+    "value": "Stress no more than half the printed material's breaking strength; at least half of the 1 mm gap at the propeller tips kept",
+    "why": "A margin for printing faults and wear, chosen by an agent",
+    "status": "proposed",
+    "by": "agent",
+    "verified": "Strength checks of the pod, joint, frame and enclosure"
+   },
+   {
+    "id": "R9",
+    "group": "Frame and landing",
+    "title": "The pods touch nothing over ±65° of tilt",
+    "why": "The full tilt of R3, and 5° past it",
+    "status": "proposed",
+    "by": "agent",
+    "checks": [
+     "craft-sweep",
+     "craft-gap"
+    ]
+   },
+   {
+    "id": "R10",
+    "group": "Frame and landing",
+    "title": "Landing gear",
+    "value": "The lowest part of the craft, clear of the pods and not on them; feet at least 120 mm apart fore-aft and 150 mm across",
+    "why": "Chosen so that the craft does not tip over",
+    "status": "proposed",
+    "by": "agent",
+    "verified": "only clearance is checked"
+   },
+   {
+    "id": "R11",
+    "group": "Frame and landing",
+    "title": "Stiffness of the frame between the rotors",
+    "why": "Tilting the pods opposite ways twists it",
+    "status": "no value",
+    "by": "agent",
+    "note": "The bulkheads were held to a lowest natural frequency of 30 Hz, chosen by an agent."
+   },
+   {
+    "id": "R23",
+    "group": "Frame and landing",
+    "title": "Every part fits, and every part is held by something",
+    "why": "Otherwise it cannot be built",
+    "status": "proposed",
+    "by": "agent",
+    "checks": [
+     "craft-clash",
+     "craft-undeclared",
+     "craft-support"
+    ]
+   },
+   {
+    "id": "R24",
+    "group": "Frame and landing",
+    "title": "Nothing fixed stands in the air below the ducts",
+    "why": "It would cost thrust and shake the craft. You excused the wire feet on 2026-12-19",
+    "status": "proposed",
+    "by": "agent",
+    "checks": [
+     "craft-wash"
+    ]
+   },
+   {
+    "id": "R12",
+    "group": "Use",
+    "title": "Access",
+    "value": "Battery swap without tools; SD card and USB without taking the craft apart",
+    "why": "Everyday use",
+    "status": "proposed",
+    "by": "agent"
+   },
+   {
+    "id": "R8",
+    "group": "Use",
+    "title": "Where the flight controller sits",
+    "why": "Close to the tilt axis and on soft mounts, for less vibration in its sensors",
+    "status": "no value",
+    "by": "agent"
+   },
+   {
+    "id": "R13",
+    "group": "Use",
+    "title": "Compass clear of battery, motor and servo currents",
+    "why": "The flight controller's own compass is the one used",
+    "status": "no value",
+    "by": "agent",
+    "note": "The distance is measured, with no limit."
+   },
+   {
+    "id": "D1",
+    "group": "Design decisions",
+    "title": "The propellers stay ducted",
+    "why": "Safer near people and the balloon, and smoother when tilting",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-01"
+   },
+   {
+    "id": "D2",
+    "group": "Design decisions",
+    "title": "No carbon or metal in the structure",
+    "why": "Keeps the compass clear. Small steel parts such as bearings and wire feet are allowed",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-03"
+   },
+   {
+    "id": "D3",
+    "group": "Design decisions",
+    "title": "Every printed part is ABS",
+    "why": "Lighter than PETG, as stiff, and better with motor heat",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-16"
+   },
+   {
+    "id": "D4",
+    "group": "Design decisions",
+    "title": "The ducts sit close to the frame",
+    "why": "A shorter reach means less load on the bulkheads. The body does not get narrower for it",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-18"
+   },
+   {
+    "id": "D5",
+    "group": "Design decisions",
+    "title": "The pod's printed shaft turns in ball bearings, glued on",
+    "why": "No separate axle; glue fills the roughness of the print",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-26"
+   },
+   {
+    "id": "D6",
+    "group": "Design decisions",
+    "title": "Landing feet of bent steel wire, glued in and replaceable",
+    "why": "Springy, light and easy to replace. Their drag in the downwash counts as negligible",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-16"
+   },
+   {
+    "id": "D7",
+    "group": "Design decisions",
+    "title": "Motor wires run inside the arm and down through the tilt shaft",
+    "why": "Keeps them out of the downwash and leads them towards the ESC",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-27"
+   },
+   {
+    "id": "D8",
+    "group": "Design decisions",
+    "title": "Nothing of the pod is below the duct's rim",
+    "why": "The rim is the bottom of the print",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-27"
+   },
+   {
+    "id": "D9",
+    "group": "Design decisions",
+    "title": "The ESCs clip onto the bulkheads, below the joint",
+    "why": "Out of the downwash and off the tilting mass",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-25"
+   },
+   {
+    "id": "D10",
+    "group": "Design decisions",
+    "title": "Collisions are not designed for",
+    "why": "Real flights will show what matters",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-26"
+   },
+   {
+    "id": "D11",
+    "group": "Design decisions",
+    "title": "No more optimizing for swirl in the downwash",
+    "why": "It changed no choice",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-27"
+   },
+   {
+    "id": "D12",
+    "group": "Design decisions",
+    "title": "One fixed flight tune for the whole range of estimates",
+    "why": "Simpler than choosing a tune for each craft. One tune covers every case tried",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-21"
+   },
+   {
+    "id": "C1",
+    "group": "Chosen components",
+    "title": "Propellers",
+    "value": "Gemfan D4-5, 4 in, 5 blades",
+    "why": "Made for ducts (D1)",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-01"
+   },
+   {
+    "id": "C2",
+    "group": "Chosen components",
+    "title": "Battery",
+    "value": "Ovonic 4S 1550 mAh 100C",
+    "why": "You have it",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-23"
+   },
+   {
+    "id": "C3",
+    "group": "Chosen components",
+    "title": "ESCs",
+    "value": "Two Lumenier 36 A BLHeli_32",
+    "why": "You have them, and they suit the motor on current and voltage",
+    "status": "agreed",
+    "by": "owner",
+    "date": "2026-12-23",
+    "note": "Whether they accept the flight controller's plain PWM signal is not confirmed."
+   },
+   {
+    "id": "C4",
+    "group": "Chosen components",
+    "title": "Motors",
+    "value": "XILO Stealth 2207, 2450 KV",
+    "why": "Carried over from the test-bench quad",
+    "status": "proposed",
+    "by": "quad"
+   },
+   {
+    "id": "C5",
+    "group": "Chosen components",
+    "title": "Flight controller",
+    "value": "Raspberry Pi 3B with Navio2, running ArduCopter",
+    "why": "Carried over from the test-bench quad",
+    "status": "proposed",
+    "by": "quad"
+   },
+   {
+    "id": "C6",
+    "group": "Chosen components",
+    "title": "Tilt servos",
+    "value": "KST X08 Plus series at 8.2 V, one for each rotor",
+    "why": "Light enough, fast enough and strong enough",
+    "status": "proposed",
+    "by": "agent"
+   },
+   {
+    "id": "C7",
+    "group": "Chosen components",
+    "title": "Indoor position sensor",
+    "value": "MicoAir MTF-01, which looks at the floor",
+    "why": "No GPS indoors. Its reach of about 3 m covers the flying height (M5)",
+    "status": "proposed",
+    "by": "agent"
+   }
+  ]
  }
 }

@@ -149,11 +149,14 @@ def assign(text, name, value):
 
 
 def meaning(path, text):
-    """The text without what cannot change a result: comments and layout in Python, layout in JSON, and the bodies of the functions
+    """The text without what cannot change a result: comments and layout in Python, layout in JSON, a craft's requirements document, and the bodies of the functions
     a Python file declares in FIGURES (figures())."""
     try:
         if not path.endswith(".py"):
-            return json.loads(text) if path.endswith(".json") else text
+            doc = json.loads(text) if path.endswith(".json") else text
+            if path.endswith("/requirements.json") and isinstance(doc, dict):
+                doc = {k: v for k, v in doc.items() if k != "ard"}   # the requirements document tests nothing: its checks are "requirements"
+            return doc
         tree, draw = ast.parse(text), figures(text)
         tree.body = [n for n in tree.body if not (isinstance(n, ast.FunctionDef) and n.name in draw)]
         return ast.dump(tree)

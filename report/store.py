@@ -471,6 +471,37 @@ def requirements_doc(project, part=None):
     return at_level(doc, project, part) if part else doc
 
 
+ARD_STATUS = {"agreed": "agreed", "question": "needs your answer", "no value": "no value yet", "proposed": "proposed"}
+
+
+def ard_problems(doc):
+    """What is wrong with the Airframe Requirements Document in a requirements file ("ard": {"groups": [...], "entries": [...]}).
+    An entry is {"id", "group", "title", "status", "by"} with "value", "why", "date", "checks" (ids of the file's requirements),
+    "verified", "note" and "ask" where they apply. "agreed" stands on the owner's word, so it names the owner and the date; a
+    question asks something; and every check belongs to an entry, so that no limit is enforced without a requirement."""
+    ard, checks = doc.get("ard") or {}, {r["id"] for r in doc.get("requirements", [])}
+    if not ard:
+        return []
+    out, ids, used = [], set(), set()
+    for e in ard.get("entries", []):
+        n = e.get("id", "?")
+        out += [f"{n}: has no {k}" for k in ("id", "group", "title", "status", "by") if not e.get(k)]
+        if n in ids:
+            out.append(f"{n}: is listed twice")
+        ids.add(n)
+        if e.get("group") not in ard.get("groups", []):
+            out.append(f"{n}: group {e.get('group')!r} is not one of the document's groups")
+        if e.get("status") not in ARD_STATUS:
+            out.append(f"{n}: status {e.get('status')!r} is not one of {', '.join(ARD_STATUS)}")
+        if e.get("status") == "agreed" and not (e.get("by") == "owner" and e.get("date")):
+            out.append(f"{n}: is agreed, but does not name the owner and the date")
+        if (e.get("status") == "question") != bool(e.get("ask")):
+            out.append(f"{n}: a question needs an \"ask\", and only a question has one")
+        out += [f"{n}: check {c} is not in the file" for c in e.get("checks", []) if c not in checks]
+        used |= set(e.get("checks", []))
+    return out + [f"check {c} belongs to no entry" for c in sorted(checks - used)]
+
+
 def at_level(doc, project, part):
     """The requirements file as it applies to `part`: an entry of "check", "requirements" or "faults" marked "level": "assembly"
     (a dict {"run": COMMAND, "level": ...} in "check") applies only to the root of the craft's assembly tree, such as the flights,
@@ -1100,7 +1131,7 @@ def impact(db, it):
     else:
         srcs = {r["path"]: r["sha256"] for r in db.execute("SELECT * FROM trial_source WHERE trial_id=?", (t["id"],))}
         read = trial_reads(db, t)
-        moved_files = [k for k, h in srcs.items() if k not in changes and (REPO / k).is_file() and sha(REPO / k) != h and counted(read, k)]
+        moved_files = [k for k, h in srcs.items() if k not in changes and (REPO / k).is_file() and not same_meaning(k, h, REPO / k) and counted(read, k)]
         if moved_files:
             stale = f"the design changed since it ran ({', '.join(moved_files[:3])})"
     now_rows = {r["id"]: r for r in evaluate(db, it)}

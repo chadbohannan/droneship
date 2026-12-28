@@ -452,6 +452,39 @@ class Loop(unittest.TestCase):
             self.db.execute("UPDATE iteration SET created='2026-12-01T00:00:00' WHERE id=?", (joint["id"],))
         self.assertFalse(store.unattached(self.db, store.find(self.db, store.address(joint))))   # older: not judged
 
+    def test_the_requirements_page_leads_with_the_owners_questions_and_shows_the_latest_results(self):
+        with self.assertRaises(KeyError):
+            web.requirements_page(self.db, "craft")                                # a craft without the document
+        doc = {"requirements": [{"id": "craft-mass", "text": "Mass", "value": "results/m.json:mass_g", "op": "<=", "limit": 580, "limit_text": "≤ 580 g", "unit": "g", "basis": "R0"}],
+               "ard": {"groups": ["Mass", "Use"], "entries": [
+                   {"id": "R0", "group": "Mass", "title": "All-up mass", "status": "agreed", "by": "owner", "date": "2026-12-24", "checks": ["craft-mass"]},
+                   {"id": "R1", "group": "Use", "title": "Rotor <span>", "status": "question", "by": "quad", "ask": "Drop it?"}]}}
+        self.write("CAD/craft/requirements.json", json.dumps(doc))
+        self.assertEqual(store.ard_problems(doc), [])
+        self.tree({"airframe": ["joint"]})
+        self.assertIn("No assembly has results yet", web.requirements_page(self.db, "craft"))
+        done = self.new()
+        self.results(done, mass_g=570.0)
+        store.sync(self.db, done)
+        self.new()                                                                 # open, with no result: the page keeps to the last that has one
+        page = web.requirements_page(self.db, "craft")
+        self.assertIn(f'href="/{store.address(done)}"', page)
+        self.assertRegex(page, r"≤ 580 g</b>\. Latest: <b class=\"r-pass\">570(\.0)? g · pass")
+        self.assertIn("Rotor &lt;span&gt;", page)
+        self.assertLess(page.index("Drop it?"), page.index("<h2>Mass</h2>"))
+        self.assertIn('href="/craft/requirements">Requirements</a> <span class="count decide">1 need your answer', web.craft(self.db, "craft"))
+        r0, r1 = doc["ard"]["entries"]
+        for bad, why in (({**r0, "by": "agent"}, "agreed, but does not name the owner"), ({**r0, "checks": []}, "belongs to no entry"),
+                         ({**r0, "checks": ["craft-mass", "x"]}, "check x is not in the file"), ({**r0, "status": "ok"}, "status 'ok'"), ({**r0, "id": "R1"}, "listed twice"),
+                         ({**r0, "ask": "?"}, 'only a question has one'), ({**r0, "group": "No"}, "is not one of the document's groups")):
+            self.assertIn(why, " ".join(store.ard_problems({**doc, "ard": {**doc["ard"], "entries": [bad, r1]}})))
+        import sources
+        path, checks = "CAD/craft/requirements.json", doc["requirements"]
+        self.assertEqual(sources.meaning(path, json.dumps(doc)), sources.meaning(path, json.dumps({"requirements": checks})))   # editing the document is no change to a check
+        self.assertNotEqual(sources.meaning(path, json.dumps(doc)), sources.meaning(path, json.dumps({**doc, "requirements": [{**checks[0], "limit": 590}]})))
+        real = Path(store.__file__).resolve().parents[1] / "CAD/bicopter/requirements.json"
+        self.assertEqual(store.ard_problems(json.loads(real.read_text())), [])     # the bicopter's own
+
     def test_the_craft_page_shelves_every_iteration_with_the_chosen_set_outlined(self):
         import re
         import web
@@ -1933,6 +1966,23 @@ class Scheduling(unittest.TestCase):
         self.assertEqual(s.busy()[0], 2)
         p.kill(), p.wait()
         self.until(lambda: s.busy()[0] == 0)    # its owner died
+
+    def test_a_lease_names_its_script_and_shows_its_memory(self):
+        s = self.serve(cores=3)
+        with tempfile.TemporaryDirectory() as d:
+            script = Path(d) / "bursts.py"
+            script.write_text("import sys, time; sys.path.insert(0, %r); import jobs\nheld = bytearray(200 << 20)\nwith jobs.lease(1), jobs.lease(1):\n    print('held', flush=True); time.sleep(60)\n" % str(Path(__file__).parent))
+            p = subprocess.Popen([sys.executable, str(script), "--fast"], stdout=subprocess.PIPE, text=True)
+            self.addCleanup(p.stdout.close)
+            self.assertEqual(p.stdout.readline().strip(), "held")
+            got = s.list()
+            p.kill(), p.wait()
+        self.assertEqual([j["what"] for j in got["jobs"]], ["bursts.py --fast · 1 core leased"] * 2)
+        used = [j["mem_used_gb"] for j in got["jobs"]]
+        self.assertTrue(all(0.2 < u < 0.5 for u in used), used)
+        self.assertLess(got["used_memory_gb"], 0.5)                              # two leases of one process, counted once
+        self.until(lambda: s.done and not s.jobs)
+        self.assertEqual(s.done[-1].view()["what"], "bursts.py --fast · 1 core leased")   # still named once its owner is gone
 
     def test_timeout_and_cancel_kill_the_whole_tree(self):
         self.serve()
