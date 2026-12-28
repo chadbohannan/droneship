@@ -2,11 +2,13 @@
 comparison. Run: python3 -m unittest test_store (needs no CAD or solver tools)."""
 import contextlib
 import datetime
+import html
 import io
 import json
 import math
 import numpy as np
 import os
+import re
 import shutil
 import sqlite3
 import threading
@@ -950,6 +952,26 @@ evidence.write({str(out)!r}, "run.py", mass_g=float(sys.argv[1]), gap_mm=3.0)
         self.assertIn("The part&#x27;s subassembly", page.replace("'", "&#x27;"))
         self.assertLess(page.index("part view 2"), page.index("2. Results"))
 
+    @unittest.skipUnless(compose.CHROME, "needs Google Chrome")
+    def test_an_open_page_keeps_the_readers_place_and_its_pictures_when_it_changes(self):
+        """In a real browser: text and a taller block arrive above the reader, a row changes, and a picture that stayed is the same element."""
+        rows = lambda extra, last: "".join(f"<p style='height:300px'>{w}</p>" for w in extra + ["one", "two", "three"]) + f"<figure id=f><img src='x.png?v=1' style='height:200px'></figure><details><summary>s</summary>d</details><p id=here style='height:900px'>reading</p><p style='height:3000px'>{last}</p>"
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(folder.cleanup)
+        page = Path(folder.name) / "place.html"
+        page.write_text(f"<!doctype html><body>{rows([], 'old')}" + web.MORPH + "<script>\n"
+            "const img = document.querySelector('img'), here = document.querySelector('#here'); document.querySelector('details').open = true;\n"
+            "scrollTo(0, 1150); const was = here.getBoundingClientRect().top;\n"
+            f"const fresh = new DOMParser().parseFromString({json.dumps(rows(['new', 'newer'], 'fresh'))}, 'text/html').body;\n"
+            "document.querySelectorAll('script').forEach(s => fresh.append(document.importNode(s, true)));\n"
+            "holdPlace(() => morph(document.body, fresh));\n"
+            "document.title = JSON.stringify({moved: Math.round(here.getBoundingClientRect().top - was), same: img === document.querySelector('img'),"
+            " open: document.querySelector('details').open, text: document.body.textContent.includes('fresh') && document.body.textContent.includes('newer')});\n"
+            "</script></body>")
+        out = subprocess.run([compose.CHROME, "--headless=new", "--disable-gpu", f"--user-data-dir={page.parent}/chrome", "--window-size=1000,700", "--dump-dom", page.as_uri()],
+                             capture_output=True, text=True, timeout=60).stdout
+        self.assertEqual(json.loads(html.unescape(re.search(r"<title>(.*?)</title>", out)[1])), {"moved": 0, "same": True, "open": True, "text": True})
+
     def test_pages_render(self):
         a = self.done(mass=590.0)
         self.note(a, "use <b> bolts")
@@ -962,6 +984,7 @@ evidence.write({str(out)!r}, "run.py", mass_g=float(sys.argv[1]), gap_mm=3.0)
         self.assertIn("Agent", page)
         self.assertIn("use &lt;b&gt; bolts", page)
         self.assertNotIn("Carried from", page)
+        self.assertTrue(all("?v=" in x for x in re.findall(r'<img src="[^"]*/files/[^"]*"', page)))
         web.tree(self.db, "craft", "airframe")
         web.report_page(self.db, self.new(part="empty"))
 

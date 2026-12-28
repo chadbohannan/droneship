@@ -145,26 +145,69 @@ def build(db, it, out=None, full=False):
 
 # ---------------------------------------------------------------- server
 
-LIVE = """<script>
+# How an open report takes in a change: only what differs is replaced, so pictures that are the same stay loaded and keep their height,
+# and what the reader is looking at stays where it is on the screen.
+MORPH = """<script>
+function morph(a, b) {
+  if (a.isEqualNode(b)) return;
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return a.replaceWith(document.importNode(b, true));
+  if (a.nodeType !== 1) { a.data = b.data; return; }
+  for (const x of [...a.attributes]) if (!b.hasAttribute(x.name) && x.name !== "open") a.removeAttribute(x.name);   // open: the reader's own
+  for (const x of b.attributes) if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value);
+  const key = n => n.nodeType !== 1 ? n.nodeName + n.data : n.id ? "#" + n.id : n.nodeName === "FIGURE" ? "F" + n.querySelector("img")?.getAttribute("src")
+    : n.nodeName === "DETAILS" ? "D" + n.querySelector("summary")?.textContent : n.outerHTML;
+  const p = [...a.childNodes], q = [...b.childNodes], P = p.map(key), Q = q.map(key);
+  const L = Array.from({length: p.length + 1}, () => new Uint16Array(q.length + 1));      // longest run of children on both sides, in order
+  for (let i = p.length - 1; i >= 0; i--) for (let j = q.length - 1; j >= 0; j--) L[i][j] = P[i] === Q[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  for (let i = 0, j = 0; i < p.length || j < q.length;) {
+    if (i < p.length && j < q.length && P[i] === Q[j]) { morph(p[i++], q[j++]); continue; }
+    const olds = [], news = [];
+    while ((i < p.length || j < q.length) && !(i < p.length && j < q.length && P[i] === Q[j]))
+      if (j >= q.length || i < p.length && L[i + 1][j] >= L[i][j + 1]) olds.push(p[i++]); else news.push(q[j++]);
+    const at = p[i] || null;
+    news.forEach(n => {                                                                   // changed: into the next old one of its kind
+      const k = olds.findIndex(o => o.nodeName === n.nodeName && !o.id && !n.id);
+      if (k < 0) return a.insertBefore(document.importNode(n, true), olds[0] || at);
+      olds.splice(0, k + 1).forEach((o, m) => m < k ? o.remove() : morph(o, n));
+    });
+    olds.forEach(o => o.remove());
+  }
+}
+function holdPlace(change) {
+  const bar = document.querySelector("nav.bar")?.offsetHeight || 0;
+  const seen = scrollY < 1 ? [] : [...document.querySelectorAll("p, li, tr, figure, h1, h2, h3, h4")]
+    .map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.height && r.bottom > bar && r.top < innerHeight).map(([e, r]) => [e, r.top]);
+  const y = scrollY;
+  change();
+  const kept = seen.find(([e]) => e.isConnected);
+  if (kept) scrollBy({top: kept[0].getBoundingClientRect().top - kept[1], behavior: "instant"});
+  else scrollTo({top: y, behavior: "instant"});
+}
+</script>"""
+
+LIVE = MORPH + """<script>
 (() => {
-  const anchors = () => document.querySelectorAll("div[id^=b], tr[id]").forEach(el => {
+  const anchors = root => root.querySelectorAll("div[id^=b], tr[id]").forEach(el => {
     const a = document.createElement("a"); a.className = "anchor"; a.href = "#" + el.id; a.textContent = "#" + el.id;
     a.title = "link to " + el.id; (el.tagName == "TR" ? el.cells[0] : el).append(a);
   });
-  anchors();
+  anchors(document);
   const es = new EventSource(location.pathname + "/events"), dot = () => document.querySelector(".live");
   es.onopen = () => { dot()?.classList.add("on"); dot() && (dot().textContent = "live"); };
   es.onerror = () => { dot()?.classList.remove("on"); dot() && (dot().textContent = "offline"); };
-  es.addEventListener("change", async () => {
-    const y = scrollY, r = await fetch(location.pathname);
-    const before = new Map([...document.querySelectorAll("[id]")].map(e => [e.id, e.innerHTML.replace(/<a class="anchor".*?<\\/a>/, "")]));
-    document.body.innerHTML = new DOMParser().parseFromString(await r.text(), "text/html").body.innerHTML;
-    anchors(); es.onopen();
-    document.querySelectorAll("div[id^=b], tr[id]").forEach(e => {
-      if (before.get(e.id) !== e.innerHTML.replace(/<a class="anchor".*?<\\/a>/, "")) e.classList.add("changed");
-    });
-    scrollTo(0, y);
-  });
+  let last = Promise.resolve();
+  es.addEventListener("change", () => last = last.then(async () => {      // one at a time: a run can save faster than the page is fetched
+    const r = await fetch(location.pathname);
+    if (!r.ok) return;
+    const fresh = new DOMParser().parseFromString(await r.text(), "text/html").body;
+    const text = e => e.innerHTML.replace(/<a class="anchor".*?<\\/a>/g, "");
+    const before = new Map([...document.querySelectorAll("[id]")].map(e => [e.id, text(e)]));
+    document.querySelector("aside.toc")?.remove();                        // TOC makes it again
+    anchors(fresh);
+    holdPlace(() => morph(document.body, fresh));
+    es.onopen();
+    document.querySelectorAll("div[id^=b], tr[id]").forEach(e => { if (before.get(e.id) !== text(e)) e.classList.add("changed"); });
+  }).catch(() => {}));
 })();
 </script>"""
 
@@ -705,6 +748,10 @@ def report_page(db, it):
     out = render(db, it, img=f"{n}/files/", link=f"{n}/try/")
     for t in store.trials(db, it):   # text that names a trial as `try/NAME` leads to its page
         out = out.replace(f"<code>try/{html.escape(t['name'])}</code>", f'<a href="{n}/try/{html.escape(t["name"])}">{html.escape(t["name"])}</a>')
+    def versioned(m):      # a picture's address changes with its content, so an open page keeps the ones that did not and fetches those that did
+        row = store.file_row(db, it, html.unescape(m[2]))
+        return f'{m[1]}{m[2]}?v={row["sha256"][:12]}"' if row else m[0]
+    out = re.sub(rf'(<img src="{n}/files/)([^"?]+)"', versioned, out)
     out = out.replace("</head>", f"<style>{(HERE / 'web.css').read_text()}</style></head>", 1)
     return out.replace("<body>", "<body>" + bar, 1).replace("</body>", TOC + LIVE + "</body>")
 
