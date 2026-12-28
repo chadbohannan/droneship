@@ -101,6 +101,16 @@ The largest remaining weakness is outside the tools. The masses and motor figure
 - The tools cannot tell whether a limit is the right one, or whether the reason given for an exception is good. That remains the reviewer's work.
 - **A kept result can look older than the one it is compared with.** In airframe/13 (2026-12-26) the cache returned a tilt-joint stress result made before the ESC and battery entries in `params.py` changed. The entries do not affect that check, so the cache was right to keep it, but the report check compares versions of the whole of `params.py` and called four fault tests and seven range tests untested. Running them with `DRONESHIP_NOCACHE=1` clears it, at the cost of repeating long flights. To fix: compare only the entries the check reads, as the cache does. The cause is inferred from the messages, not traced in the code.
 
+## Requirements Document
+
+Since 2026-12-27 a craft's requirements are entries in its `requirements.json`, shown as a page of the web report. They were a prose file, `PLAN.md`, that only agents had edited. Moving the bicopter's showed what prose had hidden:
+
+- **Who decided.** Of 19 numbered requirements, two named the owner. The rest were agents' choices or figures carried over from the quad, and read as if they were settled. An entry now counts as agreed only with the owner's name and a date.
+- **Out-of-date figures.** The file still asked for a 266 mm rotor distance after the owner had the ducts moved in to about 222 mm, and called the hard-landing case unset after it was chosen. The owner dropped the first on review. A limit that a check enforces is now written only in the check, and the page reads it from there.
+- **Missing links.** Eight requirements had no check, and one check (parts in the downwash) had no requirement. The page says "no check yet", and a test refuses a check without an entry.
+
+The document sits in the same file as the checks, so the tools compare that file without it: rewording a requirement must not make finished results out of date.
+
 ## Related Concepts
 
 - [Bicopter Airframe](../builds/bicopter-airframe.md) — the craft these parts belong to, and why it is laid out as it is

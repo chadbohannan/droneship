@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-27 — A requirements document for each craft
+
+- `cad-tooling/design-iteration-store.md`: new section on why requirements moved from `PLAN.md` into `requirements.json`, and what the move showed.
+- `builds/bicopter-airframe.md`, `builds/bicopter-balloon-flight.md`: the owner's review: flight up to about 3 m, no required rotor span.
+- `builds/bicopter-balloon-flight.md`: the ±40° tilt limit below 2 m tested against ±60° with the present landing controller; it helped only a craft that is moving, and the owner dropped it: such cases are now flight control requirements (R25).
+
 ## 2026-12-27 — `plan.json` is now `workflow.json`
 
 - `cad-tooling/design-iteration-store.md`: why the file was renamed, and what happens to older iterations. The other store articles say "workflow" where they meant this file.

@@ -46,6 +46,8 @@ Indoor draughts are below 1.3 m/s (3 mph). With payload the craft holds against 
 
 The craft also needs a way to know its position. GPS is unreliable indoors, so holding position needs another source, such as [optical flow](../flight-controller-software/ardupilot/optical-flow.md) with a rangefinder. That works only to about 3 m above the floor, so higher flight in a hangar needs another source, such as beacons or cameras. The external GPS was dropped from the specification on 2026-12-15. With its pedestal it weighs 19.5 g in the layout, part of which the new sensor will use. The frame's non-metallic material was chosen partly for the GPS; the compass is the remaining reason.
 
+This airframe flies up to about 3 m (owner, 2026-12-27), so one such sensor is enough; with the ±40° tilt limit gone, an empty craft can hold against a full draught at any height up to that.
+
 The larger obstacle is control. In earlier simulated flights stock ArduCopter hovered with a 0.9 m balloon but could not station-keep: moves overshot by about 3 m. On 2026-12-15 the present craft was flown at 90% buoyancy with 125 g of payload. It climbed 28 m too high even in calm air. In a 1.3 m/s draught it climbed 35–41 m too high and ended 37 m off target with the wind ahead and 82 m with it from the side.
 
 A [dedicated controller](#balloon-flight-controller) has since held position in an idealised simulation. See [Adding a Balloon](../airframes/bicopter-design.md#adding-a-balloon).
@@ -123,7 +125,17 @@ Each row covers 12 combinations of thrust (4.2–10 N per rotor, told 8) and pay
 | 3 mm | 10 of 72 | 27 of 72 | 72 of 72 |
 
 - **A loose joint and a slow servo together can fail a landing** (`bicopter/flight-control/2`, 2026-12-21). With backlash 1°, dead band 0.5°, the servo's stall error and pivot friction all at their worst and a 300 °/s servo, 1 of 54 landings failed: an empty craft bursting at 2 m touched down at 0.57 m/s sideways against 0.5. No one of these estimates does it alone, so test related estimates together.
-- **Limit the tilt to ±40° below 2 m.** With ±60° allowed, a burst about 1–1.5 m up gave a few landings over 0.5 m/s sideways (284 of 288 pass from 1 m, over four draughts), because a pod tilted far over must first swing back before it lifts. At ±40° all 288 pass, and from 2 m up none fail at ±60°. The cost is that an empty craft cannot hold against a full draught below 2 m.
+- **A ±40° tilt limit below 2 m, dropped on 2026-12-27.** With ±60° allowed, the landing controller of 2026-12-16 had trouble: a burst about 1–1.5 m up gave a few landings over 0.5 m/s sideways (284 of 288 pass from 1 m, over four draughts), because a pod tilted far over must first swing back before it lifts. At ±40° all 288 pass, and from 2 m up none fail at ±60°. The cost is that an empty craft cannot hold against a full draught below 2 m.
+- **The limit still does something, for a craft that is moving (2026-12-27).** Tried with the present tune (`TUNE_LAND`), a 1.3 m/s draught from four sides, one seed, six moments of flight, limits 0.6 m/s down and 0.45 m/s sideways:
+
+| Craft, burst from 0.5 and 1 m | Fail at ±60° | Fail at ±40° |
+|-------------------------------|--------------|--------------|
+| As designed, 0, 125 and 250 g | 1 of 144 | 0 of 144 |
+| Joint play 1°, dead band 0.53°, servo 300 °/s, 0 and 125 g | 8 of 96 | 4 of 96 |
+| Large sensor errors, 0 and 125 g | 12 of 96 | 8 of 96 |
+| Rotors of 5.6 N, 0 and 250 g | 0 of 96 | 0 of 96 |
+
+Every failure that only ±60° has is an empty craft bursting while it travels or turns, up to 2 m/s sideways at touchdown. Bursts from a hover do as well at ±60°, so holding against a draught is not the danger; speed is. The owner's ruling: a situation that matters is the flight controller's to handle, so a failure is a gap in its specification, not a reason to limit tilt or speed elsewhere. The limit is gone, the craft's burst check flies ±60° at every height and passes (airframe/15), and these cases are requirement R25 for the next flight-control iteration. From 2 and 3 m, where ±60° is already allowed, 2 of 48 empty landings failed with the loose joint and slow servo.
 - **Thrust-to-weight down to 1.02 landed** (72 of 72 flights at 1.02–1.24, 125 g, from 10 and 1 m). That is the limit of an ideal model, not a margin to design to: falling voltage, gusts and thrust lost in descent are left out. It does suggest that 1.5 is cautious.
 
 ### Suggested Next: Payload on a Line

@@ -128,7 +128,7 @@ In the current flow model the v3 duct saves 5% of power at equal thrust, a lower
 
 ## Rotor Span
 
-R1's 266 mm came from the test-bench quad, not from the bicopter. In December 2026 the owner chose to shorten the **reach**: the distance from the bulkhead's outer face to the duct's inner edge. It was about 30 mm and has been 11.5 mm since airframe/9, which puts the rotor centres 222 mm apart. The body stayed as it was; the span fell by twice the cut. The rest of this section is the reasoning on the way there.
+R1's 266 mm came from the test-bench quad, not from the bicopter, and the owner dropped it as a requirement on 2026-12-27: the span follows from the design. In December 2026 the owner chose to shorten the **reach**: the distance from the bulkhead's outer face to the duct's inner edge. It was about 30 mm and has been 11.5 mm since airframe/9, which puts the rotor centres 222 mm apart. The body stayed as it was; the span fell by twice the cut. The rest of this section is the reasoning on the way there.
 
 A shorter reach also costs control authority in proportion: about 9 % of roll and yaw moment for 12 mm off each side. Yaw drift was already 26° against a 30° limit (airframe/9).
 
@@ -199,7 +199,7 @@ All fit the bed with room to spare (the largest uses 56 % of its width) and each
 5. What full thrust does the motor give? 8 N per rotor is a guess, with a range of 6–10 N.
 6. How much flight time does lifting the payload by thrust cost?
 7. Do the owner's Lumenier ESCs accept the Navio2's plain PWM? See [The owner's battery and ESCs](#the-owners-battery-and-escs-2026-12-23).
-8. What replaces GPS indoors above about 3 m? Below that the MTF-01 is assumed (see [Mass](#mass)).
+8. What replaces GPS indoors above about 3 m? Not needed for this airframe: the owner set about 3 m as its flying height on 2026-12-27, within the assumed MTF-01's reach (see [Mass](#mass)).
 9. Can the payload hang on a line? See [Payload on a Line](bicopter-balloon-flight.md#suggested-next-payload-on-a-line).
 
 ## Related Concepts
