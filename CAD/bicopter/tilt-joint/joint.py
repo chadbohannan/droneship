@@ -65,27 +65,19 @@ if SHAFT:   # airframe/9: the pod's arm is the shaft, in a bushing bored through
 
 
 def housing(name, join=True):
-    """Shaft drive: the boss round the bushing, the ears that hold the servo's flange, and the stop's sector on the boss's outer
-    end, as solids joined to `name` (the bulkhead), or as the start of a new body. The bore is cut by bore(name)."""
+    """Shaft drive: the boss round the bushing and the ears that hold the servo's flange, as solids joined to `name` (the bulkhead), or as the start of a new body. The bore is cut by bore(name)."""
     on = dict(targets=[name])
     j = dict(on, operation="join")
     first = j if join else dict(body_name=name)
     c = [rod(BOSS_R, BOSS, **first)]
     for x in (J["ear_fore"], J["ear_aft"]):   # from the flange to the bulkhead's inner face
         c.append(box(x, (FLANGE, J["case_top"] + 0.5), (-J["ear_z"], J["ear_z"]), **j))
-    half = 180 - P.tilt_stop - J["tab_half_deg"]
-    n = 24
-    arc = [(math.radians(90 - half + 2 * half * i / n)) for i in range(n + 1)]
-    # the sector stops 0.3 mm inside the boss's surface: two coincident cylinders leave Gmsh a sliver it cannot mesh
-    ring = [[r * math.cos(a), r * math.sin(a)] for r, aa in ((BOSS_R - 0.3, arc), (J["shaft_r"] + J["shaft_gap"] + 0.6, arc[::-1])) for a in aa]
-    c += [cmd("sketch.create", plane={"origin": [0, BOSS[1] + J["stop_l"], 0], "x_dir": [1, 0, 0], "y_dir": [0, 0, 1]}),   # extrudes inboard,
-          cmd("sketch.line", points=ring, closed=True), cmd("sketch.finish"), cmd("solid.extrude", distance=J["stop_l"], **j)]  # beyond the boss's end
     return c
 
 
 def bore(name):
     cut = dict(targets=[name], operation="cut")
-    return ([rod(J["shaft_r"] + J["shaft_gap"], (BOSS[0] - 1, BOSS[1] + J["stop_l"] + 1), **cut),
+    return ([rod(J["shaft_r"] + J["shaft_gap"], (BOSS[0] - 1, BOSS[1] + 1), **cut),
              rod(J["horn_r"] + 0.6, (HORN[0] - J["horn_gap"], BOSS[0]), **cut)]    # nothing in the horn's way, up to the boss's end (a deeper cut leaves a sliver)
             + ([rod(J["shaft_bearing_d"] / 2, y, **cut) for y in ((HORN[0] - J["horn_gap"], IN[1]), (OUT[0], BOSS[1]))] if BEARING else [])   # the inner pocket runs on through the horn's cut: no sliver between them
             + [rod(J["screw_pilot_r"], (FLANGE - 1, FLANGE + J["screw_depth"]), x, z, **cut) for x, z in SCREWS])
@@ -105,7 +97,7 @@ def block(name="joint_block"):
           rod(J["nose_thin_r"], (SEAT_OUT - J["stop_l"], SEAT_OUT), **join)]
     # stops: the nose's last stop_l keeps its full radius only around the top; the pod's tab hangs below the axle and
     # meets the ends of this sector at +-tilt_stop
-    half = 180 - P.tilt_stop - J["tab_half_deg"]
+    half = 180 - J["stop_deg"] - J["tab_half_deg"]
     n = 24
     arc = [(math.radians(90 - half + 2 * half * i / n)) for i in range(n + 1)]
     # the sector stops 0.3 mm inside the boss's surface: two coincident cylinders leave Gmsh a sliver it cannot mesh
@@ -293,8 +285,7 @@ def steps():
 
 def pod():
     cmds = json.loads((HERE.parent / "tilt-pod/standin.json").read_text())
-    names = [c["params"]["body_name"] for c in cmds if "body_name" in c["params"]]
-    return cmds + [cmd("solid.move", bodies=names, translate=[0, P.rotor_span / 2, 0])]
+    return cmds + [cmd("solid.move", bodies=cad.names(cmds), translate=[0, P.rotor_span / 2, 0])]
 
 
 def check(out):
@@ -303,7 +294,7 @@ def check(out):
     over = cad.overlaps(every, cad.names(own) + ([] if SHAFT else ["axle"]))
     st = cad.access(every, steps())
     v = (cad.volumes(housing("housing", join=False) + bore("housing"), ["housing"])["housing"] if SHAFT
-         else cad.volumes(block(), ["joint_block"])["joint_block"])   # the shaft drive's: what the boss, ears and stop add to the bulkhead
+         else cad.volumes(block(), ["joint_block"])["joint_block"])   # the shaft drive's: what the boss and ears add to the bulkhead
     d = {"block_volume_mm3": v, "block_mass_g": v * PRINT / 1000, "bearing_spacing_mm": (sum(OUT) - sum(IN)) / 2,
          "assembly_overlap_mm3": cad.total(over), "overlaps": over,
          "coupling_gap_min_mm": cad.gaps(every, [COUPLING_BODY], ([] if SHAFT else ["joint_block"]) + ["bulkhead", "tube"])[COUPLING_BODY],
@@ -311,7 +302,7 @@ def check(out):
          **dict(zip(("fastener_tension_N", "fastener_hold_N"), fastener_load())), "fastener_margin": (lambda t, h: h / t if t else None)(*fastener_load()),
          **dict(zip(("pivot_friction_Nmm", "pivot_deadband_deg"), friction())),
          **cad.counts([b for b in cad.names(block() + bought() + fasteners()) if b != "servo_motor"], st),  # the motor is the servo's mass
-         "boss_gap_mm": P.POD["boss_face"] - SEAT_OUT - (J["stop_l"] if SHAFT else 0), "servo_in_mm": J["case_top"] - CASE_TOP, "shaft_fit_mm": (J["shaft_bearing_bore"] - 2 * J["shaft_r"]) if BEARING else None, "reach_mm": P.reach, "rotor_span_mm": P.rotor_span, "axial_mm": {"servo_flange": FLANGE, "coupling": COUPLING, "bearing_in": IN, "collar": COLLAR, "bearing_out": OUT, "block_end": SEAT_OUT}}
+         "boss_gap_mm": P.POD["boss_face"] - SEAT_OUT, "servo_in_mm": J["case_top"] - CASE_TOP, "shaft_fit_mm": (J["shaft_bearing_bore"] - 2 * J["shaft_r"]) if BEARING else None, "reach_mm": P.reach, "rotor_span_mm": P.rotor_span, "axial_mm": {"servo_flange": FLANGE, "coupling": COUPLING, "bearing_in": IN, "collar": COLLAR, "bearing_out": OUT, "block_end": SEAT_OUT}}
     evidence.write(out, "CAD/bicopter/tilt-joint/joint.py check", [HERE.parent / "tilt-pod/standin.json"], **d)
     cad.report(d, st, hide=["axial_mm"])
 

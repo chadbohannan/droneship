@@ -20,6 +20,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.append(str(HERE.parents[2] / "report"))
+import cadcheck as cad  # noqa: E402
 import params as P  # noqa: E402
 import printable  # noqa: E402
 from check import part_files, placement  # noqa: E402
@@ -52,7 +53,7 @@ def main():
     written, disks = [], []
     for part, places in P.PLACEMENTS.items():
         cmds = json.loads(Path(files[part]).read_text())
-        bodies = [c["params"]["body_name"] for c in cmds if "body_name" in c["params"]]
+        bodies = cad.names(cmds)      # what is left once bodies are joined
         for name, zrot in places:
             if a.side == "right" and zrot != 0:
                 continue

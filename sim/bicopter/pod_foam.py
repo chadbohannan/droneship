@@ -33,6 +33,7 @@ REPO = SIM.parent
 sys.path[:0] = [str(SIM), str(HERE), str(REPO / "report"), str(REPO / "CAD/bicopter")]
 import evidence  # noqa: E402
 import params as P  # noqa: E402
+import cadcheck as cad  # noqa: E402
 import printable  # noqa: E402
 
 CONFIG = SIM / "configs/duct_v3.json"
@@ -52,7 +53,7 @@ def write_stl(path, tris, name):
 
 def surfaces(out, chord=0.05):
     cmds = json.loads(POD.read_text())
-    bodies = [c["params"]["body_name"] for c in cmds if "body_name" in c["params"]]
+    bodies = cad.names(cmds)      # what is left once bodies are joined
     written = []
     for b in bodies:
         t = printable.mesh(cmds, b, chord)

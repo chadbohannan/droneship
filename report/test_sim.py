@@ -87,6 +87,13 @@ class Blades(unittest.TestCase):
         self.assertAlmostEqual(R["axial_N_per_m"] / R["spacing_m"], 3 / (math.pi * 0.0505 ** 2), places=6)
         self.assertGreater(R["along_N_per_m"], R["axial_N_per_m"] * 26 / R["blade_m_s"])      # drag adds to the turning force
 
+    def test_the_meshes_meet_halfway_when_the_strut_is_close(self):
+        from types import SimpleNamespace as N
+        R, a = {"half_deep_m": 0.0025}, N(section="foil", nose=4.0, depth=19.0, gap=24.0)
+        self.assertEqual(self.blades.clear(a, R), self.blades.slide.CLEAR)          # the usual line, so finished solves keep their result
+        a.gap = 9.5                                                                # 3 mm of room
+        self.assertAlmostEqual(self.blades.clear(a, R), 0.0015)
+
     def test_the_side_force_is_split_into_blades_and_shedding(self):
         import numpy as np
         t = np.linspace(0, 0.04, 2000)
@@ -274,7 +281,7 @@ class ArmTrial(unittest.TestCase):
                 np.testing.assert_allclose(way, [0, q[0] - p[0], q[1] - p[1]], atol=1e-9)
         self.assertEqual(arm_solid.strength.__file__.split("/")[-2], "tilt-pod")
         below = max(z for z in arm_solid.SOLID["bore_z"]) + arm_solid.SOLID["bore_r"]
-        self.assertLess(below, -arm_solid.pod.D["tab_r"][1])        # clear of the stop's tab
+        self.assertLess(below, -9.0)        # clear of the tab that hung there up to tilt-pod/12
 
     def test_backflow_counts_length_not_cells(self):
         import backflow

@@ -34,7 +34,8 @@ Settled by the owner. Design to them, and do not reopen them unless asked.
 - The balloon carries about 90% of the craft's own weight, as a working target, not a requirement. Thrust lifts the payload: never size the balloon for it. Without the balloon the craft only has to make a controlled emergency landing; that landing, with payload, sizes thrust and mass.
 - The structure is non-conductive: printed ABS parts and a glass-fibre tie tube (ABS replaced PETG on 2026-12-16). Small steel parts such as the axles and wire feet are allowed.
 - **Motor wires inside the arm** (2026-12-23): the arm that carries the motor has bores for the three wires from the ESC, so that no wiring lies in the rotor's wash.
-- **ESCs on the bulkheads** (2026-12-23), not on the pods: the three motor wires cross from bulkhead to pod with enough slack to follow the tilt.
+- **Nothing of the motor arm below the duct's rim** (2026-12-27): the arm fits between the blades and the rim, with the wires still inside it. The same day the owner extended this to the tilt shaft: nothing of the pod is below the rim, and the pod prints standing on it, lip up.
+- **ESCs on the bulkheads** (2026-12-23), not on the pods: the three motor wires cross from bulkhead to pod with enough slack to follow the tilt. They leave the pod down through the tilt shaft, towards the ESC (2026-12-27).
 
 ## Requirements
 
@@ -45,13 +46,13 @@ Settled by the owner. Design to them, and do not reopen them unless asked.
 | R0 | Mass without balloon or payload, before wiring | 610 g or less | Owner, 2026-12-24; it was 600 g with wiring. Set by the emergency landing (R15): each gram saved is about a gram of payload. The check counts the wiring (about 46 g) too, so it is stricter than this: see Requirements in question | `craft-mass` |
 | R1 | Rotor centre span | 266 mm | Carried over from the test-bench quad | Set in `params.py` |
 | R2 | Tilt range, commanded | ±40° on the rotors alone and below 2 m; all of R3 under the balloon above 2 m | Holding station empty in a draught needs ±60°. In simulation a burst 1–1.5 m up at ±60° gave a few landings too fast sideways; at ±40°, or from 2 m up, none | `craft-station`, `craft-burst` |
-| R3 | Tilt range, hardware | ±60°, with stops at ±65° | The servo's travel. Relaxed from ±90° on 2026-12-15: outdoor wind no longer applies | Clearance only, by `craft-sweep` and `craft-gap` |
+| R3 | Tilt range, hardware | ±60°, no mechanical stops | The servo's travel. Relaxed from ±90° on 2026-12-15: outdoor wind no longer applies. Stops at ±65° dropped by the owner on 2026-12-27: the servo ends its travel before them, and the tab spoils the pod's print. The craft up to airframe/14 still has them | Clearance only, by `craft-sweep` and `craft-gap` |
 | R4 | Tilt rate under load | 300°/s or more | Simulated flights were unchanged down to 30°/s; the rest is margin | — |
 | R5 | Servo torque about the tilt axis | 2 kg·cm or more at stall, 1.1 kg·cm continuous | The estimated load at 5 m/s wind is 1.1 kg·cm, well above indoor draughts. Relaxed from 3 kg·cm on 2026-12-15 | — |
 | R6 | Tilt play at the pod | As small as the servo gears allow | Backlash makes the controller hunt. No number yet | — |
 | R7 | Centre of mass below the tilt axis, without balloon | 30–50 mm, adjustable | Emergency landing: simulated flight was good at 39 mm | `craft-com` |
 | R8 | Flight controller position | Near the tilt axis, on soft mounts | Less lever-arm acceleration and vibration. No number yet | — |
-| R9 | Pod clearance over ±65° | No contact with any other part | R3 | `craft-sweep`, `craft-gap` |
+| R9 | Pod clearance over ±65° | No contact with any other part | R3, and 5° past it | `craft-sweep`, `craft-gap` |
 | R10 | Landing gear | Lowest part of the craft, clear of the pods; stance at least 120 mm in x and 150 mm in y; not on the pods | Chosen | Clearance only |
 | R11 | Frame between the rotors | Stiff in torsion and in bending about x | Differential tilt twists it. No number yet; `boom/6` was held to a first mode of 30 Hz, chosen by the agent | — |
 | R12 | Access | Battery swap without tools; SD card and USB without disassembly | Chosen | — |

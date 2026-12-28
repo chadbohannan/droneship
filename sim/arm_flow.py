@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The whole pod's air in 3D, with the rotor's swirl: what an arm costs in thrust with the duct, hub, spokes and its own ends there. FLOW below
-says which arm; as it stands it is the pod as built. Made for design trials:
+says which arm; as it stands it is the pod as designed now. Made for design trials:
 
     ./tool try ITER flow-slim --set sim/arm_flow.py:FLOW.arm="'slim'" --only "arm_flow.py {iter}" --note "WHAT IT ASKS"
 
@@ -31,11 +31,12 @@ import foam  # noqa: E402
 import params as P  # noqa: E402
 import pod  # noqa: E402
 import pod_foam  # noqa: E402
+import cadcheck as cad  # noqa: E402
 import printable  # noqa: E402
 import section  # noqa: E402
 
 FLOW = {
-    "arm": "beam",      # beam: as built, with its ESC; slim: the lightened streamlined arm, the ESC on the bulkhead
+    "arm": "beam",      # beam: the pod as it now stands (air.json); slim: tilt-pod/9's lightened 32 mm arm (arm_solid.py)
     "swirl": 1,         # 0: the disk pushes the air straight down, as in pod_foam.py
     "level": 7,         # the cells on the walls: 50 mm halved this many times (7: 0.39 mm)
     "rpm": 17300, "speed_m_s": 24.0, "lift_drag": 25.0,     # the blades: their rate, a first guess at the air's speed through them, their lift over drag (a guess)
@@ -58,7 +59,7 @@ def shapes(arm):
 
 def surfaces(folder, arm):
     cmds, written = shapes(arm), []
-    for b in dict.fromkeys(c["params"]["body_name"] for c in cmds if "body_name" in c["params"]):
+    for b in dict.fromkeys(cad.names(cmds)):
         t = printable.mesh(cmds, b, 0.05)
         if len(t):
             pod_foam.write_stl(folder / f"{b}.stl", (t @ pod_foam.TURN.T) / 1000.0, b)
@@ -141,7 +142,7 @@ def main(out):
          "air_under_disk": turning(M, U, z0), "torque_N_m": last.get("torque_N_m", 0.0), "shaft_W": last.get("shaft_W"), "cells": S["cells"], "iterations": S["iterations"],
          "settled": S["settled"], "started_from": Path(S["started_from"]).name if S.get("started_from") else None, "spread_N": max(r["total_thrust_N"] for r in S["saves"]) - min(r["total_thrust_N"] for r in S["saves"]), "solve": kept.name}
     evidence.write(out / "flow.json", "sim/arm_flow.py", **d)
-    name = {"beam": "today's beam", "slim": "the slim arm"}[f["arm"]]
+    name = {"beam": "the pod's own arm", "slim": "the 32 mm trial arm"}[f["arm"]]
     for file, axis, at, limits, what in (("across_40mm", 0, 0.040, ((-0.055, 0.055), (-0.06, 0.04)), f"Air speed across {name}, 40 mm from the rotor's axis"),
                                          ("across_22mm", 0, 0.022, ((-0.055, 0.055), (-0.06, 0.04)), f"Air speed across {name}, 22 mm from the rotor's axis"),
                                          ("along", 1, 0.0, ((-0.09, 0.09), (-0.16, 0.05)), f"Air speed along {name} (the bulkhead to the right)")):

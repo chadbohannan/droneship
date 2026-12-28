@@ -48,7 +48,7 @@ def renamed(script, prefix):
         for k in ("body_name", "name", "material") if c["command"].startswith(("solid.", "material.")) else ():
             if k in p and not (c["command"] == "solid.revolve" and k == "name"):
                 p[k] = f"{prefix}.{p[k]}"
-        for k in ("bodies", "targets"):
+        for k in ("bodies", "targets", "target", "tools"):       # the last two: a combine's bodies
             if k in p:
                 p[k] = f"{prefix}.{p[k]}" if isinstance(p[k], str) else [f"{prefix}.{b}" for b in p[k]]
         out.append(dict(c, params=p))
@@ -162,7 +162,7 @@ def cmd_layout(a):
         for part, places in P.PLACEMENTS.items():
             for name, _ in places:
                 cmds = renamed(files[part], name)
-                bodies[name] = [c["params"]["body_name"] for c in cmds if "body_name" in c["params"]]
+                bodies[name] = cad.names(cmds)
                 (t / f"{name}.json").write_text(json.dumps(cmds))
                 cad.solidcraft("run", t / f"{name}.json", "--save", t / f"{name}.sc", "--quiet")
         pods = [b for n in bodies if n.startswith("pod") for b in bodies[n]]

@@ -2,7 +2,7 @@
 
   pod.py            write print.json (the printed part alone), pod.json (printed part and motor as bodies with their
                     masses, for airframe/check.py layout) and air.json (the outside alone, for sim/bicopter/pod_foam.py)
-  pod.py check OUT  mass, propeller clearance, fit, the stops and the sweep against the joint, and assembly access
+  pod.py check OUT  mass, propeller clearance, fit, the sweep against the joint, and assembly access
   pod.py figures DIR  assembly.png, print.png and section.png of the pod on the joint
 
 Frame: the tilt axis is y, the origin on it under the rotor, z up, y outboard; the CAD frame moved by half the rotor
@@ -32,7 +32,7 @@ STEEL = 7.85
 HALF = P.rotor_span / 2
 TOP, BOTTOM = D["plate_top"], D["plate_top"] - D["plate_t"]
 BOLTS = [(sx * P.motor_pattern / 2 / math.sqrt(2), sy * P.motor_pattern / 2 / math.sqrt(2)) for sx in (-1, 1) for sy in (-1, 1)]
-FACE, SPIGOT, TIP = (D[k] - HALF for k in ("boss_face", "spigot_face", "tab_tip"))
+FACE, SPIGOT = (D[k] - HALF for k in ("boss_face", "spigot_face"))
 R = P.axle_d / 2
 AXLE = (P.JOINT["axle_end"] - HALF, D["grip_end"] - D["axle_gap"])
 SHAFT = K.SHAFT   # airframe/9: the arm goes on as a printed shaft through the bulkhead's bushing; no axle, grub screws or nuts
@@ -68,14 +68,13 @@ def ease(y, y0, y1):
 
 def arm_ends(y):
     """The streamlined arm's nose and tail heights at y."""
-    y0, y1, end = D["arm_under"]
-    return D["arm_nose"] * ease(y, *D["arm_rise"]), -D["arm_h"] + (end + D["arm_h"]) * ease(y, y0, y1)
+    return D["arm_top"] + (D["arm_seat"] - D["arm_top"]) * ease(y, *D["arm_drop"]), D["arm_low"]
 
 
 def section_half(x, y):
     """Half the arm's width at y, at the fraction x of its depth: a NACA four-digit section, its tail thickened to arm_tail."""
     x = np.clip(np.asarray(x, float), 0, 1)
-    w = D["arm_w"] + D["arm_flare"] * (1 - ease(y, *D["arm_flare_y"]))
+    w = D["arm_w"] + D["arm_flare"] * (1 - ease(y, *D["arm_flare_y"])) + D["arm_neck"] * ease(y, *D["arm_neck_y"][:2]) * (1 - ease(y, *D["arm_neck_y"][2:]))
     return 5 * w * (0.2969 * np.sqrt(x) - 0.1260 * x - 0.3516 * x ** 2 + 0.2843 * x ** 3 - 0.1015 * x ** 4) + x * D["arm_tail"] / 2
 
 
@@ -104,90 +103,102 @@ def loft(rings, name):
     return c + [cmd("solid.loft", sections=at, body_name=name)]
 
 
-def chan_h():
-    return 3 * 2 * D["wire_r"] + 2 * D["chan_gap"]
+def chan_half():
+    """Half the channel's section: along the row of three wires, and across it."""
+    return 3 * D["wire_r"] + D["chan_gap"], D["wire_r"] + D["chan_gap"]
 
 
-def way(d, n=6):
-    """The line at the depth d under the channel's top, as (y, z): level through the wall, round the bend, out above the seat."""
-    t, r = math.radians(D["chan_deg"]), D["chan_bend_r"]
-    zc, low = D["chan_top"] + r, r + chan_h()
-    yc = D["chan_exit"] - low * math.sin(t) - (TOP - zc + low * math.cos(t)) / math.tan(t)       # so that the low edge meets the seat at chan_exit
-    p = [(D["arm_root"] - 1, D["chan_top"] - d)] + [(yc + (r + d) * math.sin(a), zc - (r + d) * math.cos(a)) for a in np.linspace(0, t, n + 1)]
-    up = TOP + 1 - p[-1][1]
-    return [(float(y), float(z)) for y, z in p + [(p[-1][0] + up / math.tan(t), TOP + 1)]]
+def bend():
+    """The bend in which the wires turn down: its centre (y, z), and the slot's inner and outer radius round it."""
+    v, r = chan_half()[0], D["bend_r"]
+    return (D["chan_out"] + r + 2 * v, D["chan_z"] - v - r), (r, r + 2 * v)
 
 
-def wire_depths():
-    """The three wires' middles under the channel's top, one above the other, touching."""
-    return [D["chan_gap"] + D["wire_r"] * (2 * i + 1) for i in range(3)]
+def path(d0, d1, end, low):
+    """The outline, in y and z, of what follows the bend between the radii d0 and d1: from the motor's side (y `end`) along the arm, round, and down to z `low`."""
+    (yc, zc), q = bend()[0], np.radians(np.linspace(90, 180, 13))
+    arc = lambda d: [[float(yc + d * math.cos(a)), float(zc + d * math.sin(a))] for a in q]      # noqa: E731
+    return [[end, zc + d0], *arc(d0), [yc - d0, low], [yc - d1, low], *arc(d1)[::-1], [end, zc + d1]]
 
 
-def channel(**k):
-    """The channel's room: flat, as wide as one wire and its play."""
-    w = D["wire_r"] + D["chan_gap"]
-    return prism([list(p) for p in way(0) + way(chan_h())[::-1]], [-w, 0, 0], [0, 1, 0], [0, 0, 1], 2 * w, **k)
+def rect(u, v, corner=0.0, mid=0.0):
+    """A rectangle round (0, mid), its corners cut off."""
+    k = corner
+    p = [(-u, v - k), (-u + k, v), (u - k, v), (u, v - k), (u, -v + k), (u - k, -v), (-u + k, -v), (-u, -v + k)] if k else [(-u, v), (u, v), (u, -v), (-u, -v)]
+    return [(a, b + mid) for a, b in p]
 
 
-def channel_wall():
-    """The thinnest print beside the channel, mm: the arm's half width less the channel's, at both edges and the middle, inside the duct's wall."""
-    pts = [q for d in (0, chan_h() / 2, chan_h()) for a, b in zip(way(d), way(d)[1:]) for q in np.linspace(a, b, 20)]
-    return min(arm_half(y, z) for y, z in pts if y > D["arm_root"] and z < arm_ends(y)[0] - 2.5) - D["wire_r"] - D["chan_gap"]   # above that it opens through the nose
+def channel(*targets):
+    """The wires' slot, cut from `targets`: flat, as wide as one wire and its play. Nothing for the plain beam."""
+    if D["arm"] != "slim":
+        return []
+    u = chan_half()[1]
+    return prism(path(*bend()[1], D["chan_end"], -20.0), [-u, 0, 0], [0, 1, 0], [0, 0, 1], 2 * u, operation="cut", targets=list(targets))
 
 
-def slim(name="beam", plain=False):
-    """The streamlined arm, the shaft's taper into it, the motor's seat and three spokes. plain: only its outside, for the air."""
+def dense(ring, step=0.1):
+    """Points along a closed outline."""
+    p = np.array([*ring, ring[0]], float)
+    return np.concatenate([np.linspace(a, b, max(2, int(np.linalg.norm(b - a) / step))) for a, b in zip(p, p[1:])])
+
+
+def channel_walls():
+    """The thinnest print beside the slot: (at its sides in the arm, round its bend), mm. Where the slot is coming out through the
+    nose, on its way to the motor, only the print below counts."""
+    (v, u), y1 = chan_half(), D["arm_drop"][0]
+    side = []
+    for y in map(float, np.linspace(bend()[0][0], D["chan_end"], 120)):
+        low, high = D["chan_z"] - v, min(D["chan_z"] + v, arm_ends(y)[0] - 2.5) if y > y1 else D["chan_z"] + v
+        if high <= low:
+            break                       # it has come out
+        side.append(min(arm_half(y, z) for z in np.linspace(low, high, 9)) - u)
+    return float(min(side)), min(D["hood_cheek"], D["hood_roof"], D["chan_out"] - FACE)
+
+
+def slim(name="beam"):
+    """The streamlined arm, the shaft's taper into it, the motor's seat and three spokes, without the wires' channel."""
     join, cut = dict(operation="join", targets=[name]), dict(operation="cut", targets=[name])
-    (r0, r1), (u0, u1, _) = D["arm_rise"], D["arm_under"]
-    at = sorted({*np.linspace(*D["arm_flare_y"], 4), *np.linspace(r0, r1, 5), *np.linspace(u0, u1, 5)})      # five along the tail: with eight, Gmsh failed beside the screws
+    at = sorted({*np.linspace(*D["arm_flare_y"], 4), -35.0, -30.0, -27.5, *np.linspace(*D["arm_drop"], 6), -12.0, -6.0, 2.0, D["arm_end"]})      # close enough for a smooth loft to keep to its line: with ends far apart it swung up into the motor
     c = loft({float(y): arm_ring(float(y)) for y in at}, name)
+    c += [pin(D["arm_clear"], 0, 0, (TOP - 0.4, 30), **cut)]      # room for the motor; under the seat's top, or the CAD could not join them
     c += [cmd("solid.cone", base=[0, -55.0, 0], axis="Y", radius=P.JOINT["shaft_r"], top_radius=1.5, height=D["arm_cone"] + 55.0, **join),
-          pin(D["hub_r"], 0, 0, (BOTTOM, TOP), **join)]
-    y1, w, (gx, gy) = D["hump_y"][1], D["arm_w"] / 2, D["gusset"]
+          pin(D["hub_r"], 0, 0, (min(D["hub_low"], BOTTOM), TOP), **join)]      # the seat, thick down to the rim: in the motor's shadow
+    y1, w, (gx, gy) = D["hump_y"][1], D["arm_w"] / 2 - 0.4, D["gusset"]      # it starts inside the arm: level with its side, the two faces broke the mesh
     c += prism([[-w, y1 - gy], [w, y1 - gy], [w + gx, y1 + 4], [-w - gx, y1 + 4]], [0, 0, BOTTOM], [1, 0, 0], [0, 1, 0], TOP - BOTTOM, **join)
     c += spokes(join)
-    r, y0, z0 = D["arm_corner"], D["arm_root"], -D["arm_h"] - 0.3      # 0.3 lower, so that the round crosses the flat bottom: tangent to it, it left edges of no length that Gmsh could not mesh
-    arc = [[y0 + r - r * math.sin(a), z0 + r - r * math.cos(a)] for a in np.linspace(0, math.pi / 2, 7)]
-    c += prism(arc + [[y0 - 2, z0 + r], [y0 - 2, z0 - 2], [y0 + r, z0 - 2]], [-10, 0, 0], [0, 1, 0], [0, 0, 1], 20, **cut)
+    c += [box((-20, 20), (-60, 20), (-20, D["arm_low"]), **cut)]      # the shaft's taper and the seat stop at the rim too
     c += [pin(D["bolt_head_r"] + 0.15, x, y, (-60, BOTTOM), **cut) for x, y in BOLTS]      # the screws' heads and driver
-    return c if plain else c + channel(**cut)
-
-
-def spokes(join):
-    s, z, reach = D["spoke_w"] / 2, D["spoke_z"], 53.9  # ends inside the duct wall
-    return [box((-s, s), (D["hub_r"] - 1, reach), z, **join), box((D["hub_r"] - 1, reach), (-s, s), z, **join), box((-reach, 1 - D["hub_r"]), (-s, s), z, **join)]
-
-
-def arm(name="beam", plain=False):
-    return beam(name) if D["arm"] == "beam" else slim(name, plain)
-
-
-def wires():
-    """The three motor wires in their channel, 5 mm of each standing out of the wall. Square, as wide as the round wire: the channel is
-    flat, so they fit alike, and the CAD kernel took minutes to join a round wire from pieces."""
-    c, r = [], D["wire_r"] - 0.01      # so that they do not share a face
-    for i, d in enumerate(wire_depths() if D["arm"] == "slim" else ()):
-        a, b = way(d - r), way(d + r)
-        a[0], b[0] = (a[0][0] - 4, a[0][1]), (b[0][0] - 4, b[0][1])
-        c += prism([list(p) for p in a + b[::-1]], [-r, 0, 0], [0, 1, 0], [0, 0, 1], 2 * r, body_name=f"wire_{i}")
     return c
 
 
+def spokes(join):
+    s, z, reach = D["spoke_w"] / 2, D["spoke_z"], D["spoke_end"]
+    return [box((-s, s), (D["hub_r"] - 1, reach), z, **join), box((D["hub_r"] - 1, reach), (-s, s), z, **join), box((-reach, 1 - D["hub_r"]), (-s, s), z, **join)]
+
+
+def arm(name="beam"):
+    return beam(name) if D["arm"] == "beam" else slim(name)
+
+
+def wires():
+    """The three motor wires in their slot, 1 mm of each standing out under the shaft, as far as the motor's bell; from there they spread over
+    the seat. Square, as wide as the round wire: the slot is flat, so they fit alike, and the CAD kernel took minutes to join a round wire from pieces."""
+    r, d = D["wire_r"], bend()[1][0] + D["chan_gap"]
+    return [x for i in range(3 if D["arm"] == "slim" else 0)
+            for x in prism(path(d + 2 * r * i + 0.01, d + 2 * r * (i + 1) - 0.01, -P.motor_d / 2 - 0.5, -K.J["shaft_r"] - 1.0), [0.01 - r, 0, 0], [0, 1, 0], [0, 0, 1], 2 * r - 0.02, body_name=f"wire_{i}")]
+
+
 def boss(name="boss"):
-    """Outside the duct: the axle's boss, the spigot that bears on the outer bearing, and the stop's tab."""
-    join, t, (ri, ro) = dict(operation="join", targets=[name]), math.radians(K.J["tab_half_deg"]), D["tab_r"]
-    if SHAFT:   # the shaft from the horn to inside the duct wall, and the stop's tab hanging under the boss's end
-        c = [rod(K.J["shaft_r"], (SHAFT_END, -55.0), body_name=name)]   # ends 1.2 mm inside the duct wall: at -53.8 its end face lay on a wall surface, which Gmsh could not mesh below r 6.05
-        c.append(box((-D["tab_web_w"] / 2, D["tab_web_w"] / 2), (FACE, FACE + D["tab_web_t"]), (-ro + 0.1, 0), **join))
-        arc = [math.radians(-90) - t + 2 * t * i / 8 for i in range(9)]
-        ring = [[r * math.cos(a), r * math.sin(a)] for r, aa in ((ro, arc), (ri, arc[::-1])) for a in aa]
-        return c + prism(ring, [0, FACE + 1, 0], [1, 0, 0], [0, 0, 1], FACE + 1 - TIP, **join)
-    c = [rod(D["boss_r"], (FACE, -53.8), body_name=name), rod(D["spigot_r"], (SPIGOT, FACE + 1), **join),
-         box((-D["tab_web_w"] / 2, D["tab_web_w"] / 2), (FACE, FACE + D["tab_web_t"]), (-ro + 0.1, 0), **join)]
-    arc = [math.radians(-90) - t + 2 * t * i / 8 for i in range(9)]
-    ring = [[r * math.cos(a), r * math.sin(a)] for r, aa in ((ro, arc), (ri, arc[::-1])) for a in aa]
-    sweep = FACE + 1 - TIP
-    return c + prism(ring, [0, FACE + 1, 0], [1, 0, 0], [0, 0, 1], sweep, **join)
+    """Outside the duct: the shaft, from the horn to inside the duct's wall, and the hood over the slot in which the wires turn down."""
+    join, (_, (d0, d1)) = dict(operation="join", targets=[name]), bend()
+    c = [rod(K.J["shaft_r"], (SHAFT_END, -55.0), body_name=name)]   # ends 1.2 mm inside the duct wall: at -53.8 its end face lay on a wall surface, which Gmsh could not mesh below r 6.05
+    if D["arm"] != "slim":
+        return c
+    x, r = chan_half()[1] + D["hood_cheek"], d1 + D["hood_roof"]
+    (yc, zc) = bend()[0]
+    top = [[float(y), float(zc + math.sqrt(r * r - (y - yc) ** 2))] for y in np.linspace(D["hood_in"], FACE, 9)]      # the roof over the bend
+    foot = D["arm_low"]      # level with the rim: the shaft stands on it in the print, and without it the shaft's underside, 0.015 mm over the rim's plane, broke the mesh
+    return c + prism([[D["hood_in"], foot], *top, [FACE, foot]], [-x, 0, 0], [0, 1, 0], [0, 0, 1], 2 * x, **join)
 
 
 def holes(*targets):
@@ -204,7 +215,7 @@ def holes(*targets):
 
 def printed(name="pod"):
     """The part as printed, in one body."""
-    return (duct(name) + arm() + boss() + [cmd("solid.combine", target=name, tools=["beam", "boss"], operation="join")] + holes(name))
+    return (duct(name) + arm() + boss() + [cmd("solid.combine", target=name, tools=["beam", "boss"], operation="join")] + channel(name) + holes(name))
 
 
 def bought():
@@ -234,7 +245,7 @@ def masses():
 
 def assembly():
     """Bodies for the layout: the printed part split in three, the fasteners' mass on the beam."""
-    c = duct() + arm() + boss() + holes("beam", "boss", "shroud")
+    c = duct() + arm() + boss() + channel("beam", "boss", "shroud") + holes("beam", "boss", "shroud")
     c += [cmd("solid.cylinder", base=[0, 0, TOP], axis="Z", radius=P.motor_d / 2, height=30 - 7, body_name="motor_prop")]
     c += [x for x in bought() if "axle" in (x["params"].get("body_name"), *x["params"].get("targets", ()))]
     v, (m_print, m_steel, m_axle) = cad.volumes(c), masses()
@@ -248,13 +259,13 @@ def assembly():
 
 def air():
     """The bodies as the air meets them, for the airflow solve: the wires fill their channel, so both are left out."""
-    return (duct() + arm(plain=True) + boss() + holes("beam", "boss", "shroud")
+    return (duct() + arm() + boss() + holes("beam", "boss", "shroud")
             + [cmd("solid.cylinder", base=[0, 0, TOP], axis="Z", radius=P.motor_d / 2, height=30 - 7, body_name="motor_prop")])
 
 
 # ---------------------------------------------------------------- checks
 
-SWEPT = 64.0    # deg each way that the pod must turn freely: the servo's travel and some (R3)
+SWEPT = 65.0    # deg each way that the pod must turn freely: the servo's travel and 5 (R9)
 
 def joint():
     """What the pod turns against. For the shaft drive, the bulkhead's boss with its stop, as the body joint_block."""
@@ -296,10 +307,40 @@ def mounted():
             ("tighten the coupling on the axle, pod on, from below", [pin(1.25, c["clamp_x"], y(K.CLAMP_AXLE), (-far, -4.8))], ["pod"])]
 
 
-def slack():
-    """What each wire needs over its level length between the arm's end and the bulkhead at a stop, mm: their way out swings round the tilt axis."""
-    level = HALF + D["arm_root"] - K.J["bulkhead_out"]
-    return [math.hypot(level, 2 * (d - D["chan_top"]) * math.sin(math.radians(P.tilt_stop / 2))) - level for d in wire_depths()]
+def free_wires():
+    """The motor wires outside the pod, through the tilt (wire.py)."""
+    import wire
+    (yc, _), (d0, _) = bend()
+    (pitch, y, z), clip = D["loop_tie"], P.BULKHEAD["clip"]
+    front = P.wall_y + P.BULKHEAD["t"] + clip["esc"][1] + clip["gap"] + clip["lip_t"]      # the clip's lips over the ESC's front, CAD frame
+    wall = (front + D["wire_r"] - HALF, P.BULKHEAD["rail_z"][1] + clip["esc"][2] + 6)      # from a little over the clip down
+    return wire.loops([yc - d0 - D["chan_gap"] - D["wire_r"] * (2 * i + 1) for i in range(3)], K.J["shaft_r"], ([pitch * (i - 1) for i in range(3)], y - HALF, z), D["loop_l"], wall, round(SWEPT))
+
+
+def loop():
+    """What the free wires do: the sharpest bend at any tilt, how much they were stretched, how far they bow in over the duct's edge line, and their room to the duct, mm."""
+    import wire
+    edge, rim, found = 53.9, P.duct_z - P.duct_h / 2, free_wires()
+    every = [(a, i, *w) for a, ws in found.items() for i, w in ws.items()]
+    near = [rim - q[2] for a, _, p, _, _ in every for q in p[3:] @ wire.turn(a) if q[1] > -edge - 1.5]      # in the pod's own frame, under the duct; the first 8 mm leave the slot beside the rim
+    worst = min(every, key=lambda w: w[3])
+    lowest = P.BULKHEAD["rail_z"][1] + P.BULKHEAD["clip"]["esc"][2] + 6
+    nearest = min(q[1] for _, _, p, _, _ in every for q in p if q[2] < lowest) + HALF - D["wire_r"]
+    return {"loop_length_mm": D["loop_l"], "loop_frame_y_mm": float(nearest), "loop_reach_x_mm": float(max(abs(p[:, 0]).max() for _, _, p, _, _ in every)),
+            "loop_bend_r_mm": worst[3], "loop_worst": {"tilt_deg": worst[0], "wire": worst[1]}, "loop_stretch": max(w[4] for w in every),
+            "loop_past_edge_mm": max(0.0, max(p[:, 1].max() for a, _, p, _, _ in every if a == 0) + edge), "loop_to_duct_mm": float(min(near, default=99.0))}
+
+
+def below_rim():
+    """How far any of the print, the shaft included, reaches below the duct's rim, mm: from the drawn part's box."""
+    import exploded
+    return P.duct_z - P.duct_h / 2 - exploded.boxes(printed())["pod"][0][2]
+
+
+def blade_gap():
+    """From the arm's highest point to the band the blades sweep, along the rotor's axis, mm: from the drawn arm's box."""
+    import exploded
+    return D["prop_z"][0] - exploded.boxes(arm())["beam"][1][2]
 
 
 def check(out):
@@ -313,20 +354,16 @@ def check(out):
         for a in [s * x for s in (-1, 1) for x in (*range(0, int(P.servo_travel), 15), P.servo_travel, SWEPT)]:
             h = m.overlaps("pod", printed(), a, fixed)
             sweep.append({"tilt_deg": a, "overlap_mm3": cad.total(h), "with": sorted({x for i in h for x in (i["a"], i["b"])} - {"pod"})})
-        stops = {w: cad.first_contact(lambda a: cad.total(m.overlaps("boss", boss(), sign * a, ["joint_block"])), SWEPT - 14, SWEPT + 16)  # noqa: B023
-                 for w, sign in (("plus", 1), ("minus", -1))}
-        # the pod goes onto the joint along the axis: its tab, spigot and axle, swept outboard from where they end
-        on = (boss("slide") + ([] if SHAFT else [rod(D["spigot_r"], (SPIGOT, SPIGOT + 40), operation="join", targets=["slide"])])
-              + prism([[x, z] for x, z in ((-2.33, -D["tab_r"][1]), (2.33, -D["tab_r"][1]), (1.65, -D["tab_r"][0]), (-1.65, -D["tab_r"][0]))],
-                      [0, TIP + 40, 0], [1, 0, 0], [0, 0, 1], 40, operation="join", targets=["slide"]))
+        # the shaft goes into the joint's bearings along the axis, the hood swept outboard from where it ends
+        hood = chan_half()[1] + D["hood_cheek"]
+        on = boss("slide") + [box((-hood, hood), (FACE, FACE + 40), (0, bend()[0][1] + bend()[1][1] + D["hood_roof"]), operation="join", targets=["slide"])]
         h = m.overlaps("slide", on, 0, fixed)
-        st.append({"step": "slide the pod's boss over the joint's nose", "overlap_mm3": cad.total(h), "hits": sorted({x for i in h for x in (i["a"], i["b"])} - {"slide"})})
+        st.append({"step": "slide the pod's shaft into the joint", "overlap_mm3": cad.total(h), "hits": sorted({x for i in h for x in (i["a"], i["b"])} - {"slide"})})
     st += cad.access(every, mounted())
     d = dict(printed_volume_mm3=v["pod"], printed_mass_g=m_print, fasteners_g=m_steel, axle_g=m_axle, axle_length_mm=0.0 if SHAFT else AXLE[1] - AXLE[0],
              spin_gap_min_mm=min(spin.values()), spin_gaps=spin, fit_overlap_mm3=cad.total(fit), fit_overlaps=[[i["a"], i["b"], i["volume_mm3"]] for i in fit],
-             stops_deg=stops, stop_min_deg=min(stops.values()), stop_max_deg=max(stops.values()),
-             **({"bore_wall_min_mm": channel_wall(), "bore_below_tab_mm": -D["tab_r"][1] - D["chan_top"], "wire_slack_mm": slack(),
-                 "arm_below_duct_mm": P.duct_z - P.duct_h / 2 + D["arm_h"]} if D["arm"] == "slim" else {}),
+             **({"bore_wall_min_mm": channel_walls()[0], "root_wall_min_mm": channel_walls()[1], **loop(),
+                 "arm_below_duct_mm": below_rim(), "blade_gap_mm": blade_gap()} if D["arm"] == "slim" else {}),
              sweep_overlap_mm3=max(s["overlap_mm3"] for s in sweep), sweep=sweep, blocked_steps=cad.blocked(st), steps=st)
     evidence.write(out, "CAD/bicopter/tilt-pod/pod.py check", **d)
     cad.report(d, st, hide=["sweep"])
@@ -339,21 +376,26 @@ def figures(folder):
     """The pod alone, as it is held: the printed part, then with what it carries (motor, ESC; the propeller left out so the hub
     shows), whole and cut along the axle. The tilt joint is a sibling part: the pod on it is the whole craft's picture."""
     held = printed() + [c for c in bought() if c["params"].get("body_name") != "prop"]
-    lofted = [s["sketch"] for c in held if c["command"] == "solid.loft" for s in c["params"]["sections"]]
-    clean = [cmd("browser.visibility", visible=False, items=lofted)] if lofted else []   # or the arm's outlines are drawn over it, and stay behind when it moves
-    held = held + clean
+
+    def clean(cmds):   # without this the lofts' outlines are drawn over them, and stay behind when they move
+        lofted = [s["sketch"] for c in cmds if c["command"] == "solid.loft" for s in c["params"]["sections"]]
+        return cmds + ([cmd("browser.visibility", visible=False, items=lofted)] if lofted else [])
+    held = clean(held)
     tool = "CAD/bicopter/tilt-pod/pod.py figures"
-    cad.figure(f"{folder}/print.png", printed() + clean, tool=tool)
+    cad.figure(f"{folder}/print.png", clean(printed()), tool=tool)
     cad.figure(f"{folder}/pod.png", held, tool=tool)
     over = [[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0]]   # turned upside down, to look at the arm from below
     cad.figure(f"{folder}/pod_below.png", held + [cmd("solid.move", bodies=cad.names(held), matrix=over)], tool=tool)
     for name, view in (("arm_side", "right"), ("arm_end", "back"), ("top", "top"), ("bottom", "bottom")):   # square on
         cad.figure(f"{folder}/pod_{name}.png", held, view, tool=tool)
-    y = (D["arm_root"] + D["arm_cone"]) / 2 + 18   # across the arm, inside the duct
+    import wire
+    wire.figure(f"{folder}/wire_loop.png", free_wires(), 53.9, P.duct_z - P.duct_h / 2, K.J["shaft_r"], tool)
+    evidence.write(f"{folder}/wire_loop.png.json", tool, length_mm=D["loop_l"])
+    y = -33.0   # across the arm, inside the duct
     cad.figure(f"{folder}/pod_across.png", held, "back", keep=((-1000, 1000), (-1000, y), (-1000, 1000)), tool=tool)
     cad.figure(f"{folder}/pod_section.png", held, "right", keep=((-1000, 0), (-1000, 1000), (-1000, 1000)), tool=tool)
     import exploded   # up the motor axis: the printed pod stays, the motor with its bolts and the propeller rise out of the duct
-    parts = printed() + bought() + clean
+    parts = clean(printed() + bought())
     have = set(exploded.boxes(parts))
     exploded.view(f"{folder}/pod_exploded.png", parts, [("pod (printed)", ["pod"], None),
                   ("motor", ["motor_base", "bell"] + [b for b in have if b.startswith("bolt_")], "+z"),

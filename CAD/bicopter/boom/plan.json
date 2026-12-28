@@ -54,9 +54,9 @@
    ]
   },
   {
-   "name": "thrust of 34 N",
+   "name": "thrust of 38 N",
    "set": {
-    "FLIGHT.max_thrust_N": "34.0"
+    "FLIGHT.max_thrust_N": "38.0"
    },
    "must_fail": [
     "B4"

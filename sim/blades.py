@@ -151,7 +151,7 @@ def flow_history(case, a, R, film):
     foil = a.rotor == "foil"
     c = M.cell_centre[:, :2]
     at = np.stack([np.full(41, -a.probe / 1000), np.linspace(-1.7 * w, 1.7 * w, 41)], 1)
-    still = np.nonzero(c[:, 0] > -a.gap / 1000 + R.get("half_deep_m", 0) + slide.CLEAR)[0] if foil else np.arange(len(c))
+    still = np.nonzero(c[:, 0] > -a.gap / 1000 + R.get("half_deep_m", 0) + clear(a, R))[0] if foil else np.arange(len(c))
     near = still[cKDTree(c[still]).query(at)[1]]
     t_, U_, F_, shots = [], [], [], []
     if foil:
@@ -163,7 +163,7 @@ def flow_history(case, a, R, film):
         row = np.setdiff1d(np.arange(len(c)), still)
         gx, gy = np.meshgrid(np.arange(VIEW[0] - 1, VIEW[1] + 1, 0.06) * w, np.arange(VIEW[2] - 1, VIEW[3] + 1, 0.06) * w)
         grid = np.stack([gx.ravel(), gy.ravel()], 1)
-        moves = grid[:, 0] < -a.gap / 1000 + R["half_deep_m"] + slide.CLEAR
+        moves = grid[:, 0] < -a.gap / 1000 + R["half_deep_m"] + clear(a, R)
         fixed = still[cKDTree(c[still]).query(grid[~moves])[1]]
         back = np.concatenate([c[row] + [0, k * H] for k in (-1, 0, 1)])
         tree = cKDTree(back)
@@ -219,14 +219,20 @@ def arm_outline(a):
     return [(x / 1000, y / 1000) for x, y in p - [p[:, 0].min() + a.nose, 0]]
 
 
+def clear(a, R):
+    """From the blades to the line on which the meshes meet, m: slide.CLEAR, or half the room when the strut is closer than 5 mm to the blades."""
+    room = (a.gap - (a.nose if a.section == "foil" else a.depth / 2)) / 1000 - R.get("half_deep_m", 0)
+    return slide.CLEAR if room >= slide.CLEAR + 0.002 else room / 2
+
+
 def solve_foil(case, a, R):
     w, H = a.width / 1000, SPACINGS * R["spacing_m"]
     slim = a.section == "foil"
     strut = arm_outline(a) if slim else [(x / 1000, y / 1000) for x, y in shed.section(a.section, a.width, a.depth, a.round)]
     blade = slide.outline(a.chord, a.blade_thick, a.camber, a.blade_angle, a.blade_cell) / 1000
     R["half_deep_m"] = float(blade[:, 0].max())
-    meet = -a.gap / 1000 + R["half_deep_m"] + slide.CLEAR
-    if meet > min(x for x, _ in strut) - 0.002:
+    meet = -a.gap / 1000 + R["half_deep_m"] + clear(a, R)
+    if meet > min(x for x, _ in strut) - 0.0012:
         raise ValueError("no room between the blades and the strut")
     shutil.rmtree(case, ignore_errors=True)
     case.mkdir(parents=True)

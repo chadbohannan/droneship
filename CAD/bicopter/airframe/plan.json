@@ -45,19 +45,6 @@
    ]
   },
   {
-   "name": "stops 4° early",
-   "set": {
-    "tilt_stop": "61.0"
-   },
-   "must_fail": [
-    "P4",
-    "P5"
-   ],
-   "steps": [
-    "pod.py check"
-   ]
-  },
-  {
    "name": "motor bolt holes 0.05 mm into the M3 bolts",
    "set": {
     "POD.bolt_hole_r": "1.45"
@@ -70,9 +57,9 @@
    ]
   },
   {
-   "name": "the arm's nose 1 mm higher, above the motor's seat",
+   "name": "the arm's nose 2.5 mm higher, into the motor's bell",
    "set": {
-    "POD.arm_nose": "4.6"
+    "POD.arm_seat": "6.4"
    },
    "must_fail": [
     "P6"
@@ -95,9 +82,9 @@
    ]
   },
   {
-   "name": "thrust of 17.5 N",
+   "name": "thrust of 18.2 N",
    "set": {
-    "FLIGHT.max_thrust_N": "17.5"
+    "FLIGHT.max_thrust_N": "18.2"
    },
    "must_fail": [
     "P7"
@@ -107,9 +94,9 @@
    ]
   },
   {
-   "name": "thrust of 26 N",
+   "name": "thrust of 30 N",
    "set": {
-    "FLIGHT.max_thrust_N": "26.0"
+    "FLIGHT.max_thrust_N": "30.0"
    },
    "must_fail": [
     "P8"
@@ -452,6 +439,55 @@
    "steps": [
     "joint.py check"
    ]
+  },
+  {
+   "name": "the arm's tail 0.2 mm lower, under the duct's rim",
+   "set": {
+    "POD.arm_low": "-6.2"
+   },
+   "must_fail": [
+    "P12"
+   ],
+   "steps": [
+    "tilt-pod/pod.py$",
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "the hood over the wires' bend 1.4 mm longer, 0.8 mm into the joint",
+   "set": {
+    "POD.boss_face": "48.2", "POD.hood_roof": "2.8"
+   },
+   "must_fail": [
+    "P5"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "the slot's outer edge 0.1 mm nearer the hood's end",
+   "set": {
+    "POD.chan_out": "-60.75"
+   },
+   "must_fail": [
+    "P16"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "free wires 4 mm shorter",
+   "set": {
+    "POD.loop_l": "53.0"
+   },
+   "must_fail": [
+    "P17"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
   }
  ],
  "views": [
@@ -459,6 +495,21 @@
    "path": "results/fig_airframe/airframe_exploded.png",
    "caption": "The craft exploded, one label per part of the assembly: pods and joints out along the tilt axis, the tray up, the battery rail and gear down",
    "section": "The craft exploded"
+  },
+  {
+   "path": "results/fig_airframe/wire_way_side.png",
+   "caption": "The motor wires' way, from the side, level: down out of the tilt shaft, past the ESC in its clip, to a tie on the rail below. The duct is cut away",
+   "section": "The motor wires"
+  },
+  {
+   "path": "results/fig_airframe/wire_way_front.png",
+   "caption": "The same from outboard, the duct left out",
+   "section": "The motor wires"
+  },
+  {
+   "path": "results/fig_airframe/wire_loop.png",
+   "caption": "The three free wires worked out as springy rods, level and at both ends of the 65° sweep",
+   "section": "The motor wires"
   }
  ]
 }

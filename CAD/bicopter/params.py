@@ -16,7 +16,7 @@ reach = 11.5
 servo_in = 10.0
 POD_BOSS_TO_AXIS = 58.6     # the pod's boss face to its rotor axis, fixed by the pod's beam and duct
 rotor_span = 2 * (wall_y + 3.0 + reach + POD_BOSS_TO_AXIS)   # R1
-tilt_max, tilt_range, tilt_stop = 40.0, 60.0, 65.0  # deg: commanded without the balloon; hardware, which balloon flight uses in full; stops (R2, R3)
+tilt_max, tilt_range = 40.0, 60.0  # deg: commanded without the balloon; hardware, which balloon flight uses in full (R2, R3). No mechanical stops (owner, 2026-12-27)
 servo_travel = 60.0         # deg each way at 1000-2000 us: KST X08H Plus / X08 Plus, provisional (wiki, Bicopter Airframe: Tilt Servo)
 servo_v = 8.2               # V, BEC setting; the servo's maximum is 8.4, and its speed at 7.4 is too low
 tilt_sweep = (-65.0, -60.0, -45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0, 60.0, 65.0)  # V3; every 15°, as gear/5 showed a body can sit in the downwash between 0° and 45° only
@@ -66,7 +66,7 @@ PRINT = {"density_g_cm3": 1.10, "E_MPa": 1950.0, "poisson": 0.35, "break_along_M
 # How each printed part lies on the bed (prints.py): the script that builds it alone, its body, the side down in that
 # script's frame, and how many are printed. The parts' own notes give the layer direction; where they leave the side open
 # (pod, bay floor, web) the side with less overhang was taken (2026-12-18)
-PRINTS = {"pod": ("tilt-pod/print.json", "pod", (0, 0, 1), 2),               # standing on the duct's axis
+PRINTS = {"pod": ("tilt-pod/print.json", "pod", (0, 0, -1), 2),              # standing on the duct's rim, lip up (owner, 2026-12-27)
           "bulkhead": ("boom/print.json", "bulkhead_r", (0, 0, -1), 2),      # laid flat; the left one is its mirror
           "joint block": ("tilt-joint/block.json", "joint_block", (0, 0, -1), 2),  # nose down
           "tray": ("tray/tray.json", "tray", (0, 0, -1), 1),                 # floor down
@@ -86,7 +86,7 @@ JOINT = {
     "bulkhead_out": wall_y + 3.0, "plate_t": 5.0, "plate_x": (-24.5, 15.0), "plate_z": 14.0,
     "bolt_x": (11.0, -20.5), "bolt_z": 10.5, "bolt_hole_r": 1.4,  # M2.5
     "barrel_r": 9.0, "cavity_r": 7.0, "ear_relief_r": 6.55, "skirt_r": 12.0, "skirt_h": 8.0, "nose_r": 8.0,
-    "nose_thin_r": 6.0, "stop_l": 3.0, "tab_half_deg": 15.0,
+    "nose_thin_r": 6.0, "stop_l": 3.0, "tab_half_deg": 15.0, "stop_deg": 65.0,   # the last three: the stop of the old axle drive's block
     "ear_fore": (6.3, 11.0), "ear_aft": (-22.3, -17.6), "ear_z": 4.4, "screw_pilot_r": 0.55, "screw_depth": 5.2,  # M1.4
     "clamp_window": 5.5, "collar_hole_r": 1.5, "window_gap": 0.3, "window_coupling_gap": 0.65,
     # variants (tilt-joint/6): "ball" bearings with a collar, or "plain": the axle turns in the printed block, the pod's boss and the
@@ -110,31 +110,37 @@ JOINT = {
 
 # Tilt pod (tilt-pod/pod.py), right side, in the pod's frame: the origin on the tilt axis under the rotor, y outboard
 POD = {
-    "plate_top": 4.0, "plate_t": 3.5, "hub_r": 11.2, "hub_hole_r": 5.1,   # motor seat; its top puts the blades in the duct's band
+    "plate_top": 1.0, "plate_t": 3.5, "hub_r": 11.2, "hub_hole_r": 5.1,   # motor seat; its top puts the blades in the duct's band
     "bolt_hole_r": 1.6, "bolt_head_r": 2.85, "bolt_head_h": 1.65, "bolt_l": 8.0,   # M3 x 8 button heads, from below
     "wall": 0.8,                                           # duct wall, thinned from outside v3's airflow surface; two print lines
-    # tilt-pod/10: the arm from the duct's wall to the seat is a streamlined strut (chosen by tilt-pod/9's trials; wiki: duct-arm), with the
-    # three motor wires in bores inside it. "beam": the 7 x 8 mm beam up to tilt-pod/8
-    "arm": "slim", "arm_w": 6.5, "arm_tail": 0.8,                     # streamlined across the jet: its width and its blunt tail
-    "arm_h": 26.0,                                                    # its tail's height under the tilt axis: tilt-pod/10 had 32, too deep for the owner (2026-12-24)
-    "arm_root": -54.0, "arm_cone": -43.0,                             # its end outside the wall; where the shaft's taper has gone into it, y
-    "arm_nose": 3.6, "arm_rise": (-40.0, -26.0),                      # its nose climbs smoothly by this much to the seat, over this y (level with its top, 4.0, the CAD could not join them)
-    "arm_under": (-24.0, 11.0, -5.0),                                 # its tail curves up from the first y to the second, and ends at this z
-    "arm_flare": 4.0, "arm_flare_y": (-54.0, -40.0),                  # how much wider it is at the duct's wall, where a knock on it breaks it, and the y over which that fades
-    "arm_corner": 7.0,                                                # radius of its low outer corner, the part a knock finds first
-    "wire_r": 1.15, "chan_gap": 0.25,                                 # 18 AWG over its insulation (estimates.json, motor-wire), and the channel's play
-    "chan_top": -10.1, "chan_bend_r": 5.0, "chan_deg": 60.0, "chan_exit": -10.9,   # the one flat channel for all three: its top at the wall, below the stop's tab; its bend's inner radius; its rise; its edge nearest the motor at the seat, y
+    # the arm from the duct's wall to the seat is a streamlined strut with the three motor wires inside it (wiki: duct-arm). "beam": the 7 x 8 mm
+    # beam up to tilt-pod/8. tilt-pod/12: it lies between the duct's rim and the blades, none of it below the rim (owner, 2026-12-27)
+    "arm": "slim", "arm_w": 5.4, "arm_tail": 0.8,                     # streamlined across the jet: its width and its blunt tail
+    "arm_low": -6.0, "arm_top": 13.0,                                 # its tail, at the duct's rim, and its nose, under the blades: heights over the tilt axis
+    "arm_end": 9.5,                                                   # its far end, inside the seat: at 11 it grazed the seat's round edge and Gmsh failed
+    "arm_seat": 3.9, "arm_drop": (-25.0, -15.5), "arm_clear": 10.9,   # its nose comes down to this under the motor's bell, over this y, and goes on to the motor's base, with this radius left free for it
+    "arm_root": -53.6, "arm_cone": -43.0,                             # its end, in the duct's wall; where the shaft's taper has gone into it, y
+    "arm_flare": 0.0, "arm_flare_y": (-53.6, -40.0),                  # tilt-pod/13: none, not needed. How much wider it is at the duct's wall, and the y over which that fades
+    "hub_low": -6.2,                                                  # the seat's underside, trimmed at arm_low; the screws' heads lie in pockets
+    "arm_neck": 3.0, "arm_neck_y": (-27.0, -19.0, -11.0, -5.0),       # and at the motor's end, in slow air, where the wires' channel opens: they lie between two cheeks
+    "wire_r": 1.15, "chan_gap": 0.25, "chan_skin": 0.85,              # 18 AWG over its insulation (estimates.json, motor-wire), the channel's play, and the thinnest print beside it
+    # tilt-pod/13 (owner's idea, 2026-12-27): the wires lie one above another in the arm round chan_z, turn down in that plane outside the
+    # duct's wall, and leave under the shaft towards the ESC. bend_r: the slot's inner edge; chan_out: its outer edge, y; chan_end: at the motor, y
+    "chan_z": 5.2, "bend_r": 3.5, "chan_out": -60.65, "chan_end": -10.0,
+    # the hood over the bend, on the shaft between the duct's wall and the joint's boss: the print beside the wires and over them
+    "hood_in": -53.2, "hood_cheek": 1.6, "hood_roof": 1.2,
+    "loop_l": 57.0, "loop_tie": (2.4, wall_y + 12.5, -51.0),            # each wire's free length from the slot to a tie on the rail under the ESC: the pitch of the wires there (x), y in the CAD frame, z
     "beam_h": 8.0, "beam_w": 7.0,                          # the beam: grips the axle and runs to the motor seat
-    "hump_z": 7.0, "hump_y": (-37.0, -11.5),               # the beam's top past the axle, below the motor's bell
+    "hump_z": 4.2, "hump_y": (-37.0, -11.5),               # the beam's top past the axle, below the motor's bell
     "gusset": (4.0, 8.0),                                  # flare each side where the beam meets the seat: across, along
     "keel_w": 5.0, "keel_end": 11.0,                       # the beam goes on under the seat, between the screw heads
-    "grip_end": -33.0, "axle_gap": 0.5, "boss_r": 4.5, "boss_face": wall_y + 3.0 + reach, "spigot_r": 2.9, "spigot_face": wall_y + 2.65 + reach,  # faces in the CAD frame
-    "tab_tip": wall_y + reach - 0.4, "tab_r": (6.4, 9.0), "tab_web_t": 3.0, "tab_web_w": 6.0,      # the stop, hanging under the joint's nose
+    "grip_end": -33.0, "axle_gap": 0.5, "boss_r": 4.5, "boss_face": wall_y + 3.0 + 8.0 + 0.6,   # the hood ends 0.6 mm off the joint's boss (JOINT boss_out)
+    "spigot_r": 2.9, "spigot_face": wall_y + 2.65 + reach,  # faces in the CAD frame
     "grub_y": (-49.0, -41.0), "flat": 0.5, "nut": (5.5, 1.8), "nut_slot": (5.7, 2.0), "nut_skin": 0.8, "grub_floor": 2.5,  # M3 x 5 grubs, DIN 562 nuts
     "grub_boss_w": 9.0, "grub_boss_y": (-53.0, -37.0),
-    "spoke_w": 1.2, "spoke_z": (-1.0, 4.0),                # at fore, aft and outboard
-    "esc": (5.0, 30.0, 10.0), "esc_y": 31.0, "esc_top": 4.5,   # on edge against the outboard spoke, tied on. Size and 8 g estimated
-    "prop_r": 50.5, "prop_z": (21.0, 27.0), "bell_z": (8.0, 21.0), "base_r": 10.5,   # CAD/models/stealth_2207_2450kV.scad on the seat
+    "spoke_w": 1.2, "spoke_z": (-6.0, -1.0), "spoke_end": 54.05,   # at fore, aft and outboard; on the print's bed. The end is inside the duct's leaning wall: 53.9 to 54.7 at the rim, 53.4 to 54.2 at the spokes' top
+    "esc": (5.0, 30.0, 10.0), "esc_y": 31.0, "esc_top": 1.5,   # on edge against the outboard spoke, tied on. Size and 8 g estimated
+    "prop_r": 50.5, "prop_z": (18.0, 24.0), "bell_z": (5.0, 18.0), "base_r": 10.5,   # CAD/models/stealth_2207_2450kV.scad on the seat
 }
 
 # Bulkhead (boom/bulkhead.py), right side, in the CAD frame: one print, flat. Above z = low_top it is a solid plate round the joint;
@@ -211,9 +217,9 @@ GEAR = {
 
 # v3 duct (CAD/quad/ducted-motor-mount/gen_ducted_mount.V3)
 duct_h = 41.0
-# the duct's mid-height above the tilt axis: the axle runs at the motor beam's height (wiki, Bicopter Airframe: Choices), because at
-# the duct's mid-height it could only end under the blades
-duct_z = 17.5
+# the duct's mid-height above the tilt axis. The duct's rim is then 6 mm under the axis, level with the underside of the 12 mm shaft: nothing of the pod
+# is below the rim, and the pod prints standing on it (owner, 2026-12-27). It was 17.5 up to airframe/14, set by an older arm. Heights in POD go with it
+duct_z = 14.5
 mass_limit = 610.0              # R0 (owner, 2026-12-24: 610 g before wiring; held here with the wiring counted)
 com_below_axis = (30.0, 50.0)   # R7
 
@@ -230,7 +236,7 @@ com_below_axis = (30.0, 50.0)   # R7
 STANDINS = {
     # No carbon or metal in the structure (R13). A glass-fibre tube ties the bulkheads' tops, and the enclosure is structural.
     # Axles and bearings stay steel.
-    "tilt-pod": {"motor_prop": (38.5, [0, 0, 15.5], None),  # duct (DUCT_MASS) added by the generator
+    "tilt-pod": {"motor_prop": (38.5, [0, 0, 12.5], None),  # duct (DUCT_MASS) added by the generator
                  # tilt-pod/pod.py's beam, seat, spokes and boss (5.5 cm³) with 4.1 g of M3 screws and nuts; a box round the beam
                  "beam": (5.5 * PRINT["density_g_cm3"] + 4.1, [0, -28, 0], [7, 62, 11]),
                  "axle": (4.9, [0, -59.25, 0], None)},  # 4 mm steel, 51.5 mm: from the beam through both bearings into the coupling

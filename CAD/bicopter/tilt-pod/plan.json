@@ -9,7 +9,8 @@
   "python3 CAD/bicopter/tilt-pod/strength.py {iter}/results/strength.json --figures {iter}/results/fig",
   "python3 sim/bicopter/pod_foam.py {iter}/results/pod_flow.json",
   "python3 sim/bicopter/pod_foam.py figures {iter}/results/fig",
-  "python3 CAD/bicopter/tilt-pod/printing.py {iter}/results/printing.json --figures {iter}/results/fig"
+  "python3 CAD/bicopter/tilt-pod/printing.py {iter}/results/printing.json --figures {iter}/results/fig",
+  "python3 sim/arm_trial.py {iter}/results/trial"
  ],
  "faults": [
   {
@@ -19,19 +20,6 @@
    },
    "must_fail": [
     "P1"
-   ],
-   "steps": [
-    "pod.py check"
-   ]
-  },
-  {
-   "name": "stops 4° early",
-   "set": {
-    "tilt_stop": "61.0"
-   },
-   "must_fail": [
-    "P4",
-    "P5"
    ],
    "steps": [
     "pod.py check"
@@ -62,9 +50,9 @@
    ]
   },
   {
-   "name": "thrust of 17.5 N",
+   "name": "thrust of 18.2 N",
    "set": {
-    "FLIGHT.max_thrust_N": "17.5"
+    "FLIGHT.max_thrust_N": "18.2"
    },
    "must_fail": [
     "P7"
@@ -74,9 +62,9 @@
    ]
   },
   {
-   "name": "thrust of 26 N",
+   "name": "thrust of 30 N",
    "set": {
-    "FLIGHT.max_thrust_N": "26.0"
+    "FLIGHT.max_thrust_N": "30.0"
    },
    "must_fail": [
     "P8"
@@ -125,24 +113,84 @@
    ]
   },
   {
-   "name": "channel 1 mm higher",
+   "name": "the arm's nose 2.5 mm higher, into the motor's bell",
    "set": {
-    "POD.chan_top": "-9.1"
+    "POD.arm_seat": "6.4"
    },
    "must_fail": [
-    "P11"
+    "P6"
    ],
    "steps": [
     "pod.py check"
    ]
   },
   {
-   "name": "the arm's nose 1 mm higher, above the motor's seat",
+   "name": "the arm's tail 0.2 mm lower",
    "set": {
-    "POD.arm_nose": "4.6"
+    "POD.arm_low": "-6.2"
    },
    "must_fail": [
-    "P6"
+    "P12"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "the arm's nose 1.3 mm higher, towards the blades",
+   "set": {
+    "POD.arm_top": "14.3"
+   },
+   "must_fail": [
+    "P13"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "the hood over the wires' bend 1.4 mm longer, 0.8 mm into the joint",
+   "set": {
+    "POD.boss_face": "48.2", "POD.hood_roof": "2.8"
+   },
+   "must_fail": [
+    "P5"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "the slot's outer edge 0.1 mm nearer the hood's end",
+   "set": {
+    "POD.chan_out": "-60.75"
+   },
+   "must_fail": [
+    "P16"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "free wires 4 mm shorter",
+   "set": {
+    "POD.loop_l": "53.0"
+   },
+   "must_fail": [
+    "P17"
+   ],
+   "steps": [
+    "pod.py check"
+   ]
+  },
+  {
+   "name": "free wires 9 mm shorter: too short for the tilt",
+   "set": {
+    "POD.loop_l": "48.0"
+   },
+   "must_fail": [
+    "P18"
    ],
    "steps": [
     "pod.py check"
@@ -180,13 +228,18 @@
   },
   {
    "path": "results/fig/pod_section.png",
-   "caption": "Cut along the arm: one flat channel takes the three motor wires",
+   "caption": "Cut along the arm: the three motor wires run one above another from the motor, turn down outside the duct's wall and leave under the tilt shaft",
    "section": "The pod from every side"
   },
   {
    "path": "results/fig/pod_across.png",
    "caption": "Cut across the arm, inside the duct: its streamlined shape and the channel",
    "section": "The pod from every side"
+  },
+  {
+   "path": "results/fig/wire_loop.png",
+   "caption": "The three free wires from the shaft to a tie under the ESC, worked out as springy rods: level and at both ends of the 65° sweep",
+   "section": "The wires as the pod tilts"
   },
   {
    "path": "results/fig/pod_exploded.png",
@@ -239,8 +292,13 @@
    "section": "Airflow in hover"
   },
   {
+   "path": "results/trial/fig/blades.gif",
+   "caption": "Air behind the moving blades, on the slice 40 mm from the rotor's axis, slowed down",
+   "section": "Behind the moving blades"
+  },
+  {
    "path": "results/fig/print_support.png",
-   "caption": "Looking straight up from the bed with the lip down: coloured where the print needs support, by the support's height",
+   "caption": "Looking straight up from the bed, the pod standing on the duct's rim with the lip up: coloured where the print needs support, by the support's height",
    "section": "Printing"
   }
  ]

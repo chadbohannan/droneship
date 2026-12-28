@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How the pod prints (report/printable.py): lip down, as params.PRINTS lays it, and the other way up for comparison.
+"""How the pod prints (report/printable.py): on the duct's rim, lip up, as params.PRINTS lays it, and the other way up for comparison.
 
   printing.py OUT [--figures DIR]
 
@@ -64,7 +64,7 @@ def main():
     tri = R.mesh(pod.printed(), "pod")
     with ProcessPoolExecutor(2) as pool:
         down, up = pool.map(one_way, (tri, tri), ((0, 0, 1), (0, 0, -1)))
-    d, kept = {"lip_down": down[0], "lip_up": up[0]}, down[1]
+    d, kept = {"lip_down": down[0], "lip_up": up[0]}, up[1]
     evidence.write(a.out, "CAD/bicopter/tilt-pod/printing.py", support_fill=FILL, **d)
     print({k: (v["overhang_mm2"], v["support_g"], v["support_tallest_mm"], v["wall_min_mm"]) for k, v in d.items() if isinstance(v, dict)})
     if a.figures:
@@ -72,11 +72,11 @@ def main():
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         Path(a.figures).mkdir(parents=True, exist_ok=True)
-        t = R.turn(tri, (0, 0, 1)).mean(1)
+        t = R.turn(tri, (0, 0, -1)).mean(1)
         fig, ax = plt.subplots(figsize=(7.4, 7), dpi=130, layout="constrained")
         ax.plot(*t[::2, :2].T, ",", color="0.8")
         im = ax.scatter(kept[:, 0], kept[:, 1], c=kept[:, 2], s=2.2, marker="s", cmap="plasma_r", vmin=0, vmax=40, lw=0)
-        ax.set(aspect="equal", xlabel="mm", ylabel="mm", title="Looking straight up from the bed, lip down: coloured where support is needed")
+        ax.set(aspect="equal", xlabel="mm", ylabel="mm", title="Looking straight up from the bed, lip up: coloured where support is needed")
         fig.colorbar(im, ax=ax, label="height of the support under it, mm", shrink=0.8)
         fig.savefig(f"{a.figures}/print_support.png")
         evidence.write(f"{a.figures}/print_support.png.json", "CAD/bicopter/tilt-pod/printing.py")

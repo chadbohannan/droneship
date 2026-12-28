@@ -267,9 +267,9 @@
    ]
   },
   {
-   "name": "rotors 0.5 mm closer than at reach 11.5, the parts unchanged: the pod sweeps into the joint",
+   "name": "rotors 9 mm closer than at reach 11.5, the parts unchanged: the duct 1.9 mm into the frame",
    "set": {
-    "reach": "11.0"
+    "reach": "2.5"
    },
    "must_fail": [
     "craft-sweep"
@@ -283,9 +283,9 @@
    ]
   },
   {
-   "name": "rotors 4 mm closer than at reach 11.5, the parts unchanged",
+   "name": "rotors 6.2 mm closer than at reach 11.5, the parts unchanged",
    "set": {
-    "reach": "7.5"
+    "reach": "5.3"
    },
    "must_fail": [
     "craft-gap"

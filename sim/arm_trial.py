@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One trial of the duct's arm in the rotor's air: ARM below says which arm, where, and in which air. As it stands it is the beam as built.
+"""One trial of the duct's arm in the rotor's air: ARM below says which arm, where, and in which air. As it stands it is the arm of the present pod (tilt-pod/12).
 Made for design trials, each with a page of its own (report/README.md, Trials):
 
     ./tool try ITER slim-tilt5 --set sim/arm_trial.py:ARM.section="'foil'" --set sim/arm_trial.py:ARM.width=6.5 ... --only "arm_trial.py {iter}/results/trial" --note "WHAT IT ASKS"
@@ -19,17 +19,19 @@ import evidence  # noqa: E402
 import section  # noqa: E402
 
 ARM = {
-    "section": "square",   # foil: streamlined; or square, round, teardrop (shed.py)
-    "width": 7.0,          # mm across the jet
-    "depth": 8.0,          # mm along it
+    "section": "foil",     # foil: streamlined; or square, round, teardrop (shed.py)
+    "width": 5.4,          # mm across the jet
+    "depth": 19.0,         # mm along it
     "round": 0.0,          # round: the corners' radius, mm
     "tilt": 0.0,           # foil: degrees towards the swirl
     "bow": 0.0,            # foil: curve of its middle line, mm; the nose turns into the swirl
+    "gap": 12.0,           # foil: the blades' middle to 4 mm behind the arm's nose, mm. The blades' middle is 24 mm over the tilt axis, so a nose at z has 28 - z
+    "tail": 0.8,           # foil: how thick its tail edge is, mm
     "radius": 40.0,        # the slice's distance from the rotor's axis, mm
     "air": "foil",         # blades.py's rotor: foil (moving blades), blades (moving patches of force) or smooth; or steady: no rotor
     "blade": "D4-5",       # foil: the blade below, or draft, a first guess
     "rpm": 17300,
-    "ms": 40.0,            # simulated
+    "ms": 16.0,            # simulated
 }
 # the blade at each slice: chord, mm (measured from a photo of the D4-5), and angle (at 22 mm set to give the thrust wanted: an estimate)
 BLADE = {40: (18.2, 21), 22: (20, 40.2)}
@@ -43,7 +45,9 @@ def behind_blades(arm):
         chord, angle = BLADE[round(arm["radius"])]
         o |= {"chord": chord, "blade-angle": angle, "camber": 0.52} if arm["blade"] == "D4-5" else {"blade-angle": 19.5}
     if arm["section"] == "foil":
-        o |= {"courant": 8, "tilt": arm["tilt"], "bow": arm["bow"]}
+        o |= {"courant": 8, "tilt": arm["tilt"], "bow": arm["bow"], "tail": arm["tail"], "gap": arm["gap"]}
+        if arm["gap"] < 20:      # the arriving air is read halfway between the blades' rear edge and the nose
+            o["probe"] = 4 + (arm["gap"] - 4 - 3.5) / 2
     return ["--section", arm["section"], "--rotor", arm["air"], "--film", "--cores", "6", *(x for k, v in o.items() for x in (f"--{k}", f"{v:g}"))]
 
 
@@ -61,7 +65,7 @@ def run(out, arm):
         d = json.loads(f.read_text())
         q = 0.5 * blades.RHO * d["speed_m_s"] ** 2 * d["width_mm"] / 1000
         return [f], {"along_N_per_m": d["cd_mean"] * q, **{k: d[k] for k in ("own_drag_N_per_m", "lift_along_N_per_m", "side_N_per_m", "side_rms_N_per_m")},
-                     "shed_Hz": d["rest_Hz"]}
+                     "shed_Hz": d["rest_Hz"], "blade_axial_N_per_m": d.get("blade_axial_N_per_m")}
     if arm["section"] != "foil":
         f = out / "shed.json"
         call("shed.py", f, "--section", arm["section"], "--width", arm["width"], "--depth", arm["depth"], "--round", arm["round"], "--periods", 20, "--film")

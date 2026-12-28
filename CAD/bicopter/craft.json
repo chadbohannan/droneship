@@ -1,24 +1,25 @@
 {
  "tool": "CAD/bicopter/craft.py",
  "made_from": {
-  "CAD/bicopter/airframe/check.py": "0c908a18a886cb09",
+  "CAD/bicopter/airframe/check.py": "5d6db2871f6d6ada",
   "CAD/bicopter/battery-rail/bay.json": "3078c8e0e172a6c9",
   "CAD/bicopter/battery-rail/bay.py": "574054c4778cb180",
   "CAD/bicopter/battery-rail/strength.py": "e01befa4da730b90",
   "CAD/bicopter/boom/bulkhead.py": "8e58911110b17999",
-  "CAD/bicopter/boom/frame.json": "ac0f8bbdec2fd26a",
+  "CAD/bicopter/boom/frame.json": "0206dac76c6b03ab",
   "CAD/bicopter/boom/strength.py": "d3d8b84c47073e66",
   "CAD/bicopter/craft.py": "f584609a6f60c580",
   "CAD/bicopter/gear/gear.json": "b28429105e4393fc",
   "CAD/bicopter/gear/gear.py": "d823a3eacdf0d957",
-  "CAD/bicopter/params.py": "a5cd6b70541770c5",
+  "CAD/bicopter/params.py": "4559da89863f844f",
   "CAD/bicopter/tilt-joint/joint.json": "6f7f96be7e2cb242",
-  "CAD/bicopter/tilt-joint/joint.py": "d924420033d2aa74",
+  "CAD/bicopter/tilt-joint/joint.py": "35970d2cf83eb326",
   "CAD/bicopter/tilt-joint/strength.py": "2dda3918e97f660f",
-  "CAD/bicopter/tilt-pod/pod.json": "8d7eb8b97ab1981b",
-  "CAD/bicopter/tilt-pod/pod.py": "dc6a43a05a46d73a",
-  "CAD/bicopter/tilt-pod/printing.py": "c26f4d1ffdbc721a",
+  "CAD/bicopter/tilt-pod/pod.json": "c418757beda0be7c",
+  "CAD/bicopter/tilt-pod/pod.py": "d063b3e4f052b477",
+  "CAD/bicopter/tilt-pod/printing.py": "88cd796fdae4bf62",
   "CAD/bicopter/tilt-pod/strength.py": "e98237223134ac5b",
+  "CAD/bicopter/tilt-pod/wire.py": "80b8ad2886a42854",
   "CAD/bicopter/tray/strength.py": "2f2057f56376a2fb",
   "CAD/bicopter/tray/tray.json": "964623d0f4a40074",
   "CAD/bicopter/tray/tray.py": "f58835b482d0edea",
@@ -27,55 +28,55 @@
  "components": [
   {
    "name": "pod_r",
-   "mass_kg": 0.06751972391288169,
+   "mass_kg": 0.06388031710833886,
    "source": "CAD",
    "pos_m": [
-    2.946413735488046e-16,
-    0.10394124046551646,
-    -0.011707299878326652
+    2.6845347973736046e-16,
+    0.10582907937265514,
+    -0.011131383090572376
    ],
    "inertia_kg_m2": [
     [
-     5.451627221040518e-05,
-     9.03101217215027e-11,
-     -2.9783149820655245e-11
+     4.594642177071301e-05,
+     7.309012010534682e-11,
+     5.175301882933964e-11
     ],
     [
-     9.03101217215027e-11,
-     3.299204801099464e-05,
-     8.285844773382003e-06
+     7.309012010534682e-11,
+     2.876054998345954e-05,
+     3.211816394263569e-06
     ],
     [
-     -2.9783149820655245e-11,
-     8.285844773382003e-06,
-     6.656876512203224e-05
+     5.175301882933964e-11,
+     3.211816394263569e-06,
+     6.252281278331798e-05
     ]
    ]
   },
   {
    "name": "pod_l",
-   "mass_kg": 0.06751972391288169,
+   "mass_kg": 0.06388031710833886,
    "source": "CAD",
    "pos_m": [
-    -2.937646783538276e-16,
-    -0.10394124046551646,
-    -0.011707299878326652
+    -2.678079781298768e-16,
+    -0.10582907937265514,
+    -0.011131383090572376
    ],
    "inertia_kg_m2": [
     [
-     5.451627221040518e-05,
-     9.031012171886673e-11,
-     2.9783149819640527e-11
+     4.594642177071301e-05,
+     7.309012010324215e-11,
+     -5.175301882973297e-11
     ],
     [
-     9.031012171886673e-11,
-     3.299204801099464e-05,
-     -8.285844773382003e-06
+     7.309012010324215e-11,
+     2.876054998345954e-05,
+     -3.211816394263569e-06
     ],
     [
-     2.9783149819640527e-11,
-     -8.285844773382003e-06,
-     6.656876512203224e-05
+     -5.175301882973297e-11,
+     -3.211816394263569e-06,
+     6.252281278331798e-05
     ]
    ]
   },
@@ -135,28 +136,28 @@
   },
   {
    "name": "boom",
-   "mass_kg": 0.09235368986383266,
+   "mass_kg": 0.09134861446672052,
    "source": "CAD",
    "pos_m": [
-    -3.0266878966875814e-18,
-    -7.212855444728296e-18,
-    0.038492908444712724
+    -3.2878711821780417e-18,
+    -7.292215855313e-18,
+    0.03897409784919655
    ],
    "inertia_kg_m2": [
     [
-     0.00026944717852453996,
-     3.3665663655453066e-06,
-     -2.0941917556764805e-20
+     0.00026492677645359236,
+     3.3665531421419582e-06,
+     -1.947040145746324e-20
     ],
     [
-     3.366566365545307e-06,
-     0.00017032704933167526,
-     2.7430835380926054e-19
+     3.3665531421419586e-06,
+     0.00016832140011617723,
+     3.614469834545275e-19
     ],
     [
-     -2.049782834691474e-20,
-     2.7874924590776117e-19,
-     0.00021544988594888678
+     -1.9026312247613176e-20,
+     3.6588787555302815e-19,
+     0.00021283677372234245
     ]
    ]
   },
