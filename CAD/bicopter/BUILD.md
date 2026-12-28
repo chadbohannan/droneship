@@ -39,7 +39,7 @@ The + pins of the Navio2's servo rail are joined and can feed the Navio2 and the
 
 Before a servo is connected, power the BEC alone from the battery and check its voltage and polarity with a meter. Then, with the servo plugs in the Navio2, check that the rail's + pins do not carry the BEC's voltage.
 
-Limit the servos to R2's ±40° with `SERVO3_MIN` and `SERVO4_MIN` about 1167 and `_MAX` about 1833.
+ArduCopter's tune (flights without the balloon) assumes ±40° of tilt at full output. Set it with `SERVO3_MIN` and `SERVO4_MIN` about 1167 and `_MAX` about 1833.
 
 ## Bought parts for the joint
 

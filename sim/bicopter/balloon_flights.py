@@ -8,8 +8,8 @@ on the rotors after a burst. Flown with balloon_control.py and balloon_loss.py o
 "burst:GRAMS:MOMENT:HEIGHT" from PAYLOADS, balloon_loss.MOMENTS and HEIGHTS. Each goes to LOGS/NAME.csv, with the columns of
 balloon_control.COLUMNS or balloon_loss.COLUMNS at LOG_HZ, and LOGS/NAME.json, which says what it is.
 
-Both use small sensor errors. Holding uses the servo's full travel; so does flight above 2 m, and below that the tilt is held to
-params.tilt_max (PLAN.md, R2), as a craft with more tilt carries too much speed into a burst near the floor. The draught comes from four sides, as a fault showed up from one only.
+Both use small sensor errors and the servo's full travel at every height: landing safely is the controllers' work, not a tilt limit's
+(owner, 2026-12-27; ±40° held below 2 m until then). The draught comes from four sides, as a fault showed up from one only.
   hold_m_worst        furthest off in the last 5 s of each hold
   hold_failed         flights that missed any other limit that keeps the craft safe: height, touchdown, lean
   landings_failed     landings after a burst outside balloon_loss.LIMITS, and false alarms
@@ -39,7 +39,7 @@ import params as P  # noqa: E402
 DRAUGHT, SENSORS, TWR = 1.3, "small", 1.5     # m/s (PLAN.md, Mission); balloon_control.SENSORS; R15
 WINDS = {"from south": (DRAUGHT, 0), "from north": (-DRAUGHT, 0), "from west": (0, DRAUGHT), "from east": (0, -DRAUGHT)}
 HOLDS = {"empty": {}, "125 g": {"payload_g": 125}, "125 g, rotors 25% weaker than told": {"payload_g": 125, "thrust": 0.75}}
-PAYLOADS, HEIGHTS = (0, 125, 250), {1.0: P.tilt_max, 2.0: P.servo_travel, 10.0: P.servo_travel}     # m: deg
+PAYLOADS, HEIGHTS = (0, 125, 250), (1.0, 2.0, 10.0)     # g; m
 SAFE = ("height_m", "touchdown_m_s", "tip_deg")
 LOG_HZ = 50                                   # a kept log's rows a second; the flights run at balloon_control.RATE
 
@@ -59,7 +59,7 @@ def held(job):
 
 def landed(job):
     grams, moment, height, burst, keep = job
-    o = {"wind": WINDS["from east"], "tilt": min(HEIGHTS[height], P.servo_travel), "sensors": SENSORS, "react": None, "off": (0, 0), "gains": P.TUNE_LAND}
+    o = {"wind": WINDS["from east"], "tilt": P.servo_travel, "sensors": SENSORS, "react": None, "off": (0, 0), "gains": P.TUNE_LAND}
     try:
         with jobs.lease(1):
             rows, d = loss.flight(((8, grams), moment, height, burst, 1, o))    # 8: the craft's own thrust, whatever params.py gives
@@ -96,7 +96,7 @@ def keep(folder, key, rows, d, inputs):
         about = dict(title=f"Holding under the balloon: {case}, draught {wind} at {DRAUGHT} m/s", hold_m=d["hold_m"])
     else:
         _, grams, moment, height = key
-        name, columns, tilt = f"burst-{grams}-g-{moment}-{height:g}-m", loss.COLUMNS, min(HEIGHTS[height], P.servo_travel)
+        name, columns, tilt = f"burst-{grams}-g-{moment}-{height:g}-m", loss.COLUMNS, P.servo_travel
         about = dict(title=f"Balloon burst at {height:g} m, {grams} g aboard, {moment}: touchdown {d['touchdown_m_s']:.2f} m/s",
                      touchdown_m_s=d["touchdown_m_s"], limits=loss.LIMITS)
     name = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")
