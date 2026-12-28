@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-27 — `plan.json` is now `workflow.json`
+
+- `cad-tooling/design-iteration-store.md`: why the file was renamed, and what happens to older iterations. The other store articles say "workflow" where they meant this file.
+
 ## 2026-12-27 — Lint after airframe/15
 
 Read in full: the duct arm, airframe, frame, balloon flight, bearings, CFD, meshing, store, assemblies and lessons articles. Every article: links, orphans, structure and, for the first time, links to headings.

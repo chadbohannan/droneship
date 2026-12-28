@@ -1,5 +1,5 @@
 {
- "about": "What every iteration of the bicopter is held to, whichever part it designs. New iterations start with these criteria, and locking needs each one tested or given a reason (report/README.md, Craft requirements). An entry marked \"level\": \"assembly\" (the flights, the balloon flights, their animations and the airflow) applies only to the whole craft, the root of the parts' children (airframe); the owner reserved flights for it on 2026-12-22 to see the practical consequences. Parts analyse their own airflow with OpenFOAM (\"aero\": true in their plan).",
+ "about": "What every iteration of the bicopter is held to, whichever part it designs. New iterations start with these criteria, and locking needs each one tested or given a reason (report/README.md, Craft requirements). An entry marked \"level\": \"assembly\" (the flights, the balloon flights, their animations and the airflow) applies only to the whole craft, the root of the parts' children (airframe); the owner reserved flights for it on 2026-12-22 to see the practical consequences. Parts analyse their own airflow with OpenFOAM (\"aero\": true in their workflow).",
  "views": [
   {
    "path": "results/layout/layout_tilt+0_iso.png",

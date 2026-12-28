@@ -81,11 +81,11 @@ class Loop(unittest.TestCase):
                                  os.environ.pop("DRONESHIP_URL") if was is None else os.environ.__setitem__("DRONESHIP_URL", was)))
 
     def tree(self, children):
-        """Each part folder's plan.json naming its children: the craft's assembly tree."""
+        """Each part folder's workflow.json naming its children: the craft's assembly tree."""
         for part, kids in children.items():
-            f = self.repo / f"CAD/craft/{part}/plan.json"
+            f = self.repo / f"CAD/craft/{part}/workflow.json"
             doc = json.loads(f.read_text()) if f.is_file() else {"steps": []}
-            self.write(f"CAD/craft/{part}/plan.json", json.dumps({**doc, "children": kids}))
+            self.write(f"CAD/craft/{part}/workflow.json", json.dumps({**doc, "children": kids}))
 
     def write(self, path, text):
         (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
@@ -336,14 +336,14 @@ class Loop(unittest.TestCase):
 
     def test_an_assembly_built_from_another_design_of_a_part_than_it_records_is_caught(self):
         self.write("CAD/craft/joint/joint.json", '[{"command": "solid.box", "params": {"size": 1}}]')
-        self.write("CAD/craft/joint/plan.json", '{"steps": []}')
+        self.write("CAD/craft/joint/workflow.json", '{"steps": []}')
         joint = self.done(part="joint")
         store.snapshot(self.db, joint)
         frame = self.done()
         store.snapshot(self.db, frame)
         store.add_dependency(self.db, frame, joint, "tilt joint")
         self.assertEqual(store.built_differently(self.db, frame), {})               # built with what the joint holds
-        self.write("CAD/craft/joint/plan.json", '{"steps": ["x"]}')                 # a plan is not the design
+        self.write("CAD/craft/joint/workflow.json", '{"steps": ["x"]}')                 # a workflow is not the design
         other = self.done()
         store.snapshot(self.db, other)
         store.add_dependency(self.db, other, joint, "tilt joint")
@@ -490,10 +490,10 @@ class Loop(unittest.TestCase):
         self.assertEqual(sum(p["missing"].values()), p["need"] - p["have"])
         self.assertEqual(store.missing_clause("summary", 4), "4 summary fields")
 
-    def test_the_jobs_page_counts_plans_against_their_limit(self):
-        page = web.jobs_page({"busy": {"cores": 1, "plans": 2}, "pools": {"cores": 12, "plans": 4}, "jobs": [], "done": [], "scopes": True})
-        self.assertIn("<b>plans</b> 2 / 4", page)
-        self.assertIn("Plans: tool commands", page)                               # what a plan is, on hover
+    def test_the_jobs_page_counts_workflows_against_their_limit(self):
+        page = web.jobs_page({"busy": {"cores": 1, "workflows": 2}, "pools": {"cores": 12, "workflows": 4}, "jobs": [], "done": [], "scopes": True})
+        self.assertIn("<b>workflows</b> 2 / 4", page)
+        self.assertIn("Workflows: tool commands", page)                               # what a workflow is, on hover
 
     def test_the_jobs_page_shows_memory_and_disk_with_their_peaks(self):
         listing = {"busy": {"cores": 0}, "pools": {"cores": 12}, "jobs": [], "done": [], "scopes": True, "busy_memory_gb": 0, "memory_gb": 30, "since": 0,
@@ -551,8 +551,10 @@ class Loop(unittest.TestCase):
         frame = self.new()
         self.assertEqual(store.off_pin(self.db, frame), {})
         store.require_pins(self.db, frame)                                          # nothing to refuse
-        self.write("CAD/craft/joint/plan.json", '{"steps": ["changed"], "children": []}')
-        self.assertEqual(store.off_pin(self.db, frame), {})                         # its plan is not its design
+        self.write("CAD/craft/joint/workflow.json", '{"steps": ["changed"], "children": []}')
+        self.assertEqual(store.off_pin(self.db, frame), {})                         # its workflow is not its design
+        self.write("CAD/craft/joint/plan.json", '{"steps": []}')
+        self.assertEqual(store.off_pin(self.db, frame), {})                         # nor by the name it had before 2026-12-27
         self.write("CAD/craft/joint/joint.py", "x = 1   # a comment cannot change a result\n")
         self.write("CAD/craft/joint/joint.json", "[ 1 ]")
         self.assertEqual(store.off_pin(self.db, frame), {})                         # nor layout, nor drawing-only code (sources.meaning)
@@ -582,13 +584,13 @@ class Loop(unittest.TestCase):
         self.assertEqual(store.requirements_doc("craft", "airframe")["check"], ["python3 layout.py", "python3 sim/fly.py"])
         self.assertEqual([f["name"] for f in store.requirements_doc("craft", "joint")["faults"]], ["heavy"])
         self.assertEqual([c["text"] for c in store.criteria(self.db, joint)["criteria"]], ["m"])   # a new part iteration starts without the flights
-        plan = {"aero": True, "steps": ["python3 CAD/craft/joint/joint.py"]}
+        workflow = {"aero": True, "steps": ["python3 CAD/craft/joint/joint.py"]}
         (store.workspace(joint) / "cases").mkdir(parents=True, exist_ok=True)
-        (store.workspace(joint) / "cases/plan.json").write_text(json.dumps(plan))
+        (store.workspace(joint) / "cases/workflow.json").write_text(json.dumps(workflow))
         store.sync(self.db, joint)
         self.assertIn("needs an OpenFOAM analysis", store.aero_problems(self.db, joint)[0])
-        plan["steps"].append("python3 sim/run.py configs/duct.json --out {iter}/results/duct.json")
-        (store.workspace(joint) / "cases/plan.json").write_text(json.dumps(plan))
+        workflow["steps"].append("python3 sim/run.py configs/duct.json --out {iter}/results/duct.json")
+        (store.workspace(joint) / "cases/workflow.json").write_text(json.dumps(workflow))
         store.sync(self.db, joint)
         self.assertIn("no criterion reads a result", store.aero_problems(self.db, joint)[0])
         doc = store.criteria(self.db, joint)
@@ -936,10 +938,10 @@ evidence.write({str(out)!r}, "run.py", mass_g=float(sys.argv[1]), gap_mm=3.0)
     def test_a_part_shows_its_own_subassembly(self):
         a = self.done()
         (store.workspace(a) / "cases").mkdir(exist_ok=True)
-        plan = {"steps": [], "views": [{"path": f"results/fig/p{i}.png", "caption": f"part view {i}"} for i in (1, 2)]}
-        (store.workspace(a) / "cases/plan.json").write_text(json.dumps(plan))
+        workflow = {"steps": [], "views": [{"path": f"results/fig/p{i}.png", "caption": f"part view {i}"} for i in (1, 2)]}
+        (store.workspace(a) / "cases/workflow.json").write_text(json.dumps(workflow))
         store.sync(self.db, a)
-        self.assertEqual(sum("lacks a view of the part's subassembly" in e and "run the plan" in e for e in store.check(self.db, a)), 2)
+        self.assertEqual(sum("lacks a view of the part's subassembly" in e and "run the workflow" in e for e in store.check(self.db, a)), 2)
         made = json.loads((store.workspace(a) / "results/m.json").read_text())
         (store.workspace(a) / "results/fig").mkdir()
         for i in (1, 2):
@@ -1114,7 +1116,7 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
     # ---------------------------------------------------------------- trials and faults
 
     def tried(self):
-        """An iteration with a plan and its results, whose design is 580 g."""
+        """An iteration with a workflow and its results, whose design is 580 g."""
         self.craft()
         it = self.new()
         self.wrote(it, criteria=CRITERIA["criteria"])
@@ -1294,15 +1296,15 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
     def test_a_caught_fault_stops_early(self):
         it = self.tried()
         self.write("CAD/craft/late.py", "raise SystemExit('a later step ran')\n")
-        plan = store.workspace(it) / "cases/plan.json"
-        plan.parent.mkdir(exist_ok=True)
-        plan.write_text(json.dumps({"steps": ["python3 CAD/craft/measure.py {iter}", "python3 CAD/craft/late.py"],
+        workflow = store.workspace(it) / "cases/workflow.json"
+        workflow.parent.mkdir(exist_ok=True)
+        workflow.write_text(json.dumps({"steps": ["python3 CAD/craft/measure.py {iter}", "python3 CAD/craft/late.py"],
                                     "faults": [{"name": "heavy", "set": {"limit": "700.0"}, "must_fail": ["C1"]}]}))
         said = []
         got = [f for f in trials.faults(self.db, it, say=said.append, jobs=1) if f["name"] == "heavy"]
         self.assertEqual([(f["caught"], f["stopped"]) for f in got], [(True, None)])  # late.py never ran
         self.assertTrue(any("stopped early" in s for s in said))
-        plan.write_text(json.dumps({"steps": ["python3 CAD/craft/measure.py {iter}", "python3 CAD/craft/late.py"],
+        workflow.write_text(json.dumps({"steps": ["python3 CAD/craft/measure.py {iter}", "python3 CAD/craft/late.py"],
                                     "faults": [{"name": "light", "set": {"limit": "581.0"}, "must_fail": ["C1"]}]}))
         got = [f for f in trials.faults(self.db, it, say=lambda s: None, jobs=1) if f["name"] == "light"]
         self.assertEqual([f["stopped"] for f in got], ["python3 CAD/craft/late.py"])  # not caught: it goes on
@@ -1315,9 +1317,9 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
 
     def test_faults_must_be_caught_and_stay_current(self):
         it = self.tried()
-        plan = store.workspace(it) / "cases/plan.json"
-        plan.parent.mkdir(exist_ok=True)
-        fault = lambda value, name="heavy": plan.write_text(json.dumps({"faults": [  # noqa: E731
+        workflow = store.workspace(it) / "cases/workflow.json"
+        workflow.parent.mkdir(exist_ok=True)
+        fault = lambda value, name="heavy": workflow.write_text(json.dumps({"faults": [  # noqa: E731
             {"name": name, "set": {"limit": value}, "must_fail": ["C1"]}]}))
         self.assertEqual(store.never_failed(self.db, it), ["C1", "C2"])
         fault("581.0")
@@ -1336,8 +1338,8 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         fault("700.0")
         store.sync(self.db, it)
         self.assertEqual([f["name"] for f in store.faults(self.db, it)], ["heavy", "a thick wall"])
-        self.assertTrue(any('"a bit heavy" was taken out of the plan after C1 did not catch it' in w for w in store.warnings(self.db, it)))
-        plan.write_text(json.dumps({"faults": [{"name": "x", "must_fail": ["C9"]}]}))
+        self.assertTrue(any('"a bit heavy" was taken out of the workflow after C1 did not catch it' in w for w in store.warnings(self.db, it)))
+        workflow.write_text(json.dumps({"faults": [{"name": "x", "must_fail": ["C9"]}]}))
         with self.assertRaisesRegex(ValueError, "must_fail is a list of criteria"):
             trials.faults(self.db, it, say=lambda s: None)
 
@@ -1384,13 +1386,13 @@ out.write_text(json.dumps({"tool": "t", "created": CREATED, "inputs": {f"CAD/cra
         for text in ("Estimates at the ends of their ranges", "1 estimate could overturn it", "overturned", "All estimates at once"):
             self.assertIn(text, page)
 
-    def test_an_estimate_whose_steps_the_plan_lacks_is_named(self):
+    def test_an_estimate_whose_steps_the_workflow_lacks_is_named(self):
         it = self.estimated({"id": "battery", "low": 4, "high": 8, "sets": ["M.a"], "steps": ["other.py"]})
         trials.ranges(self.db, it, say=lambda s: None)
-        self.assertEqual(store.trials(self.db, it, "range"), [])  # not tried: the plan could not show its effect
+        self.assertEqual(store.trials(self.db, it, "range"), [])  # not tried: the workflow could not show its effect
         battery = estimates.effects(self.db, it)["estimates"][0]
         self.assertTrue(battery["outside"])
-        self.assertEqual(estimates.how(battery), ["not in this plan: none of its steps (other.py) is one of the plan's"])
+        self.assertEqual(estimates.how(battery), ["not in this workflow: none of its steps (other.py) is one of the workflow's"])
         self.assertFalse(any("not tested on this design" in w for w in store.warnings(self.db, it)))  # nothing left to run here
 
     def test_estimates_that_only_fail_together_are_run_together(self):
@@ -1491,9 +1493,9 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
         it = self.estimated({"id": "motor", "low": 2, "high": 14, "sets": ["M.b.0"], "steps": ["measure.py"]})
         self.assertEqual(len(self.ranged(it)[1]), 2)
         t = store.trials(self.db, it, "range")[0]
-        plan = trials.plan(it)["steps"]
-        self.assertEqual(estimates.short(t, plan), [])
-        self.assertEqual(estimates.short(t, plan + ["python3 more.py"]), ["not run then: python3 more.py"])
+        workflow = trials.workflow(it)["steps"]
+        self.assertEqual(estimates.short(t, workflow), [])
+        self.assertEqual(estimates.short(t, workflow + ["python3 more.py"]), ["not run then: python3 more.py"])
         with self.db:
             self.db.execute("UPDATE trial SET steps='[]' WHERE id=?", (t["id"],))   # as if it had run before the step was named
         self.assertTrue(estimates.effects(self.db, it)["estimates"][0]["stale"])
@@ -1505,7 +1507,7 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
         thrust, lag = {"fixed_by": ["--set x.thrust="], "steps": ["a.py"]}, {"steps": ["a.py"]}
         self.assertEqual((estimates.steps_of(thrust, steps), estimates.steps_of(lag, steps)), (steps[:1], steps))
         self.assertEqual(estimates.steps_of({"fixed_by": ["--set x.thrust="]}, steps), steps[:1])   # with no "steps" too
-        it = self.estimated({"id": "motor", "low": 2, "high": 14, "sets": ["M.b.0"], "fixed_by": ["measure.py"]})   # the plan's only step
+        it = self.estimated({"id": "motor", "low": 2, "high": 14, "sets": ["M.b.0"], "fixed_by": ["measure.py"]})   # the workflow's only step
         self.assertEqual(self.ranged(it)[1], [])
         self.write("CAD/craft/estimates.json", json.dumps({"estimates": [{"id": "e", "quantity": "e", "basis": "b", "settle": "s", "low": 0, "high": 99, "sets": ["M.a"], "fixed_by": "--set"}]}))
         with self.assertRaisesRegex(ValueError, "is a list of texts"):
@@ -1617,7 +1619,7 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
         it = self.estimated({"id": "parts", "times": True, "low": 0.5, "high": 2, "sets": ["M.a", "M.b.0"], "steps": ["nothing here"]})
         self.assertEqual(estimates.listed(self.db, it)[0]["ends"], {"low": {"M.a": "2.5", "M.b.0": "3"}, "high": {"M.a": "10", "M.b.0": "12"}})
         fx = trials.ranges(self.db, it, say=lambda s: None)
-        self.assertEqual((fx["estimates"][0]["missing"], fx["estimates"][0]["outside"]), ([], True))  # no step of this plan reads it
+        self.assertEqual((fx["estimates"][0]["missing"], fx["estimates"][0]["outside"]), ([], True))  # no step of this workflow reads it
 
     def test_a_wrong_estimates_file_is_refused(self):
         it = self.estimated({"id": "motor", "low": 2, "high": 14, "sets": ["M.b.0"]})
@@ -1670,23 +1672,36 @@ out.write_text(json.dumps({"tool": "calc", "created": "2026", "inputs": {}, "mas
             self.run_trial(it, "typo", kind="faults")
         self.assertEqual(self.db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
-    def test_plan_carries_to_the_next_iteration(self):
+    def test_workflow_carries_to_the_next_iteration(self):
         it = self.tried()
         (store.workspace(it) / "cases").mkdir()
-        (store.workspace(it) / "cases/plan.json").write_text(json.dumps({"steps": ["python3 CAD/craft/a.py", "python3 CAD/craft/a.py check"]}))
+        (store.workspace(it) / "cases/workflow.json").write_text(json.dumps({"steps": ["python3 CAD/craft/a.py", "python3 CAD/craft/a.py check"]}))
         (store.workspace(it) / "cases/load.py").write_text("x = 1\n")
         store.sync(self.db, it)
         b = self.new()
         self.assertTrue((store.workspace(b) / "cases/load.py").is_file())
-        steps = trials.plan(b)["steps"]
+        steps = trials.workflow(b)["steps"]
         self.assertEqual(steps[2:], self.REQS["check"])  # the project's check is always last
         self.assertEqual((trials.pick(steps, ["a.py$"]), trials.pick(steps, ["a.py"])), (steps[:1], steps[:2]))
-        with self.assertRaisesRegex(ValueError, "no step of the plan"):
+        with self.assertRaisesRegex(ValueError, "no step of the workflow"):
             trials.pick(steps, ["b.py"])
-        absent = []  # ranges: a step of another part's plan is left out, not an error
+        absent = []  # ranges: a step of another part's workflow is left out, not an error
         self.assertEqual((trials.pick(steps, ["b.py", "a.py$"], absent), absent), (steps[:1], ["b.py"]))
         absent = []
         self.assertEqual((trials.pick(steps, ["b.py"], absent), absent), ([], ["b.py"]))
+
+    def test_a_workflow_by_its_older_name_is_read_and_carries_over_renamed(self):
+        it = self.tried()
+        old = store.workspace(it) / "cases/plan.json"
+        old.parent.mkdir()
+        old.write_text(json.dumps({"steps": ["python3 CAD/craft/a.py"], "views": [{"path": "results/a.png", "caption": "a"}]}))
+        store.sync(self.db, it)
+        self.assertEqual(trials.workflow(it)["steps"][0], "python3 CAD/craft/a.py")
+        self.assertEqual(store.named_views(self.db, it)[0]["caption"], "a")
+        b = self.new()
+        self.assertEqual([f.name for f in sorted((store.workspace(b) / "cases").iterdir())], ["workflow.json"])
+        self.assertEqual(trials.workflow(b)["steps"][0], "python3 CAD/craft/a.py")
+        self.assertTrue(old.exists())                                               # the older iteration stays as it was
 
     # ---------------------------------------------------------------- the store's server
 
@@ -1811,7 +1826,7 @@ class Tune(unittest.TestCase):
         self.assertTrue(all(k.isupper() and isinstance(v, (int, float)) for k, v in params.TUNE_AP.items()))
 
     def test_flights_take_own_logs_and_tune(self):
-        """Two flight runs in one plan need their own log folders, and a sweep its own parameters."""
+        """Two flight runs in one workflow need their own log folders, and a sweep its own parameters."""
         out = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] / "sim/bicopter/flights.py"), "--help"], capture_output=True, text=True).stdout
         self.assertIn("--logs", out)
         self.assertIn("--parm", out)
@@ -1953,14 +1968,14 @@ class Scheduling(unittest.TestCase):
             self.until(lambda: count() == 0, 5)
             self.assertNotEqual(client.wait(10), 0)
 
-    def test_plans_follow_a_job_the_server_owns(self):
+    def test_workflows_follow_a_job_the_server_owns(self):
         sch = self.serve()
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             rc = self.jobs.follow(["sh", "-c", "echo one; echo two >&2; sleep 0.3; echo three; exit 4"])
         self.assertEqual((rc, out.getvalue(), err.getvalue()), (4, "one\nthree\n", "two\n"))
-        plan = sch.done[-1]
-        self.assertEqual((plan.kind, plan.owner, plan.env["DRONESHIP_IN_JOB"]), ("plan", None, "1"))   # no owner: the terminal can close
+        workflow = sch.done[-1]
+        self.assertEqual((workflow.kind, workflow.owner, workflow.env["DRONESHIP_IN_JOB"]), ("workflow", None, "1"))   # no owner: the terminal can close
 
     def test_steps_wait_in_their_own_pool(self):
         s = self.sched(cores=1, memory=10.0)
@@ -1984,7 +1999,7 @@ class Scheduling(unittest.TestCase):
         self.assertLess(got["disk_used_gb"], 10 ** 6)
         self.assertLessEqual(got["disk_used_gb"], got["disk_gb"])
 
-    def test_a_plan_outlives_its_client_and_cancelling_it_takes_its_work_down(self):
+    def test_a_workflow_outlives_its_client_and_cancelling_it_takes_its_work_down(self):
         sch = self.serve()
         mark = f"{time.monotonic_ns() % 997 + 4000}.5"
         here = str(Path(__file__).parent)
@@ -1993,11 +2008,11 @@ class Scheduling(unittest.TestCase):
         client = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         count = lambda: len(subprocess.run(["pgrep", "-f", f"^sleep {mark}"], capture_output=True, text=True).stdout.split())  # noqa: E731
         self.until(lambda: count() == 2)
-        client.kill(), client.wait()       # the terminal closes: the plan goes on
+        client.kill(), client.wait()       # the terminal closes: the workflow goes on
         time.sleep(1.2)
         self.assertEqual(count(), 2)
-        plan = next(j for j in sch.jobs.values() if j.kind == "plan")
-        sch.handle({"op": "cancel", "id": plan.id})    # its solve's owner dies with it, so the solve is cancelled, children and all
+        workflow = next(j for j in sch.jobs.values() if j.kind == "workflow")
+        sch.handle({"op": "cancel", "id": workflow.id})    # its solve's owner dies with it, so the solve is cancelled, children and all
         self.until(lambda: count() == 0)
 
     def test_jobs_show_as_a_tree_and_cancel_from_the_command_line(self):
@@ -2009,26 +2024,26 @@ class Scheduling(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             follower.start()
             self.until(lambda: len(sch.jobs) == 2)
-            plan, solve = sorted(sch.jobs.values(), key=lambda j: j.id)
-            self.assertEqual((plan.kind, solve.kind, solve.parent), ("plan", "solve", plan.id))   # the solve's owner runs in the plan's scope
+            workflow, solve = sorted(sch.jobs.values(), key=lambda j: j.id)
+            self.assertEqual((workflow.kind, solve.kind, solve.parent), ("workflow", "solve", workflow.id))   # the solve's owner runs in the workflow's scope
             with urllib.request.urlopen(os.environ["DRONESHIP_URL"] + "/jobs") as r:
                 text = r.read().decode()
-            self.assertIn(f'data-cancel="{plan.id}"', text)
-            self.assertIn("padding-left:26px\"><code>sleep 30</code>", text)      # one level under its plan
-            self.assertIn(f'<td>{plan.id}</td><td><span class="kind plan">plan</span></td><td>running</td><td><span class="na"', text)   # a plan holds no cores
+            self.assertIn(f'data-cancel="{workflow.id}"', text)
+            self.assertIn("padding-left:26px\"><code>sleep 30</code>", text)      # one level under its workflow
+            self.assertIn(f'<td>{workflow.id}</td><td><span class="kind workflow">workflow</span></td><td>running</td><td><span class="na"', text)   # a workflow holds no cores
             self.assertNotIn("<b>steps</b>", text)
             memory = lambda: next(j for j in sch.list()["jobs"] if j["id"] == solve.id)["mem_used_gb"]  # noqa: E731
             self.until(memory)                                                     # the kernel charges a new scope nothing for its first instant
             used = memory()
             self.assertTrue(used is not None and 0 < used < 1, used)               # measured, not declared (sleep declares none)
             self.assertIn("<b>memory</b>", text)
-            self.assertIn("<b>plans</b>", text)
+            self.assertIn("<b>workflows</b>", text)
             self.assertIn('href="/jobs" title="the machine', text)                  # the jobs button carries no count
             env = {**os.environ, "DRONESHIP_JOBS": ""}
             listed = subprocess.run([sys.executable, str(Path(here) / "tool"), "jobs"], env=env, capture_output=True, text=True).stdout
             self.assertRegex(listed, rf"\n\s*{solve.id} solve\s+running .*  sleep 30")
-            r = subprocess.run([sys.executable, str(Path(here) / "tool"), "cancel", str(plan.id)], env=env, capture_output=True, text=True)
-            self.assertEqual(r.stdout, f"{plan.id}: cancelled\n")
+            r = subprocess.run([sys.executable, str(Path(here) / "tool"), "cancel", str(workflow.id)], env=env, capture_output=True, text=True)
+            self.assertEqual(r.stdout, f"{workflow.id}: cancelled\n")
             follower.join(15)
         self.assertEqual(got.get("rc"), 130)
         self.until(lambda: not sch.jobs)
@@ -2311,7 +2326,7 @@ class ServoModel(unittest.TestCase):
 
 
 class Animation(unittest.TestCase):
-    """report/flightgif.py draws any craft's flight; sim/bicopter/animate.py draws the bicopter's from the logs the plan keeps."""
+    """report/flightgif.py draws any craft's flight; sim/bicopter/animate.py draws the bicopter's from the logs the workflow keeps."""
 
     @classmethod
     def setUpClass(cls):
@@ -2344,7 +2359,7 @@ class Animation(unittest.TestCase):
         d = arrow[1] - arrow[0]
         self.assertAlmostEqual(math.atan2(-d[0], -d[2]), math.radians(30))   # body [-sin t, 0, -cos t]
 
-    def test_the_plan_names_logs_of_flights_flown(self):
+    def test_the_workflow_names_logs_of_flights_flown(self):
         sys.path.append(str(store.REPO / "sim/bicopter"))
         import argparse
         import balloon_flights as BF

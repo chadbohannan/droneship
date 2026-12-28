@@ -9,14 +9,14 @@ view of what runs. Scripts call this in place of subprocess.run and of their own
       the block ends or this process dies. Do not call run() inside a lease: the cores it would wait for may be the ones held.
       Lease per task, not per pool: `with lease(1)` round each case of a pool of cores() workers. A lease is never taken back
       early, so one held for a whole pool keeps real-time lanes waiting behind it (2026-12-20: two SITL lanes waited 70 s).
-  jobs.follow(argv, kind="plan") -> exit status
+  jobs.follow(argv, kind="workflow") -> exit status
       Starts a command that belongs to the server, not to this process: closing the terminal leaves it running; Ctrl-C cancels it.
       Its output is copied here as it comes. `tool run`, `try`, `faults`, `ranges` and `impact` run themselves this way.
   jobs.cores()   the scheduler's cores: how many jobs of one core can run at once
 
 Kinds, in the order the queue serves them: "realtime" (SITL lanes, which fail when starved), "solve" and "cad", then "batch". "step"
-(a plan's step) and "plan" have pools of their own, so that a step waiting for its solves holds no core (scheduler.py).
-Inside a job DRONESHIP_IN_JOB is set, so a plan command started there runs in place rather than submitting itself again.
+(a workflow's step) and "workflow" have pools of their own, so that a step waiting for its solves holds no core (scheduler.py).
+Inside a job DRONESHIP_IN_JOB is set, so a workflow command started there runs in place rather than submitting itself again.
 The first call starts the store server if none answers, as every `tool` command does. DRONESHIP_JOBS=local, or a server that cannot
 be reached, runs everything here directly instead, with no machine-wide limit: for running a step by hand.
 """
@@ -29,7 +29,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-KINDS = ("realtime", "solve", "cad", "batch", "step", "plan")
+KINDS = ("realtime", "solve", "cad", "batch", "step", "workflow")
 _reach = None   # None: not tried yet; else the server's hello, or False to run locally
 
 
@@ -45,7 +45,7 @@ def memory_gb():
 
 def default_cores():
     """Three quarters of the logical CPUs, or DRONESHIP_CORES. Hyperthreads do speed this work up; the rest are left for the desktop,
-    the server and the plans' bookkeeping (timings: wiki design-iteration-store.md, 2026-12-20)."""
+    the server and the workflows' bookkeeping (timings: wiki design-iteration-store.md, 2026-12-20)."""
     return max(1, int(os.environ.get("DRONESHIP_CORES") or (os.cpu_count() or 1) * 3 // 4))
 
 
@@ -132,7 +132,7 @@ def run(argv, *, kind="solve", cores=None, mem_gb=0.0, cwd=None, env=None, timeo
     return subprocess.CompletedProcess(argv, res["returncode"], res.get("stdout", ""), res.get("stderr", ""))
 
 
-def follow(argv, *, kind="plan", cwd=None, env=None):
+def follow(argv, *, kind="workflow", cwd=None, env=None):
     """Run argv as a job the server owns, copying its output here as it comes; returns its exit status."""
     argv = [str(a) for a in argv]
     env = {**(os.environ if env is None else env), "DRONESHIP_IN_JOB": "1"}

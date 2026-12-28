@@ -1,17 +1,17 @@
 """The machine's one scheduler for CPU-heavy work, inside the store server (web.py routes POST /jobs here; jobs.py is the client).
 
-Why: plans, steps and scripts each ran their own pools, which multiplied to hundreds of processes; a shared set of lock files then
+Why: workflows, steps and scripts each ran their own pools, which multiplied to hundreds of processes; a shared set of lock files then
 capped them, but only at the innermost layer, by polling, with no view of what ran (2026-12-20, wiki design-iteration-store.md).
 Three pools each serve their queue in order of kind, then arrival:
 
   cores   realtime  SITL lanes, 0.5 core each by default, as measured (ArduCopter, the physics model and the flight script), CPUWeight 1000
           solve/cad FEM meshes and solves, SolidCraft, CPUWeight 100
           batch     Python pools that lease cores (balloon flights), CPUWeight 20
-  steps   step      a plan's steps, as many at once as there are cores (DRONESHIP_STEPS), CPUWeight 100
-  plans   plan      `tool run`, `try`, `faults`, `ranges`, `impact`: 4 at once (DRONESHIP_PLANS), CPUWeight 50
+  steps   step      a workflow's steps, as many at once as there are cores (DRONESHIP_STEPS), CPUWeight 100
+  workflows         `tool run`, `try`, `faults`, `ranges`, `impact`: 4 at once (DRONESHIP_WORKFLOWS), CPUWeight 50
 
-A step mostly waits on the solves and lanes it asks for, and it could not get them if steps held the cores, so steps and plans count
-against their own pools; a step's own Python is bounded by the number of steps, not counted in cores. A plan's copies are threads in its
+A step mostly waits on the solves and lanes it asks for, and it could not get them if steps held the cores, so steps and workflows count
+against their own pools; a step's own Python is bounded by the number of steps, not counted in cores. A workflow's copies are threads in its
 one process. A job is a command the server starts; a lease is cores granted to a client's own process. In each pool the head of the
 queue waits for room, and nothing behind it overtakes it, so a job that needs several cores is not starved by 1-core solves. Jobs also declare memory, and their sum
 stays within half the machine's (DRONESHIP_JOB_MEMORY_GB). A job whose owner process dies is cancelled, and a lease freed.
@@ -39,7 +39,7 @@ from pathlib import Path
 import jobs as client
 
 KINDS = {"realtime": ("cores", 0, 1000), "solve": ("cores", 1, 100), "cad": ("cores", 1, 100), "batch": ("cores", 2, 20),
-         "step": ("steps", 0, 100), "plan": ("plans", 0, 50)}   # kind: (pool, queue order, CPUWeight)
+         "step": ("steps", 0, 100), "workflow": ("workflows", 0, 50)}   # kind: (pool, queue order, CPUWeight)
 WRAP = Path(__file__).resolve().with_name("jobwrap.py")
 PR_SET_PDEATHSIG = 1
 KEEP_DONE = 200     # finished jobs listed
@@ -109,7 +109,7 @@ class Job:
         self.pool, self.stream = KINDS[self.kind][0], bool(req.get("stream"))   # stream: output is read as it comes (op read), not returned
         self.state, self.result, self.proc = "queued", {}, None
         self.submitted, self.started, self.ended = time.time(), None, None
-        self.parent = None     # the job whose scope the owner runs in: a step's plan, a solve's step
+        self.parent = None     # the job whose scope the owner runs in: a step's workflow, a solve's step
         self.changed = threading.Event()
 
     def view(self):
@@ -120,11 +120,11 @@ class Job:
 
 
 class Scheduler:
-    def __init__(self, tag, cores=None, memory_gb=None, scopes=None, steps=None, plans=None):
+    def __init__(self, tag, cores=None, memory_gb=None, scopes=None, steps=None, workflows=None):
         self.tag = tag    # unit names start with it, e.g. droneship-8765
         self.cores = float(cores or client.default_cores())
         self.size = {"cores": self.cores, "steps": float(steps or os.environ.get("DRONESHIP_STEPS") or max(1, int(self.cores))),
-                     "plans": float(plans or os.environ.get("DRONESHIP_PLANS") or 4)}
+                     "workflows": float(workflows or os.environ.get("DRONESHIP_WORKFLOWS") or 4)}
         self.memory = float(memory_gb or os.environ.get("DRONESHIP_JOB_MEMORY_GB") or client.memory_gb() * 0.5)
         self.scopes = scopes_work() if scopes is None else scopes
         self.cv = threading.Condition()

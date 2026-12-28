@@ -162,25 +162,25 @@ class Catalogue(unittest.TestCase):
         folders = ["frame", "boom", "pod", "control"]
         self.assertEqual(K.assembly_problems(tree, self.good(), folders), [])
         self.assertEqual(K.tree_parts(tree), [("frame", ()), ("boom", ("frame",)), ("pod", ("frame", "boom")), ("control", ("frame",))])
-        self.assertEqual(K.assembly_problems({"a": {}, "b": {}}, {}, ["a", "b"]), ["children: no part's plan names children, or more than one part is a root; one part, the whole craft, holds the rest"])
+        self.assertEqual(K.assembly_problems({"a": {}, "b": {}}, {}, ["a", "b"]), ["children: no part's workflow names children, or more than one part is a root; one part, the whole craft, holds the rest"])
         self.assertEqual(K.assembly_problems({"frame": {"boom": {}, "pod": {"boom": {}}}}, self.good(), folders),
                          ["children: boom is held by 2 parts"])
         self.assertEqual(K.assembly_problems({"frame": {"boom": {}, "pod": {}, "wing": {}}}, self.good(), folders),
-                         ["children: wing is not a part folder with a plan.json"])
+                         ["children: wing is not a part folder with a workflow.json"])
         self.assertEqual(K.assembly_problems({"frame": {"boom": {}}}, self.good(), folders),
                          [f"{k}: part 'pod' is in no part's children" for k in ("pod", "motor", "esc")])
 
-    def test_the_tree_comes_from_the_plans_children_and_aero_parts_run_foam(self):
+    def test_the_tree_comes_from_the_workflows_children_and_aero_parts_run_foam(self):
         import catalogue as K
-        plans = {"frame": {"children": ["boom", "pod"]}, "boom": {}, "pod": {"children": ["prop"]}, "prop": {}}
-        self.assertEqual(K.tree_from_plans(plans), {"frame": {"boom": {}, "pod": {"prop": {}}}})
-        self.assertEqual(K.tree_from_plans({"a": {}, "b": {}}), {})
+        workflows = {"frame": {"children": ["boom", "pod"]}, "boom": {}, "pod": {"children": ["prop"]}, "prop": {}}
+        self.assertEqual(K.tree_from_workflows(workflows), {"frame": {"boom": {}, "pod": {"prop": {}}}})
+        self.assertEqual(K.tree_from_workflows({"a": {}, "b": {}}), {})
         with self.assertRaisesRegex(ValueError, "more than one root"):
-            K.tree_from_plans({"a": {"children": ["x"]}, "b": {"children": ["y"]}})
+            K.tree_from_workflows({"a": {"children": ["x"]}, "b": {"children": ["y"]}})
         with self.assertRaisesRegex(ValueError, "contains itself"):
-            K.tree_from_plans({"r": {"children": ["a"]}, "a": {"children": ["b"]}, "b": {"children": ["a"]}})
+            K.tree_from_workflows({"r": {"children": ["a"]}, "a": {"children": ["b"]}, "b": {"children": ["a"]}})
         self.assertEqual(K.aero_problems({"pod": {"aero": True, "steps": ["python3 sim/flow3d.py figures x"]}, "boom": {"steps": []}}),
-                         ["pod: is aerodynamic (\"aero\": true) but its plan.json runs no OpenFOAM analysis (a step running sim/foam.py, "
+                         ["pod: is aerodynamic (\"aero\": true) but its workflow.json runs no OpenFOAM analysis (a step running sim/foam.py, "
                           "sim/flow3d.py or sim/run.py, writing a result a criterion reads)"])          # drawing only does not count
         self.assertEqual(K.aero_problems({"pod": {"aero": True, "steps": ["python3 sim/run.py configs/duct.json --out x.json"]}}), [])
 
@@ -188,13 +188,13 @@ class Catalogue(unittest.TestCase):
         import catalogue as K
         tree = {"frame": {"boom": {"pod": {}}}}
         own, both = {"views": [{"path": "f/pod.png"}]}, {"views": [{"path": "f/pod.png"}, {"path": "f/pod_exploded.png"}]}
-        plans = {"pod": both, "boom": both, "frame": {"views": [{"path": "f/frame_exploded.png"}]}}
-        self.assertEqual(K.view_problems(tree, self.good(), plans), [])
-        self.assertEqual(K.view_problems(tree, self.good(), {**plans, "pod": own}),          # motor, esc, the printed pod
-                         ["pod: holds 3 items and 0 parts, but its plan.json names no exploded view"])
-        self.assertEqual(K.view_problems(tree, self.good(), {**plans, "frame": {}}),         # no items, but parts under it
-                         ["frame: its plan.json names no view of the part itself",
-                          "frame: holds 0 items and 1 parts, but its plan.json names no exploded view"])
+        workflows = {"pod": both, "boom": both, "frame": {"views": [{"path": "f/frame_exploded.png"}]}}
+        self.assertEqual(K.view_problems(tree, self.good(), workflows), [])
+        self.assertEqual(K.view_problems(tree, self.good(), {**workflows, "pod": own}),          # motor, esc, the printed pod
+                         ["pod: holds 3 items and 0 parts, but its workflow.json names no exploded view"])
+        self.assertEqual(K.view_problems(tree, self.good(), {**workflows, "frame": {}}),         # no items, but parts under it
+                         ["frame: its workflow.json names no view of the part itself",
+                          "frame: holds 0 items and 1 parts, but its workflow.json names no exploded view"])
         one = {"pod": {"kind": "printed", "files": [], "part": "pod", "bodies": ["shroud"]}}
         self.assertEqual(K.view_problems({"pod": {}}, one, {"pod": own}), [])                # one item: its own view is enough
 

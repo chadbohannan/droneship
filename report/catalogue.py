@@ -95,10 +95,10 @@ def catalogue_problems(catalogue, bodies, prints=None, estimates=None, tracked=N
     return out
 
 
-def tree_from_plans(plans):
-    """The craft's assembly tree {root: {child: {...}}} from each part folder's plan ("children": [part, ...]): the root is the one
-    part with children that no other part names. {} if no plan names children."""
-    kids = {k: list(p.get("children", [])) for k, p in plans.items()}
+def tree_from_workflows(workflows):
+    """The craft's assembly tree {root: {child: {...}}} from each part folder's workflow ("children": [part, ...]): the root is the one
+    part with children that no other part names. {} if no workflow names children."""
+    kids = {k: list(p.get("children", [])) for k, p in workflows.items()}
     named = {c for cs in kids.values() for c in cs}
     roots = [k for k, cs in kids.items() if cs and k not in named]
 
@@ -120,19 +120,19 @@ def tree_parts(tree, up=()):
 
 
 def assembly_problems(tree, catalogue, folders):
-    """What is wrong with the craft's assembly tree (tree_from_plans), as sentences: it needs one root, each part held once, each a
-    part folder (`folders`, those with a plan.json), and every part an item sits in."""
+    """What is wrong with the craft's assembly tree (tree_from_workflows), as sentences: it needs one root, each part held once, each a
+    part folder (`folders`, those with a workflow.json), and every part an item sits in."""
     if not isinstance(tree, dict) or len(tree) != 1:
-        return ["children: no part's plan names children, or more than one part is a root; one part, the whole craft, holds the rest"]
+        return ["children: no part's workflow names children, or more than one part is a root; one part, the whole craft, holds the rest"]
     names = [k for k, _ in tree_parts(tree)]
     out = [f"children: {k} is held by {names.count(k)} parts" for k in sorted(set(names)) if names.count(k) > 1]
-    out += [f"children: {k} is not a part folder with a plan.json" for k in dict.fromkeys(names) if k not in folders]
+    out += [f"children: {k} is not a part folder with a workflow.json" for k in dict.fromkeys(names) if k not in folders]
     out += [f"{k}: part {e['part']!r} is in no part's children" for k, e in catalogue.items() if e.get("part") and e["part"] not in names]
     return out
 
 
-def view_problems(tree, catalogue, plans):
-    """Parts whose folder plan (`plans`: {part: its plan.json, parsed}) does not show them: a part with a drawn item names a view of
+def view_problems(tree, catalogue, workflows):
+    """Parts whose folder workflow (`workflows`: {part: its workflow.json, parsed}) does not show them: a part with a drawn item names a view of
     its own, and one with two or more drawn items, or with parts under it in the tree, names an exploded one (`*_exploded.png`)."""
     out = []
     items = {}
@@ -141,11 +141,11 @@ def view_problems(tree, catalogue, plans):
             items.setdefault(e["part"], []).append(k)
     below = {k: sub for k, sub in _nodes(tree)}
     for part in dict.fromkeys(list(items) + [k for k, sub in below.items() if sub]):
-        views = [v["path"] for v in plans.get(part, {}).get("views", [])]
+        views = [v["path"] for v in workflows.get(part, {}).get("views", [])]
         if not views:
-            out.append(f"{part}: its plan.json names no view of the part itself")
+            out.append(f"{part}: its workflow.json names no view of the part itself")
         if (len(items.get(part, ())) >= 2 or below.get(part)) and not any(v.endswith("_exploded.png") for v in views):
-            out.append(f"{part}: holds {len(items.get(part, ()))} items and {len(below.get(part) or {})} parts, but its plan.json names no exploded view")
+            out.append(f"{part}: holds {len(items.get(part, ()))} items and {len(below.get(part) or {})} parts, but its workflow.json names no exploded view")
     return out
 
 
@@ -158,16 +158,16 @@ def _nodes(tree):
 FOAM = re.compile(r"\bsim/\S*(foam|flow3d|run)\.py\b")   # the OpenFOAM tools: sim/foam.py, sim/flow3d.py, sim/run.py and scripts named so
 
 
-def foam_steps(plan):
-    """The plan's steps that run an OpenFOAM analysis and are not only drawing (a "figures" step is left out of trials)."""
-    return [s for s in plan.get("steps", []) if FOAM.search(s) and "figures" not in s.split()[1:3]]
+def foam_steps(workflow):
+    """The workflow's steps that run an OpenFOAM analysis and are not only drawing (a "figures" step is left out of trials)."""
+    return [s for s in workflow.get("steps", []) if FOAM.search(s) and "figures" not in s.split()[1:3]]
 
 
-def aero_problems(plans):
-    """Aerodynamic parts ("aero": true in their plan) whose plan runs no OpenFOAM analysis: each is analysed in its own
+def aero_problems(workflows):
+    """Aerodynamic parts ("aero": true in their workflow) whose workflow runs no OpenFOAM analysis: each is analysed in its own
     iteration, since flights run only on the whole craft."""
-    return [f"{k}: is aerodynamic (\"aero\": true) but its plan.json runs no OpenFOAM analysis (a step running sim/foam.py, "
-            "sim/flow3d.py or sim/run.py, writing a result a criterion reads)" for k, p in plans.items() if p.get("aero") and not foam_steps(p)]
+    return [f"{k}: is aerodynamic (\"aero\": true) but its workflow.json runs no OpenFOAM analysis (a step running sim/foam.py, "
+            "sim/flow3d.py or sim/run.py, writing a result a criterion reads)" for k, p in workflows.items() if p.get("aero") and not foam_steps(p)]
 
 
 def catalogue_counts(catalogue, bodies, placements):

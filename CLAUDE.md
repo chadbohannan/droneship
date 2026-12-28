@@ -88,7 +88,7 @@ Run from `report/`, with `R=PROJECT/PART/N`. Follow this order.
 |------|---------|-----------|
 | 1. Open | The assembly first: open (or find) the root's iteration the work is for, then `./tool iter new CAD/PROJECT/PART --for PROJECT/ROOT/N` for each part under it | You have read what it prints: the parent's notes, failed criteria and open estimates, and the items left open for this part (by the parent, or owed by other parts), and the parts it is pinned to (`./tool pins $R`) |
 | 2. Set criteria | `./tool criteria get $R > FILE`, edit, `./tool criteria set $R < FILE` | Intent, hypothesis and limits are written, each limit with its `basis`. Each item left open is either checked by a criterion or planned to be carried or dropped |
-| 3. Write the plan | `CAD/PROJECT/PART/plan.json`, copied to `cases/` in `$(./tool iter path $R)` | It lists the steps that make every result, and a deliberate fault for each new check. Its scripts are in the part's folder, so git has them |
+| 3. Write the workflow | `CAD/PROJECT/PART/workflow.json`, copied to `cases/` in `$(./tool iter path $R)` | It lists the steps that make every result, and a deliberate fault for each new check. Its scripts are in the part's folder, so git has them |
 | 4. Compare concepts | `./tool try $R NAME --set POD.wall=0.8`, then `./tool trials $R` | At least two real alternatives are compared, or you have said why there is only one |
 | 5. Baseline and lock | `./tool run $R --project`, then `./tool criteria lock $R` | Criteria are locked. They cannot change afterwards |
 | 6. Run the design | `./tool run $R` | Every criterion has a current result |
@@ -98,11 +98,11 @@ Run from `report/`, with `R=PROJECT/PART/N`. Follow this order.
 | 10. Capture | Update the wiki with the rationale and what was learned | Someone could learn it without opening the iteration |
 | 11. Hand over | Start with the decisions from Before you decide, then summarise the result and recommend the next iteration | **Stop** at the requested part. The person requests its next iteration; iterations of the parts under it go on without a request (Approval below the tree) |
 
-The plan's format is at the top of `report/trials.py`, and the estimates' format at the top of `report/estimates.py`. A new part's script follows an existing one, such as `CAD/bicopter/tilt-pod/pod.py`, and uses the shared checks in `report/cadcheck.py`.
+The workflow's format is at the top of `report/trials.py`, and the estimates' format at the top of `report/estimates.py`. A new part's script follows an existing one, such as `CAD/bicopter/tilt-pod/pod.py`, and uses the shared checks in `report/cadcheck.py`.
 
 ### Approval below the tree
 
-A request for an iteration of a part (or for work on the whole craft) approves the iterations of the parts under it in the plans' `children` that the request needs: open, run, report and re-open them without asking. That includes a follow-up iteration of a child that cannot be completed as it stands, such as one whose locked criterion turned out not to apply. Hand over once, for the requested part, with each child iteration listed: what it settled, what failed and what it changed.
+A request for an iteration of a part (or for work on the whole craft) approves the iterations of the parts under it in the workflows' `children` that the request needs: open, run, report and re-open them without asking. That includes a follow-up iteration of a child that cannot be completed as it stands, such as one whose locked criterion turned out not to apply. Hand over once, for the requested part, with each child iteration listed: what it settled, what failed and what it changed.
 
 - Each child iteration still follows every step and every rule here, its own hand-over excepted: criteria locked before the run, faults and ranges, a complete report, the wiki.
 - Stop and ask only for what is the person's: a requirement or constraint to change, an iteration of a part not under the requested one, a build-phase step, or a result that makes the request itself look wrong.
@@ -111,7 +111,7 @@ A request for an iteration of a part (or for work on the whole craft) approves t
 ### Keeping it fast
 
 - Run the cheapest check that could reject the design first: arithmetic, then geometry and overlaps, then FEM, then flights.
-- While exploring, limit runs with `--only STEP`. Run the full plan once the design has settled.
+- While exploring, limit runs with `--only STEP`. Run the full workflow once the design has settled.
 - Let the caches work. Use `--again` and `--full` only before a review or when a kept result is in doubt.
 - Calculate what adds up, such as mass and centre of mass. Do not fly the simulator to learn a sum.
 - Run long commands in the background and write the report's text meanwhile.
@@ -119,9 +119,9 @@ A request for an iteration of a part (or for work on the whole craft) approves t
 
 ### Keeping it honest
 
-- A part is changed only in its own iteration. An iteration is built with the other parts as pinned (its children, and below the root its siblings); `tool run` refuses while their folders differ. To change one, open its iteration and `tool dep add` it before locking. The whole craft (the root of the plans' `children`) owns integration: placement, flights, and the shared values in `params.py`.
+- A part is changed only in its own iteration. An iteration is built with the other parts as pinned (its children, and below the root its siblings); `tool run` refuses while their folders differ. To change one, open its iteration and `tool dep add` it before locking. The whole craft (the root of the workflows' `children`) owns integration: placement, flights, and the shared values in `params.py`.
 - A part's pictures show only what it holds, never a sibling part; how parts meet is the whole craft's picture.
-- Flights run only on the whole craft. An aerodynamic part (`"aero": true` in its plan) gets its own OpenFOAM analysis and a criterion on it.
+- Flights run only on the whole craft. An aerodynamic part (`"aero": true` in its workflow) gets its own OpenFOAM analysis and a criterion on it.
 
 - A trial is not evidence; only `tool run` on the real design is.
 - Never loosen a limit, edit a check or widen an allowance to turn a failure into a pass. If the check is wrong, fix it and say so in the report.
@@ -152,7 +152,7 @@ cd ../wiki && python3 scripts/wiki_check.py broken
 - CAD and layout checks need SolidCraft 0.53.0: set `SOLIDCRAFT_CLI` or put `solidcraft-cli` on `PATH`. Before saying it is missing, look in `~/tools/`. Structural checks need `ccx` and Gmsh, flights an ArduPilot SITL build (`sim/PROJECT/README.md`), and PDFs Google Chrome.
 - If a tool is missing, say which checks could not run. Never report them as passed.
 - The store's database has one owner, the `tool serve` server, which the first `tool` command starts. Reach the store only through `./tool`, never by opening `report/store/droneship.db`, not even to read it. Commands on different iterations may run at once. If one waits on another's transaction, `report/README.md` (One owner) says how to see which.
-- Each machine has its own store, so the same address can be a different iteration elsewhere. Check an iteration's title and date before relying on it. If a part's newest iteration is on another machine, rebuild its evidence here from the part's folder: open an iteration, then run its plan, faults and ranges.
+- Each machine has its own store, so the same address can be a different iteration elsewhere. Check an iteration's title and date before relying on it. If a part's newest iteration is on another machine, rebuild its evidence here from the part's folder: open an iteration, then run its workflow, faults and ranges.
 
 ## Git
 

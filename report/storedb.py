@@ -1,6 +1,6 @@
 """The store's database behind one server, so that every reader and writer goes through one owner.
 
-`tool serve` (web.py) owns the SQLite file. Every other process, `tool` commands and the plan steps they run alike, reaches it
+`tool serve` (web.py) owns the SQLite file. Every other process, `tool` commands and the workflow steps they run alike, reaches it
 through `connect()`, which returns a connection that acts as sqlite3's does (execute, executemany, executescript, commit, rollback,
 `with db:`, rows by name or position, lastrowid, rowcount) and sends each statement to the server's POST /db.
 

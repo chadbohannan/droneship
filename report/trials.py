@@ -1,10 +1,10 @@
-"""An iteration's plan, and design trials: the plan run on a changed design in a scratch copy of the repository.
+"""An iteration's workflow, and design trials: the workflow run on a changed design in a scratch copy of the repository.
 
-The plan is cases/plan.json in the iteration's workspace:
+The workflow is cases/workflow.json in the iteration's workspace:
   {"steps":  ["python3 CAD/P/PART/gen.py", "python3 CAD/P/PART/gen.py check {iter}/results/fit.json", ...],
    "faults": [{"name": "wall through the motor", "set": {"POD.wall": "9"}, "must_fail": ["C4"], "steps": ["gen.py$"]}]}
 Steps run in order from the repository's root; {iter} is the iteration's workspace. The project's own check
-(CAD/PROJECT/requirements.json, "check", a list of steps) always comes last, and its "faults" are added to the plan's. A fault is a trial that the criteria or craft
+(CAD/PROJECT/requirements.json, "check", a list of steps) always comes last, and its "faults" are added to the workflow's. A fault is a trial that the criteria or craft
 requirements it names must fail, which shows that their checks can see the problem they are there for. Its "steps" name
 steps by a part of their text, or by their end with a "$" after it, and default to all.
 
@@ -83,9 +83,9 @@ def pool(jobs, todo, say=print):
         return list(ex.map(lambda t: t[1](tell(t[0])), todo))
 
 
-def plan(it):
+def workflow(it):
     """{"steps", "faults", "project"} of the iteration. The project's check, "project", ends the steps; its faults run only that."""
-    f = store.workspace(it) / "cases/plan.json"
+    f = store.workflow_file(it)
     doc = json.loads(f.read_text()) if f.exists() else {}
     steps, craft = list(doc.get("steps", [])), store.requirements_doc(it["project_id"], it["part_id"])
     check = craft.get("check", [])
@@ -103,7 +103,7 @@ def pick(steps, parts, absent=None):
                 absent.append(p)
                 parts = [q for q in parts if q != p]
                 continue
-            raise ValueError(f"no step of the plan contains {p!r}; the steps are: " + "; ".join(steps or ["none"]))
+            raise ValueError(f"no step of the workflow contains {p!r}; the steps are: " + "; ".join(steps or ["none"]))
     return [s for s in steps if not parts or any(has(s, p) for p in parts)] if parts or absent is None or not absent else []
 
 
@@ -136,7 +136,7 @@ def one_step(root, ws, s, env, cache):
 
 
 def run_side_by_side(root, ws, steps, env, say, cache, deps, jobs, record=None):
-    """Each step starts once every earlier step it depends on has finished; the first failure, in the plan's order, stops new starts."""
+    """Each step starts once every earlier step it depends on has finished; the first failure, in the workflow's order, stops new starts."""
     import concurrent.futures as cf
     full = {**os.environ, **(env or {})}
     feet = [stepcache.footprint(deps, s, full) for s in steps]
@@ -231,15 +231,15 @@ def change(it, root, name, value):
 
 
 def run(db, it, name, changes=None, note="", steps=None, kind="try", must_fail=None, say=print, then=(), again=False, files=None):
-    """Run the plan on the working tree with `changes` {name: value}, and the commands `then` after it, and keep what it gave.
+    """Run the workflow on the working tree with `changes` {name: value}, and the commands `then` after it, and keep what it gave.
     Returns the trial's row."""
     if kind not in store.TRIAL_KINDS:
         raise ValueError(f"a trial is one of {', '.join(store.TRIAL_KINDS)}, not {kind!r}")
-    todo = ([] if then and not steps else pick(plan(it)["steps"], steps)) + list(then)
+    todo = ([] if then and not steps else pick(workflow(it)["steps"], steps)) + list(then)
     if kind in ("fault", "range", "impact"):
         todo = without_figures(todo)
     if not todo:
-        raise ValueError(f"{store.address(it)} has no plan: write its steps to {store.workspace(it) / 'cases/plan.json'} (see trials.py)")
+        raise ValueError(f"{store.address(it)} has no workflow: write its steps to {store.workspace(it) / 'cases/workflow.json'} (see trials.py)")
     if not store.source_rows(db, it) and not store.frozen(db, it):
         store.snapshot(db, it)  # what the trial's changes are told against; without it, a trial could not say what it changed
     with scratch(it) as (root, ws):
@@ -276,15 +276,15 @@ def run(db, it, name, changes=None, note="", steps=None, kind="try", must_fail=N
 
 
 def faults(db, it, only=None, say=print, again=False, jobs=JOBS):
-    """Run the plan's faults. One that was caught is kept, unless `again`, until the fault or the check it tests changes: it shows what
+    """Run the workflow's faults. One that was caught is kept, unless `again`, until the fault or the check it tests changes: it shows what
     the check can see, which a change of the design seldom alters. Returns store.faults()."""
-    store.refresh(db, it)  # store.faults() goes by the recorded plan
-    listed = [{**f, "must_fail": [store.own_id(db, it, i) for i in f.get("must_fail", [])]} for f in plan(it)["faults"]]
+    store.refresh(db, it)  # store.faults() goes by the recorded workflow
+    listed = [{**f, "must_fail": [store.own_id(db, it, i) for i in f.get("must_fail", [])]} for f in workflow(it)["faults"]]
     ids = {c["id"] for c in (store.criteria(db, it) or {"criteria": []})["criteria"]} | {r["id"] for r in store.uncovered(db, it)}
     for f in listed:
         if not f["must_fail"] or set(f["must_fail"]) - ids:
             raise ValueError(f"{f['name']}: must_fail is a list of criteria of {store.address(it)}: {', '.join(sorted(ids))}")
-    steps, runs = plan(it)["steps"], {t["name"]: t for t in store.trials(db, it, "fault")}
+    steps, runs = workflow(it)["steps"], {t["name"]: t for t in store.trials(db, it, "fault")}
     good = {}
     for r in store.faults(db, it):
         good[r["name"]] = good.get(r["name"], True) and r["caught"] and not r["stopped"] and not r["stale"]
@@ -303,7 +303,7 @@ def faults(db, it, only=None, say=print, again=False, jobs=JOBS):
 
 
 def impact(db, it, say=print, again=False):
-    """Run the plan with the checks as they were when the criteria were locked, on the design as it is now. Every criterion
+    """Run the workflow with the checks as they were when the criteria were locked, on the design as it is now. Every criterion
     whose value then differs from its present result is one that the changes to the checks reached. Returns store.impact()."""
     changes = store.check_changes(db, it)
     if not changes:
@@ -324,11 +324,11 @@ def own_db(f):
 
 
 def ranges(db, it, only=None, again=False, say=print, full=False, jobs=JOBS):
-    """Run the estimates of estimates.json at the ends of their ranges, by the shortcuts described in estimates.py or, with `full`, the plan
-    at both ends of each. Then, for a criterion that only several of them together could overturn, or that calculated ones could, run the plan
+    """Run the estimates of estimates.json at the ends of their ranges, by the shortcuts described in estimates.py or, with `full`, the workflow
+    at both ends of each. Then, for a criterion that only several of them together could overturn, or that calculated ones could, run the workflow
     with all of those at their worse ends. A run that still holds is kept, unless `again`. Returns estimates.effects()."""
     store.refresh(db, it)
-    steps, runs, done = plan(it)["steps"], {t["name"]: t for t in store.trials(db, it, "range")}, set()
+    steps, runs, done = workflow(it)["steps"], {t["name"]: t for t in store.trials(db, it, "range")}, set()
     now = estimates.measured(db, it)
     files = list(dict.fromkeys(r["value"].split(":", 1)[0] for r in now.values()))
     only = [only] if isinstance(only, str) else only
@@ -361,12 +361,12 @@ def ranges(db, it, only=None, again=False, say=print, full=False, jobs=JOBS):
                 absent = []
                 todo = pick(steps, e["calc"], absent)
                 if absent:
-                    say(f"{name}: this plan has no step for {', '.join(absent)}; that part of the estimate is left out")
+                    say(f"{name}: this workflow has no step for {', '.join(absent)}; that part of the estimate is left out")
                 at(name, changes, todo, [e["command"]])
             elif (todo := estimates.steps_of(e, steps)):
                 at(name, changes, todo)
             else:
-                say(f"{name}: this plan has none of its steps ({', '.join(e['steps'])}), so it is not run here")
+                say(f"{name}: this workflow has none of its steps ({', '.join(e['steps'])}), so it is not run here")
 
     if not full:
         sums = [(f"{e['id']} {end}", c) for e in every if e["command"] for end, c in e["ends"].items()]

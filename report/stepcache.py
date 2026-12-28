@@ -1,4 +1,4 @@
-"""Keep a plan step's output and give it back when the step would read the same files again.
+"""Keep a workflow step's output and give it back when the step would read the same files again.
 
 Used by trials, faults and ranges (trials.run), each in a scratch copy of the repository, never by `tool run`. A step runs once with
 trace/sitecustomize.py on its PYTHONPATH, which records every file its Python processes open, list or hand to a program. What it read inside
@@ -7,7 +7,7 @@ entries read is the same (or absent alike): its files are written back instead.
 
 Steps run without bytecode, so that every module is read as source and seen.
 
-What the trace cannot see: a file read by a program other than Python whose path it was not given (none of the plan's programs does
+What the trace cannot see: a file read by a program other than Python whose path it was not given (none of the workflow's programs does
 this: SolidCraft, ccx and Gmsh get their paths as arguments or from Python), and files outside the copy, which only the tools' paths in
 the key stand for. Set DRONESHIP_NOCACHE=1 to run every step anew; it is still traced, and its entry written.
 """

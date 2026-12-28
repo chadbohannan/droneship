@@ -28,12 +28,14 @@ The detail is kept on four pages:
 | 3. Design quality | A placeholder beam ran through the motor for three iterations; design variants left no record; each part's criteria were copied by hand | Craft-wide requirements that every part inherits; overlap checks inside each part, with declared exceptions; `tool try` for recorded variants; deliberate-fault tests; a shared check library (`cadcheck.py`); figures traced like results |
 | 4. Honest inputs | The simulator's own craft file still described a 565 g craft with a discarded carbon boom while the layout weighed 594 g; a pass by 1% looked like any other | One craft definition: `craft.py` derives the flight model from the CAD parts, and flight is a craft requirement. `estimates.json` gives each estimate a range, and `tool ranges` tests the ends and ranks what to measure first |
 | 5. Efficiency | 37 range runs for 19 estimates took about 3 hours and repeated the same finding; all faults reran every time | Mass ranges are calculated, others run only at the stated worse end, related flight estimates share a run, and a caught fault is kept until it or its check changes |
-| 6. Ranges across parts | `tool ranges` stopped when an estimate named a step that the part's plan lacked | That part of the estimate is left out with a note; `--only` can be repeated |
+| 6. Ranges across parts | `tool ranges` stopped when an estimate named a step that the part's workflow lacked | That part of the estimate is left out with a note; `--only` can be repeated |
 | 7. One owner | Every process opened the database itself; a second writer failed after 5 s | All access goes through `tool serve`, which gives one connection at a time the database |
 | 8. Reports and their reuse | Long prose that no tool read; what was left open was lost between iterations | `open` blocks of items that the next iteration must answer; labelled figures; a parallel test runner |
 | 9. Speed | 21 faults and six ranges took most of a 44 min batch | Parallel faults and ranges, no figures in them, one solve per case in a trial, parallel layout tilts: 2.3 times faster |
 
 SolidCraft, CalculiX and ArduPilot's software-in-the-loop (SITL) simulator were also installed on the ARM development machine. Layout, stress and flight checks now run there.
+
+**`plan.json` became `workflow.json` (2026-12-27).** The file lists the steps that generate, check and draw a part, its deliberate faults and its views. "Plan" suggested what to do next, which the owner wants to keep as a document of its own. "Analysis" was considered and rejected, because the file also makes the CAD and the figures. The word changed everywhere it meant this: the Jobs page's gauge, the job kind and the documentation. Iterations made before then keep their `plan.json`, and the tools read either name. Neither name counts as part of a part's design when pins are compared.
 
 **An open report no longer jumps (2026-12-27).** The owner lost their place while reading a report that a run was writing to. Each saved result replaced the whole page and put back the distance from the top, so anything added above moved the text. Now only what differs is replaced and the paragraph on screen is held still. On airframe/15's page with a block added above, the old way moved the text by 274 px and the new way by none.
 
@@ -86,7 +88,7 @@ This is a rough judgement from three iterations, not a measurement. Iteration ti
 | Parts that fit the whole craft | Better. The pod was judged on the craft's mass, balance and clearances, not only its own | Medium: the pod's craft criteria were partly copied by hand |
 | Knowing what to do next | Better. The ranking points to a few weighings and one diameter instead of more analysis | Medium: no measurement has followed yet |
 | Exploring alternatives | Little change. Trials came after the pod's design was finished, so they confirmed choices and did not shape them | Low |
-| Speed of an iteration | Mixed. Less is redone by hand, but there is more to write and run; the pod's full plan takes about 12 min and its report is about 15 pages | Low: no baseline |
+| Speed of an iteration | Mixed. Less is redone by hand, but there is more to write and run; the pod's full workflow takes about 12 min and its report is about 15 pages | Low: no baseline |
 
 The main gain is in how far a result can be believed, more than in how fast parts improve. The joint and pod moved from placeholder boxes to printable parts, but that came mostly from working on real parts with working solvers. The tools' part was to keep the failures, the exceptions and the thin margins in view.
 

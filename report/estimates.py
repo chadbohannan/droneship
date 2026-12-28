@@ -4,8 +4,8 @@ CAD/PROJECT/estimates.json: {"estimates": [
   {"id": "battery", "quantity": "Battery mass", "unit": "g", "low": 174, "high": 190, "sets": ["STANDINS.battery-rail.battery.0"],
    "basis": "what the range rests on", "settle": "weigh it", "steps": ["gen_standins.py", "layout"]}]}
 `sets` names the design values (NAME or FILE:NAME) that hold the estimate, so its present value is read from the design and
-written only there. With "times": true, low and high are factors on each of them. "steps" names the plan's steps that the
-values matter to, as in a plan (trials.py), and defaults to all; criteria measured by other steps are listed as not tested. Four optional keys save runs:
+written only there. With "times": true, low and high are factors on each of them. "steps" names the workflow's steps that the
+values matter to, as in a workflow (trials.py), and defaults to all; criteria measured by other steps are listed as not tested. Four optional keys save runs:
   "fixed_by": ["--set X="]        texts of a step that show it sets its own value in place of this estimate. Such a step would only repeat its
                                   result, so it is left out here, and from a group unless another member needs it. Name one only if the step's
                                   result cannot depend on the estimate in any other way.
@@ -13,9 +13,9 @@ values matter to, as in a plan (trials.py), and defaults to all; criteria measur
                                   more of a criterion's margin. A kink does not show that way: an end that changes nothing says nothing of the other.
   "group": "flight"               with "worse": the group's members are run together, each at its worse end, and one by one only if that
                                   overturns a criterion or uses NEAR or more of its margin.
-  "calc": ["gen_standins.py"]     its ends are calculated: these steps of the plan, then the file's own "calc", a command that writes the
+  "calc": ["gen_standins.py"]     its ends are calculated: these steps of the workflow, then the file's own "calc", a command that writes the
                                   results' files with the few values it can work out. It must first give what the checks give for the present design.
-`tool ranges --full` runs the plan at both ends of each, as if the last three were not there.
+`tool ranges --full` runs the workflow at both ends of each, as if the last three were not there.
 
 `trials.ranges` runs all this. effects() compares those runs with the present results: the share of a
 criterion's margin that an end uses up (1 is the limit), where on the way there the limit is reached, taking the way as a
@@ -104,7 +104,7 @@ def fixed(e, step):
 
 
 def steps_of(e, steps):
-    """The steps of a plan that estimate `e` matters to."""
+    """The steps of a workflow that estimate `e` matters to."""
     steps = [s for s in steps if not fixed(e, s)]
     return [s for s in steps if any(s.endswith(p[:-1]) if p.endswith("$") else p in s for p in e["steps"])] if e.get("steps") else list(steps)
 
@@ -175,7 +175,7 @@ def effects(db, it):
     moves, out, grouped = {}, [], groups(every)
 
     import trials  # here, as trials imports this module
-    steps, counted = trials.plan(it)["steps"], set()
+    steps, counted = trials.workflow(it)["steps"], set()
 
     def read(t, changes, members):
         """(reasons it is out of date, {id: row})."""
@@ -203,7 +203,7 @@ def effects(db, it):
     for e in every:
         row = {**e, "ran": [], "missing": [], "skipped": [], "calculated": [], "with": [], "stale": [], "stopped": [], "effects": [],
                "outside": not e.get("command") and not e.get("group") and not steps_of(e, steps)}
-        if row["outside"]:  # the plan has none of its steps: nothing here can show its effect, so nothing is left to run
+        if row["outside"]:  # the workflow has none of its steps: nothing here can show its effect, so nothing is left to run
             row.update(untested=[], fixed=[], used=0.0)
             out.append(row)
             continue
@@ -298,7 +298,7 @@ def span(e):
 def how(e):
     """What of an estimate's range was not run in full, as phrases."""
     if e.get("outside"):
-        return [f"not in this plan: none of its steps ({', '.join(e['steps'])}) is one of the plan's"]
+        return [f"not in this workflow: none of its steps ({', '.join(e['steps'])}) is one of the workflow's"]
     out = [f"not run: {', '.join(e['missing'])}"] if e["missing"] else []
     out += [f"calculated, for {', '.join(e['calculated'])} only"] if e["calculated"] else []
     out += [f"run together with {' and '.join(e['with'])}, each at its worse end, so this is the effect of all"] if e["with"] else []
@@ -317,9 +317,9 @@ def said(x, quantity):
 
 
 def unreached(db, it, fx):
-    """The criteria whose file is written by a step that no estimate names, though some estimate has steps in the plan."""
+    """The criteria whose file is written by a step that no estimate names, though some estimate has steps in the workflow."""
     import trials
-    steps, inside = trials.plan(it)["steps"], [e for e in fx["estimates"] if not e["outside"]]
+    steps, inside = trials.workflow(it)["steps"], [e for e in fx["estimates"] if not e["outside"]]
     if not inside:
         return []
     of = {i: [s for s in steps if f"/{Path(r['value'].split(':', 1)[0]).name}" in s] for i, r in measured(db, it).items()}
@@ -348,7 +348,7 @@ def notes(db, it):
         out.append(store.Note("ranges_untested", f"the ranges of {len(todo)} estimates are not tested on this design ({', '.join(todo[:6])}{', ...' if len(todo) > 6 else ''}): `tool ranges {store.address(it)}`"))
     if not todo and (never := unreached(db, it, fx)):
         out.append(store.Note("estimate_unreached", f'no estimate\'s range reaches {", ".join(never)}: name the step that measures it in the "steps" of the estimates it depends on ({FILE})'))
-    out += [store.Note("estimate_stops", f"with {e['quantity']} at its {' and '.join(e['stopped'])} end the plan stops with an error, so part of the results is unknown there") for e in fx["estimates"] if e["stopped"]]
+    out += [store.Note("estimate_stops", f"with {e['quantity']} at its {' and '.join(e['stopped'])} end the workflow stops with an error, so part of the results is unknown there") for e in fx["estimates"] if e["stopped"]]
     if (left := unranged(db, it)):
         out.append(store.Note("estimate_unranged", f"estimates without a tested range: {', '.join(left)}"))
     return out

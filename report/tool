@@ -16,18 +16,18 @@ current directory. Run `tool <command> -h` for details.
   criteria lock ITER                        freeze criteria.json before running analyses
   criteria drop ITER ID REASON              why a criterion of the parent iteration is no longer checked
   criteria eval ITER                        evaluate criteria against current results
-  run ITER [--only TEXT] [--project]        run the iteration's plan, cases/plan.json, for real (see trials.py)
-  try ITER NAME [--set POD.wall=1.0]        run the plan on a variant in a scratch copy; nothing in the design changes
+  run ITER [--only TEXT] [--project]        run the iteration's workflow, cases/workflow.json, for real (see trials.py)
+  try ITER NAME [--set POD.wall=1.0]        run the workflow on a variant in a scratch copy; nothing in the design changes
   trials ITER [NAME --restore DIR]          the variants tried, side by side; write one's design files to DIR
-  faults ITER [--only TEXT] [--again]       put the plan's deliberate faults in a copy: each must fail its criterion
+  faults ITER [--only TEXT] [--again]       put the workflow's deliberate faults in a copy: each must fail its criterion
   impact ITER [--list]                      run with the checks as locked: which criteria the changes to the checks reach
   ranges ITER [--only ID]... [--full]        test the ends of each estimate's range and rank what to measure
   report check ITER                         list problems that would block a build
   report build ITER                         render report.json to ITER/<id>-report.pdf
   report build PROJECT/PART/N [--out PDF] [--full]  render a store iteration to a PDF; --full prints the detail open
   serve [--port 8765] [--host 0.0.0.0]      local web view of the store; open pages update live
-  jobs [--all]                              the scheduler's jobs: plans, their steps, the work under each
-  cancel ID [ID ...]                        cancel scheduled jobs; a plan takes its steps and their work with it
+  jobs [--all]                              the scheduler's jobs: workflows, their steps, the work under each
+  cancel ID [ID ...]                        cancel scheduled jobs; a workflow takes its steps and their work with it
   store import FOLDER PROJECT PART N        import an iteration folder into the document store
   show PROJECT/PART/N [--json]              an iteration from the store: what its parent left to do, criteria, verdict
   compare PROJECT/PART/N [BASE]             metrics, parameters and source files against its parent or BASE
@@ -421,13 +421,13 @@ def cmd_run(a):
     db, it = stored(a.iter)
     if store.frozen(db, it):
         raise ValueError(f"{store.address(it)} is history; start a new iteration")
-    check = trials.plan(it)["project"]
+    check = trials.workflow(it)["project"]
     if a.project and not check:
         raise ValueError(f"CAD/{it['project_id']}/requirements.json names no check")
-    steps = check if a.project else trials.pick(trials.plan(it)["steps"], a.only)
+    steps = check if a.project else trials.pick(trials.workflow(it)["steps"], a.only)
     store.require_pins(db, it)
     if not steps:
-        raise ValueError(f"{store.address(it)} has no plan: write its steps to {store.workspace(it) / 'cases/plan.json'} (see trials.py)")
+        raise ValueError(f"{store.address(it)} has no workflow: write its steps to {store.workspace(it) / 'cases/workflow.json'} (see trials.py)")
     failed, log = trials.run_steps(REPO, store.workspace(it), steps, say=lambda s: print(s, flush=True), deps=store.ROOT / "cache/steps")
     store.sync(db, it)
     if failed:
@@ -517,7 +517,7 @@ def cmd_impact(a):
         print(f"moved  {i:16} as locked {was:>10} -> now {now_:>10}")
     print(f"same   {len(r['same'])} criteria: {', '.join(r['same'])}")
     if r.get("failed"):
-        print(f"as locked, the plan fails at: {r['failed']} (the criteria after it are not compared)")
+        print(f"as locked, the workflow fails at: {r['failed']} (the criteria after it are not compared)")
     if r["stale"]:
         print(f"STALE: {r['stale']}; run `tool impact {a.iter}` again")
 
@@ -796,7 +796,7 @@ def cmd_serve(a):
 
 
 def cmd_jobs(a):
-    """The scheduler's jobs as a tree: plans, their steps, the work under each; with --all, the latest finished too."""
+    """The scheduler's jobs as a tree: workflows, their steps, the work under each; with --all, the latest finished too."""
     import jobs
     import web
     if not jobs.server():
@@ -831,7 +831,7 @@ def cmd_jobs(a):
 
 
 def cmd_cancel(a):
-    """Cancel jobs by id: a plan takes its steps and their work with it."""
+    """Cancel jobs by id: a workflow takes its steps and their work with it."""
     import jobs
     if not jobs.server():
         sys.exit("no scheduler: DRONESHIP_JOBS=local, or no store server could start")
@@ -994,12 +994,12 @@ def main():
     p.add_argument("iter", help=ITER)
     p.set_defaults(fn=cmd_criteria_eval)
 
-    p = top.add_parser("run", help="run the iteration's plan (cases/plan.json) on the real design and evaluate the criteria")
+    p = top.add_parser("run", help="run the iteration's workflow (cases/workflow.json) on the real design and evaluate the criteria")
     p.add_argument("iter", help=ITER)
     p.add_argument("--only", action="append", help="only the steps that contain this text")
     p.add_argument("--project", action="store_true", help="only the project's check of its requirements")
     p.set_defaults(fn=cmd_run)
-    p = top.add_parser("try", help="run the plan on a variant, in a scratch copy of the repository, and compare")
+    p = top.add_parser("try", help="run the workflow on a variant, in a scratch copy of the repository, and compare")
     p.add_argument("iter", help=ITER)
     p.add_argument("name", help="short name of the variant; the same name again replaces it in the comparison")
     p.add_argument("--set", action="append", default=[], metavar="[FILE:]NAME=VALUE", help="a design value, named as `tool compare` does, e.g. "
@@ -1013,7 +1013,7 @@ def main():
     p.add_argument("--note", help="write trial NAME's note anew, - for standard input: the question it asks, a blank line, then what it showed, as Markdown")
     p.add_argument("--restore", metavar="DIR", help="write the design files that trial NAME ran on into DIR")
     p.set_defaults(fn=cmd_trials)
-    p = top.add_parser("faults", help="run the plan's deliberate faults; each must fail the criterion it names")
+    p = top.add_parser("faults", help="run the workflow's deliberate faults; each must fail the criterion it names")
     p.add_argument("iter", help=ITER)
     p.add_argument("--only", help="only faults whose name contains this text")
     p.add_argument("--again", action="store_true", help="also repeat those whose fault and check have not changed; do so before a review. Steps whose files are unchanged still come from the cache (DRONESHIP_NOCACHE=1 runs them all anew)")
@@ -1021,17 +1021,17 @@ def main():
     p.add_argument("--list", action="store_true", help="show the last results without running")
     p.set_defaults(fn=cmd_faults)
 
-    p = top.add_parser("impact", help="run the plan with the checks put back as they were locked; shows which criteria their changes reach")
+    p = top.add_parser("impact", help="run the workflow with the checks put back as they were locked; shows which criteria their changes reach")
     p.add_argument("iter", help=ITER)
     p.add_argument("--again", action="store_true", help="run it again even if it is current; steps whose files are unchanged come from the cache (DRONESHIP_NOCACHE=1 runs them all anew)")
     p.add_argument("--list", action="store_true", help="show the last impact run without running")
     p.set_defaults(fn=cmd_impact)
 
-    p = top.add_parser("ranges", help="run the plan with the estimates at the ends of their ranges (CAD/PROJECT/estimates.json)")
+    p = top.add_parser("ranges", help="run the workflow with the estimates at the ends of their ranges (CAD/PROJECT/estimates.json)")
     p.add_argument("iter", help=ITER)
     p.add_argument("--only", action="append", help="only estimates whose id contains this text; repeat for several")
     p.add_argument("--again", action="store_true", help="also repeat runs that still hold")
-    p.add_argument("--full", action="store_true", help="the whole plan at both ends of each: nothing calculated, grouped or left out")
+    p.add_argument("--full", action="store_true", help="the whole workflow at both ends of each: nothing calculated, grouped or left out")
     p.add_argument("--jobs", type=int, help="how many run at a time; by default a quarter of the cores, at most 4")
     p.add_argument("--list", action="store_true", help="show the last results without running")
     p.set_defaults(fn=cmd_ranges)
@@ -1046,10 +1046,10 @@ def main():
     p.add_argument("--full", action="store_true", help="print the detail sections open (by default they print closed, as the web page shows them)")
     p.set_defaults(fn=cmd_report_build)
 
-    p = top.add_parser("jobs", help="the machine's scheduled jobs: plans, their steps, the work under each (also /jobs in the web view)")
+    p = top.add_parser("jobs", help="the machine's scheduled jobs: workflows, their steps, the work under each (also /jobs in the web view)")
     p.add_argument("--all", action="store_true", help="the latest finished jobs too")
     p.set_defaults(fn=cmd_jobs)
-    p = top.add_parser("cancel", help="cancel scheduled jobs by id; a plan takes its steps and their work with it")
+    p = top.add_parser("cancel", help="cancel scheduled jobs by id; a workflow takes its steps and their work with it")
     p.add_argument("ids", nargs="+", type=int)
     p.set_defaults(fn=cmd_cancel)
     p = top.add_parser("serve", help="web view of the store; pages update live")
@@ -1163,7 +1163,7 @@ def main():
     a = ap.parse_args()
     if a.fn in (cmd_run, cmd_try, cmd_faults, cmd_ranges, cmd_impact) and not getattr(a, "list", False) \
             and not os.environ.get("DRONESHIP_IN_JOB") and os.environ.get("DRONESHIP_JOBS") != "local":
-        import jobs   # the plan belongs to the store server's scheduler: listed, cancelled with Ctrl-C, not stopped by closing the terminal
+        import jobs   # the workflow belongs to the store server's scheduler: listed, cancelled with Ctrl-C, not stopped by closing the terminal
         sys.exit(jobs.follow([sys.executable, Path(__file__).resolve(), *sys.argv[1:]]))
     import sqlite3
     try:

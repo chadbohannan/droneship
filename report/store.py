@@ -188,7 +188,7 @@ CREATE TABLE IF NOT EXISTS dropped (       -- why a criterion of the parent iter
   created TEXT NOT NULL,
   PRIMARY KEY (iteration_id, criterion)
 );
-CREATE TABLE IF NOT EXISTS trial (         -- a run of the iteration's plan on a changed design, in a scratch copy (trials.py)
+CREATE TABLE IF NOT EXISTS trial (         -- a run of the iteration's workflow on a changed design, in a scratch copy (trials.py)
   id INTEGER PRIMARY KEY,
   iteration_id INTEGER NOT NULL REFERENCES iteration(id),
   kind TEXT NOT NULL,                       -- one of TRIAL_KINDS, checked by trials.run()
@@ -386,6 +386,26 @@ def record_all_refs(db, it):
                 + [cr["value"].split(":", 1)[0] for cr in (json.loads(c["doc"])["criteria"] if c else [])])
 
 
+WORKFLOW = "workflow.json"             # what makes a part's results: its steps, faults and views (trials.py)
+OLD_WORKFLOW = "plan.json"              # its name in iterations made before 2026-12-27, whose files stay as they are
+
+
+def is_workflow(path):
+    """Whether a file is a part's workflow, by either name: it is not part of the part's design."""
+    return path.rsplit("/", 1)[-1] in (WORKFLOW, OLD_WORKFLOW)
+
+
+def workflow_file(it):
+    """The iteration's workflow in its workspace: cases/workflow.json, or cases/plan.json where only that older name exists."""
+    new, old = (workspace(it) / "cases" / n for n in (WORKFLOW, OLD_WORKFLOW))
+    return old if old.exists() and not new.exists() else new
+
+
+def workflow_doc(db, it):
+    """The iteration's recorded workflow, parsed, by either name; or None."""
+    return file_doc(db, it, f"cases/{WORKFLOW}") or file_doc(db, it, f"cases/{OLD_WORKFLOW}")
+
+
 @once
 def file_doc(db, it, file):
     """Parsed JSON of `file` relative to iteration `it`, or None."""
@@ -445,7 +465,7 @@ REQUIREMENTS = "requirements.json"
 
 def requirements_doc(project, part=None):
     """CAD/PROJECT/requirements.json: {"check": [commands that measure them], "requirements": [criteria], "faults": as in a
-    plan (trials.py)}, or {}. With `part`, what applies to that part (at_level)."""
+    workflow (trials.py)}, or {}. With `part`, what applies to that part (at_level)."""
     f = REPO / "CAD" / project / REQUIREMENTS
     doc = json.loads(f.read_text()) if f.is_file() else {}
     return at_level(doc, project, part) if part else doc
@@ -467,19 +487,19 @@ def at_level(doc, project, part):
     return out
 
 
-def part_plans(project):
-    """{part: its folder's plan.json, parsed} for every part folder of the project in the working copy."""
+def part_workflows(project):
+    """{part: its folder's workflow.json, parsed} for every part folder of the project in the working copy."""
     root = REPO / "CAD" / project
-    return {d.name: json.loads((d / "plan.json").read_text()) for d in sorted(root.iterdir()) if (d / "plan.json").is_file()} \
+    return {d.name: json.loads((d / "workflow.json").read_text()) for d in sorted(root.iterdir()) if (d / "workflow.json").is_file()} \
         if root.is_dir() else {}
 
 
 def assembly(project):
-    """How the craft's parts nest, {root: {child: {...}}}, from the "children" each part folder's plan.json names, read from the
+    """How the craft's parts nest, {root: {child: {...}}}, from the "children" each part folder's workflow.json names, read from the
     working copy (navigation and the folder's defaults, not evidence: an iteration's own children are the ones it pins), or {}."""
     import catalogue
     try:
-        return catalogue.tree_from_plans(part_plans(project))
+        return catalogue.tree_from_workflows(part_workflows(project))
     except ValueError:
         return {}
 
@@ -733,15 +753,15 @@ def check_moved(db, it, trial, file):
 
 
 def removed_faults(db, it):
-    """Faults that were run and are no longer in the plan: their names."""
-    doc = file_doc(db, it, "cases/plan.json")
+    """Faults that were run and are no longer in the workflow: their names."""
+    doc = workflow_doc(db, it)
     listed = {f["name"] for f in doc.get("faults", []) + requirements_doc(it["project_id"], it["part_id"]).get("faults", [])} if doc else None
     return [] if listed is None else [t["name"] for t in trials(db, it, "fault") if t["name"] not in listed]
 
 
 @audited
 def faults(db, it, removed=False):
-    """Each deliberate fault of the plan (or, with `removed`, each that was taken out of it) with what each criterion it should fail gave: [{"name", "criterion", "shown", "caught", "stopped", "stale", "now"}].
+    """Each deliberate fault of the workflow (or, with `removed`, each that was taken out of it) with what each criterion it should fail gave: [{"name", "criterion", "shown", "caught", "stopped", "stale", "now"}].
     `stale` names the parts of the check in which the fault's run and the present result differ, `design` what else of the design does."""
     out, rows = [], {r["id"]: r for r in evaluate(db, it) + uncovered(db, it)}
     gone, moved = set(removed_faults(db, it)), {}
@@ -752,9 +772,9 @@ def faults(db, it, removed=False):
         out.append({"design": moved[t["id"]], "name": t["name"], "criterion": r["id"], "text": r["text"], "shown": r["shown"], "unit": r.get("unit", ""), "limit": r["limit_text"],
                     "caught": r["result"] == "fail", "stopped": t["failed_step"], "stale": stale,
                     "now": format_value(rows[r["id"]]["measured"], r.get("fmt")) if rows[r["id"]]["measured"] is not None else None})
-    doc = file_doc(db, it, "cases/plan.json") or {}
+    doc = workflow_doc(db, it) or {}
     order = {f["name"]: i for i, f in enumerate(doc.get("faults", []) + requirements_doc(it["project_id"], it["part_id"]).get("faults", []))}
-    return sorted(out, key=lambda f: order.get(f["name"], len(order)))  # in the plan's order, which runs at once do not keep
+    return sorted(out, key=lambda f: order.get(f["name"], len(order)))  # in the workflow's order, which runs at once do not keep
 
 
 @once
@@ -766,17 +786,17 @@ def never_failed(db, it):
 
 
 def named_views(db, it):
-    """The pictures an iteration should show of its assembly: the part's own subassembly ("views" in its cases/plan.json),
+    """The pictures an iteration should show of its assembly: the part's own subassembly ("views" in its cases/workflow.json),
     then the whole craft ("views" in the project's requirements file; only on the assembly tree's root, pictures_craft), each [{"path", "caption", "part"}]. A path may hold
     `*` to name every file that matches (each flight's animation), and "min" says how many must match (default 1)."""
-    plan = file_doc(db, it, "cases/plan.json") or {}
-    return [{**v, "part": True} for v in plan.get("views", [])] + \
+    workflow = workflow_doc(db, it) or {}
+    return [{**v, "part": True} for v in workflow.get("views", [])] + \
         ([{**v, "part": False} for v in requirements_doc(it["project_id"]).get("views", [])] if pictures_craft(it) else [])
 
 
 def pictures_craft(it):
     """Whether the iteration's report shows the craft-wide views: they picture the whole craft, so they belong to the root of the
-    craft's assembly tree (the plans' children), and to every part of a craft without one. A part below the root links up to it instead."""
+    craft's assembly tree (the workflows' children), and to every part of a craft without one. A part below the root links up to it instead."""
     tree = assembly(it["project_id"])
     return not tree or it["part_id"] == next(iter(tree))
 
@@ -791,7 +811,7 @@ def _matches(db, it, v):
 
 def views(db, it):
     """The named views (named_views) that this iteration has, in that order, a pattern's matches one by one. Every iteration
-    that runs the craft checks draws the craft's; a part's plan draws its own. The report shows them first."""
+    that runs the craft checks draws the craft's; a part's workflow draws its own. The report shows them first."""
     return [{**v, "path": f, "caption": v["caption"] + (f": {Path(f).stem.replace('-', ' ')}" if "*" in v["path"] else "")}
             for v in named_views(db, it) for f in _matches(db, it, v)]
 
@@ -809,7 +829,7 @@ def view_problems(db, it):
     for v in named:
         got, least = len(_matches(db, it, v)), v.get("min", 1)
         if got < least:
-            what, how = ("the part's subassembly", "run the plan") if v["part"] else ("the assembly", "run the craft checks")
+            what, how = ("the part's subassembly", "run the workflow") if v["part"] else ("the assembly", "run the craft checks")
             out.append(f"the report lacks a view of {what}: {v['path']} ({v['caption']}), {got} of {least}: {how}")
     return out
 
@@ -1195,7 +1215,7 @@ CATEGORIES = {
     "estimates_together": ("person", "estimates together could overturn a result", "estimates together could overturn {n} results"),
     "ranges_untested": ("agent", "run ranges on this design", "run ranges on this design"),
     "estimate_unreached": ("person", "an estimate's range reaches no step", "{n} estimate ranges reach no step"),
-    "estimate_stops": ("person", "the plan stops at an estimate's end", "the plan stops at {n} estimate ends"),
+    "estimate_stops": ("person", "the workflow stops at an estimate's end", "the workflow stops at {n} estimate ends"),
     "estimate_unranged": ("person", "estimates without a tested range", "estimates without a tested range"),
     "estimate_error": ("person", "the estimates could not be read", "the estimates could not be read"),
     "no_snapshot": ("agent", "no source snapshot", "no source snapshot"),
@@ -1288,7 +1308,7 @@ def warnings(db, it):
     for f in faults(db, it, removed=True):
         if not f["caught"]:
             missed.setdefault(f["name"], []).append(f)
-    out += [Note("fault_removed", f"fault test \"{n}\" was taken out of the plan after {', '.join(f['criterion'] for f in fs)} did not catch it (gave "
+    out += [Note("fault_removed", f"fault test \"{n}\" was taken out of the workflow after {', '.join(f['criterion'] for f in fs)} did not catch it (gave "
                  f"{', '.join(f['shown'] or 'no result' for f in fs)})") for n, fs in missed.items()]
     if (never := never_failed(db, it)) and not frozen(db, it):
         out.append(Note("never_failed", f"nothing shows that {len(never)} checks can fail{_names(never, 6)}: no run or fault test has made them. `tool faults {address(it)}`"))
@@ -1318,7 +1338,7 @@ def warnings(db, it):
         else:
             mv = ", ".join(f"{i} ({a} as locked, {b} now)" for i, a, b in imp["moved"][:6]) + \
                 (f" and {len(imp['moved']) - 6} more" if len(imp["moved"]) > 6 else "")
-            failed = f" As locked, the plan fails at `{imp['failed']}`, so the criteria after it cannot be compared." if imp.get("failed") else ""
+            failed = f" As locked, the workflow fails at `{imp['failed']}`, so the criteria after it cannot be compared." if imp.get("failed") else ""
             out.append(Note("checks_changed", f"the checks changed since locking: {what}.{failed} Run as locked, " +
                             (f"it moves {mv}; the other {len(imp['same'])} criteria are the same" if imp["moved"] else
                              f"no criterion moves ({len(imp['same'])} the same)")))
@@ -1691,10 +1711,13 @@ def new_iteration(db, project, part, parent=None, source=None, source_format=Non
             for u in used:
                 on = find(db, f"{u['project_id']}/{u['part_id']}/{newest(db, u['project_id'], u['part_id']) or u['number']}")
                 db.execute("INSERT OR IGNORE INTO dependency (iteration_id, on_id, role, created) VALUES (?,?,?,?)", (it["id"], on["id"], u["role"], now()))
-        for f in db.execute("SELECT path, sha256 FROM file WHERE iteration_id=? AND path LIKE 'cases/%'", (up["id"],)).fetchall():
-            if f["path"] == "cases/plan.json" or f["path"].endswith(".py"):  # the plan and its scripts carry over
-                (workspace(it) / f["path"]).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(object_path(f["sha256"]), workspace(it) / f["path"])
+        files = {f["path"]: f["sha256"] for f in db.execute("SELECT path, sha256 FROM file WHERE iteration_id=? AND path LIKE 'cases/%'", (up["id"],))}
+        if (old := files.pop(f"cases/{OLD_WORKFLOW}", None)):
+            files.setdefault(f"cases/{WORKFLOW}", old)     # carried over under today's name
+        for path, digest in files.items():
+            if path == f"cases/{WORKFLOW}" or path.endswith(".py"):  # the workflow and its scripts carry over
+                (workspace(it) / path).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(object_path(digest), workspace(it) / path)
     pin_tree(db, it)
     if made_for is not None:   # last: its pins override the parent's copied ones and pin_tree's newest
         attach(db, it, made_for)
@@ -1708,25 +1731,25 @@ def new_iteration(db, project, part, parent=None, source=None, source_format=Non
 
 
 def aero_problems(db, it):
-    """An aerodynamic part ("aero": true in its plan) is analysed with OpenFOAM in its own iteration: its plan needs a step
+    """An aerodynamic part ("aero": true in its workflow) is analysed with OpenFOAM in its own iteration: its workflow needs a step
     running it (catalogue.foam_steps) and a criterion reading a file that step writes."""
     import catalogue
-    plan = file_doc(db, it, "cases/plan.json") or {}
-    if not plan.get("aero"):
+    workflow = workflow_doc(db, it) or {}
+    if not workflow.get("aero"):
         return []
-    steps = catalogue.foam_steps(plan)
+    steps = catalogue.foam_steps(workflow)
     if not steps:
-        return ["an aerodynamic part (\"aero\": true in its plan) needs an OpenFOAM analysis in its plan: a step running sim/foam.py, "
+        return ["an aerodynamic part (\"aero\": true in its workflow) needs an OpenFOAM analysis in its workflow: a step running sim/foam.py, "
                 "sim/flow3d.py or sim/run.py, and a criterion on its result (flights run only on the whole craft)"]
     read = {c["value"].split(":", 1)[0] for c in (criteria(db, it) or {"criteria": []})["criteria"] if c.get("value")}
     if not any(f in s for f in read for s in steps):
-        return ["no criterion reads a result of the OpenFOAM analysis this aerodynamic part's plan runs: " + "; ".join(steps)]
+        return ["no criterion reads a result of the OpenFOAM analysis this aerodynamic part's workflow runs: " + "; ".join(steps)]
     return []
 
 
 def pin_tree(db, it):
     """Pin, as dependencies at their newest iterations, the parts this iteration is built with but does not own: the parts its
-    folder's plan names as "children" (role "child"), and, below the root, every other part of the craft but those above it
+    folder's workflow names as "children" (role "child"), and, below the root, every other part of the craft but those above it
     (role "context": a part's iteration runs with its siblings as they are pinned). A pin replaces any other iteration of that part
     the parent used. Fixed with the criteria, like every dependency; `tool dep add` changes one before."""
     import catalogue
@@ -1735,7 +1758,7 @@ def pin_tree(db, it):
     if not tree:
         return
     up = dict(catalogue.tree_parts(tree)).get(q)
-    kids = part_plans(p).get(q, {}).get("children", [])
+    kids = part_workflows(p).get(q, {}).get("children", [])
     others = [k for k, _ in catalogue.tree_parts(tree) if k != q and k not in (up or ()) and k not in kids] if up else []
     with db:
         for k, role in [(k, "child") for k in kids] + [(k, "context") for k in others]:
@@ -1791,7 +1814,7 @@ def attach(db, child, asm):
     parts = dict(catalogue.tree_parts(tree)) if tree else {}
     up = parts.get(q)
     if up is None or asm["part_id"] not in up:
-        raise ValueError(f"{q} is not a part under {asm['part_id']} in the plans' children, so {address(asm)} cannot use it")
+        raise ValueError(f"{q} is not a part under {asm['part_id']} in the workflows' children, so {address(asm)} cannot use it")
     if locked(db, asm):
         raise ValueError(f"{address(asm)} is locked: its parts are fixed. Open a new iteration of it first")
     if child["made_for"] not in (None, asm["id"]):
@@ -1852,14 +1875,14 @@ DESIGN_SUFFIXES = (".py", ".json")
 
 
 def folder_files(rows_or_paths, prefix):
-    """The design files of one part's folder among `rows_or_paths` ({path: sha}): its scripts and JSON, not its plan."""
+    """The design files of one part's folder among `rows_or_paths` ({path: sha}): its scripts and JSON, not its workflow."""
     return {k: v for k, v in rows_or_paths.items() if k.startswith(prefix) and k.endswith(DESIGN_SUFFIXES)
-            and not k.endswith("/plan.json") and "__pycache__" not in k}
+            and not is_workflow(k) and "__pycache__" not in k}
 
 
 def off_pin(db, it):
     """The pinned parts (dependencies of other parts) whose folder in the working copy is not as their pinned iteration left it:
-    {pin's address: [files]}, each a script or JSON (not plan.json) that differs, is new or is gone. A pin with no snapshot of
+    {pin's address: [files]}, each a script or JSON (not workflow.json) that differs, is new or is gone. A pin with no snapshot of
     its folder is not judged. The iteration's own part is free; `tool run`, `faults`, `ranges` and `impact` refuse while any differ."""
     out = {}
     for d in dependencies(db, it):
@@ -1938,7 +1961,7 @@ def dependencies(db, it):
 @once
 def built_differently(db, it):
     """The parts `it` records using whose design it was not built with: {dependency's address: [files]}. A part's design is the
-    JSON in its folder (the generated SolidCraft scripts, print scripts and stand-ins; not its plan.json), compared between
+    JSON in its folder (the generated SolidCraft scripts, print scripts and stand-ins; not its workflow.json), compared between
     `it`'s source snapshot and the part iteration's, up to what cannot change a result (same_meaning). A file in only one differs. A dependency with no snapshot, or
     whose folder files neither snapshot holds, is not judged."""
     mine = {r["path"]: r["sha256"] for r in source_rows(db, it)}
@@ -1947,7 +1970,7 @@ def built_differently(db, it):
         dep = find(db, d["iteration"])
         theirs = {r["path"]: r["sha256"] for r in source_rows(db, dep)}
         pre = f"CAD/{dep['project_id']}/{dep['part_id']}/"
-        design = sorted(f for f in set(mine) | set(theirs) if f.startswith(pre) and f.endswith(".json") and not f.endswith("/plan.json"))
+        design = sorted(f for f in set(mine) | set(theirs) if f.startswith(pre) and f.endswith(".json") and not is_workflow(f))
         if not mine or not theirs or not design:
             continue
         if (diff := [f[len(pre):] for f in design if f not in mine or f not in theirs or not same_meaning(f, theirs[f], mine[f])]):

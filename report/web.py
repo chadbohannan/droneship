@@ -10,7 +10,7 @@
   /PROJECT/PART/N/try/NAME  a design trial: what it changed, its criteria and measures, and every figure it made
   /PROJECT/PART/N/try/NAME/files/P   a file of that trial
   /PROJECT/PART/N/events    server-sent events: 'change' when the iteration's data changes
-  /jobs                     the scheduler's jobs, live: plans, their steps and the work under each, with a cancel button
+  /jobs                     the scheduler's jobs, live: workflows, their steps and the work under each, with a cancel button
   /jobs.json                the same as data (scheduler.Scheduler.list)
   POST /db                  the database's one owner (storedb.py)
   POST /jobs                the machine's scheduler for heavy work (scheduler.py, client jobs.py)
@@ -262,7 +262,7 @@ def error(msg, code_word, back=None):
 
 
 def latest(db, project):
-    """{part: its newest iteration not abandoned}, and which part is the assembly: the root of the craft's assembly tree (the plans' children), else the
+    """{part: its newest iteration not abandoned}, and which part is the assembly: the root of the craft's assembly tree (the workflows' children), else the
     one whose newest iteration uses the most other parts (None if none uses any; an earlier iteration of the same part does not count)."""
     tree = store.assembly(project)
     parts = [r["id"] for r in db.execute("SELECT id FROM part WHERE project_id=? ORDER BY id", (project,))]
@@ -275,7 +275,7 @@ def latest(db, project):
 
 
 def lineage(project, part):
-    """The parts above `part` in the craft's assembly tree (the plans' children), root first; () if it has no tree or the part is not in it."""
+    """The parts above `part` in the craft's assembly tree (the workflows' children), root first; () if it has no tree or the part is not in it."""
     import catalogue
     return dict(catalogue.tree_parts(store.assembly(project))).get(part, ())
 
@@ -287,7 +287,7 @@ def crumbs(project, part=None):
 
 
 def members(db, it):
-    """The parts under `it`'s part in the craft's assembly tree (the plans' children), each as the iteration `it` recorded using (store.dependencies),
+    """The parts under `it`'s part in the craft's assembly tree (the workflows' children), each as the iteration `it` recorded using (store.dependencies),
     with the newest iteration of that part if later; a child it records no use of is its part's newest, marked unused:
     [{"part", "it", "newer", "used", "differs"}]; "differs" lists the part's design files that `it` was built with otherwise
     (store.built_differently), so the recorded iteration is not what it holds. Empty for a part with nothing under it, or a craft with no tree."""
@@ -322,7 +322,7 @@ def glimpse(db, it, assembly=False, light=False):
     and how many notes wait on the person and on the agent."""
     addr, meta = store.address(it), json.loads(it["meta"])
     views, figs = store.views(db, it), [json.loads(b["body"]).get("path") for b in store.blocks(db, it) if b["type"] == "figure"]
-    # a part's own picture first: its plan's view, then the author's first figure, then the craft's view every part draws;
+    # a part's own picture first: its workflow's view, then the author's first figure, then the craft's view every part draws;
     # the assembly's own picture is the craft's view
     img = ((views and views[0]["path"]) if assembly else None) or next((v["path"] for v in views if v.get("part")), None) \
         or next((f for f in figs if f), None)
@@ -644,16 +644,16 @@ def outcome(d):
 
 KIND_POOL = {k: v[0] for k, v in scheduler.KINDS.items()}
 def jobs_page(listing):
-    """The scheduler's view: how full each pool is, the live jobs as a tree (plan, its steps, the work under each), the latest done."""
+    """The scheduler's view: how full each pool is, the live jobs as a tree (workflow, its steps, the work under each), the latest done."""
     esc, now = html.escape, time.time()
     used, size = listing["busy"], listing["pools"]
-    meters = (f'<span class="meter" title="cores held by solves, CAD runs, flight lanes and leases; plans and steps mostly wait on these and '
+    meters = (f'<span class="meter" title="cores held by solves, CAD runs, flight lanes and leases; workflows and steps mostly wait on these and '
               f'are not counted in them"><b>cores</b> {used["cores"]:g} / {size["cores"]:g}<i style="width:{100 * min(1, used["cores"] / size["cores"]):.0f}%"></i></span>')
-    a, n = used.get("plans", 0), size.get("plans", 0)
+    a, n = used.get("workflows", 0), size.get("workflows", 0)
     if n:
-        meters += (f'<span class="meter" title="Plans: tool commands that each run an iteration\'s whole plan (tool run, try, faults, ranges, '
-                   f'impact), running now out of the {n:g} that may run at once; more wait in the queue. A plan\'s steps, and the solves, CAD runs '
-                   f'and flight lanes they start, are counted in cores, not here."><b>plans</b> {a:g} / {n:g}'
+        meters += (f'<span class="meter" title="Workflows: tool commands that each run an iteration\'s whole workflow (tool run, try, faults, ranges, '
+                   f'impact), running now out of the {n:g} that may run at once; more wait in the queue. A workflow\'s steps, and the solves, CAD runs '
+                   f'and flight lanes they start, are counted in cores, not here."><b>workflows</b> {a:g} / {n:g}'
                    f'<i style="width:{100 * min(1, a / n):.0f}%"></i></span>')
     since = time.strftime("%H:%M on %-d %b", time.localtime(listing["since"])) if "since" in listing else ""
 
@@ -676,7 +676,7 @@ def jobs_page(listing):
         kids.setdefault(j["parent"] if j["parent"] in live else None, []).append(j)
 
     def held(j):
-        """Cores a job holds: none for plans and steps, which have pools of their own and mostly wait on the solves they ask for."""
+        """Cores a job holds: none for workflows and steps, which have pools of their own and mostly wait on the solves they ask for."""
         return f'{j["cores"]:g}' if KIND_POOL.get(j["kind"], "cores") == "cores" else '<span class="na" title="not counted in cores">–</span>'
 
     def mem(j):
